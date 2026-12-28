@@ -6,7 +6,7 @@ tags: [adr, architecture, delivery]
 
 # Spectrumz files stream through a 2-second Playout buffer
 
-On Play the App streams the Spectrumz file to the Board instead of uploading it whole. Streaming removes the song-length cap that SDRAM puts on a whole-file upload (about 3 minutes at 22.05 kHz, 16-bit mono) and starts sound within about 2 s, while a ~2 s Playout buffer in SDRAM rides out short stalls of the link or the Chrome tab.
+On Play the App streams the Spectrumz file to the Board instead of uploading it whole. Streaming removes the song-length cap that SDRAM puts on a whole-file upload (about 3 minutes at 22.05 kHz, 16-bit mono) and starts sound within about 2 s, while a ~2 s Playout buffer in on-chip RAM (88 KB at 22.05 kHz, 16-bit) rides out short stalls of the link or the Chrome tab.
 
 ## Considered options
 

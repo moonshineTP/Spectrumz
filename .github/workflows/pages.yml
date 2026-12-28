@@ -3,7 +3,7 @@ name: Deploy App to Pages
 on:
   push:
     branches: [main]
-    paths: ["app/**", ".github/workflows/pages.yml"]
+    paths: ["App/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -23,11 +23,11 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}App/
     steps:
       - uses: actions/checkout@v5
-      # app/ is served at /Spectrumz/App/; the site root forwards there.
+      # App/ is served at /Spectrumz/App/; the site root forwards there.
       - name: Stage site
         run: |
           mkdir -p _site/App
-          cp -r app/. _site/App/
+          cp -r App/. _site/App/
           printf '<!doctype html><meta http-equiv="refresh" content="0; url=App/"><link rel="canonical" href="App/">\n' > _site/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4

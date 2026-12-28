@@ -1,16 +1,19 @@
-# Host-side tooling
+# Scratch, trash and local helper scripts
+.tmp/
+.trash/
+scripts/
+
+# Build output: PC port, CubeIDE, Renode, Pages staging
+Src/build/
+**/build/
+**/Debug/
+**/Release/
+_site/
+
+# Host tooling
 node_modules/
 .venv/
 __pycache__/
-.tmp/
-_site/
-
-# STM32CubeIDE build output
-firmware/**/Debug/
-firmware/**/Release/
-*.o
-*.elf
-*.map
 
 # OS clutter
 Thumbs.db

@@ -82,7 +82,7 @@ The user pressing play in the App, which starts streaming one Spectrumz file to 
 ### Delivery
 
 **Playout buffer** (đệm phát):
-The SDRAM ring on the Board holding PCM that has arrived but not yet sounded, about 2 s deep.
+The on-chip RAM ring on the Board holding PCM that has arrived but not yet sounded, about 2 s deep.
 _Avoid_: cache, FIFO
 
 **Underrun** (cạn đệm):

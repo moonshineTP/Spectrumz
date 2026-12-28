@@ -1,0 +1,73 @@
+---
+title: Link protocol and Spectrumz file
+updated: 28-12-2026
+tags: [spectrumz, protocol, link]
+---
+
+# Link protocol and Spectrumz file
+
+One contract binds the App, the Board and the simulated Board. The Link is the ST-LINK virtual COM port at **921,600 baud, 8N1** ([ADR 0004](adr/0004-link-over-st-link-vcp.md)). All integers are little-endian.
+
+## Spectrumz file
+
+A Spectrumz file is the stream with its frames removed, so the App can save it and the stream can replay it byte for byte.
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 4 | magic `SPZ1` |
+| 4 | 4 | `sample_rate`, Hz (22,050) |
+| 8 | 1 | `bits`, always 16 |
+| 9 | 3 | reserved, zero |
+| 12 | 4 | `total_samples` |
+| 16 | 4 | `beat_count` |
+| 20 | 4 × `beat_count` | Beat marks, ascending sample indices |
+| … | 2 × `total_samples` | PCM, mono, signed 16-bit (s16le) |
+
+PCM is plain s16le, the same format as a WAV file, so the shared core plays it on the PC unchanged; the Board turns each sample into a DAC code (`sample + 0x8000`, top 12 bits) at the edge. A PCM frame always carries an even number of bytes.
+
+## Frame
+
+| Field | Size | Note |
+|---|---|---|
+| `SYNC` | 1 | `0xA5` |
+| `TYPE` | 1 | message type |
+| `LEN` | 2 | payload length, at most 1,024 |
+| payload | `LEN` | |
+| `CRC` | 2 | CRC-16/CCITT-FALSE (poly `0x1021`, init `0xFFFF`) over `TYPE`, `LEN` and payload |
+
+A receiver that sees a bad CRC drops the frame and scans for the next `SYNC`.
+
+## Messages
+
+| Type | Name | Direction | Payload |
+|---|---|---|---|
+| `0x01` | HELLO | App → Board | none |
+| `0x02` | START | App → Board | file bytes 4–19: `sample_rate`, `bits`, reserved, `total_samples`, `beat_count` |
+| `0x03` | BEATS | App → Board | up to 256 Beat marks, `u32` each |
+| `0x04` | PCM | App → Board | up to 1,024 bytes of PCM |
+| `0x05` | STOP | App → Board | none |
+| `0x81` | HELLO_ACK | Board → App | `SPZ1`, `u16` firmware version, `u32` Playout buffer bytes, `u32` sample rate |
+| `0x82` | STATUS | Board → App | `u8` state, `u8` reserved, `u16` Underruns, `u32` Play position, `u32` Credit, `u32` bytes buffered |
+| `0x83` | LOG | Board → App | ASCII text |
+
+Board states: `0` idle, `1` loading, `2` playing, `3` done.
+
+## Play, step by step
+
+```mermaid
+sequenceDiagram
+  participant A as App
+  participant B as Board
+  A->>B: HELLO
+  B-->>A: HELLO_ACK (SPZ1, buffer bytes)
+  A->>B: START
+  A->>B: BEATS × ⌈beat_count / 256⌉
+  loop while PCM remains
+    B-->>A: STATUS (Credit) every 20 ms
+    A->>B: PCM, only while bytes sent < Credit
+  end
+  Note over B: sounds once the Playout buffer is full or the stream has ended
+  B-->>A: STATUS (state done)
+```
+
+**Credit** is cumulative: the total PCM bytes, counted from START, that the Board can hold right now. A lost STATUS costs nothing, because the next one carries a newer Credit. The **Play position** counts only samples actually sounded, so an Underrun pauses it and Beat phase stays locked to the sound.
