@@ -2,7 +2,7 @@
  *
  * Two overlapping layers on a 64 x 72 canvas. Draw ART_BODY at canvas row ART_BODY_Y,
  * then ART_HEAD at row 0. The head may move ART_SLACK_X pixels sideways and
- * ART_SLACK_Y pixels up against the body without opening a gap at the neck.
+ * ART_SLACK_Y pixels up (or ART_SLACK_DOWN down) against the body without a gap at the neck.
  *
  * Palette (hex char -> tone):
  *   0 white fur
@@ -30,6 +30,7 @@
 #define ART_BODY_H 38
 #define ART_SLACK_X 4
 #define ART_SLACK_Y 4
+#define ART_SLACK_DOWN 2
 #define ART_COLORS 14
 #define ART_OUTLINE 13 /* darkest tone, always last */
 

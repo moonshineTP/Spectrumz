@@ -19,6 +19,7 @@ CX = (W - 1) / 2           # 31.5: the cat is mirrored about this column
 HEAD_H = 48                # head layer: canvas rows 0..47
 BODY_Y, BODY_H = 34, 38    # body layer: canvas rows 34..71
 SLACK_X, SLACK_Y = 4, 4    # gap-free head travel against the body, in art pixels
+SLACK_DOWN = 2             # small dip allowed: the ruff only covers more chest and paw tops
 
 # Palette in index order (the index is the hex char written to damdam.h).
 # The dark outline must stay last: the renderer reads it as ART_COLORS - 1.
@@ -313,7 +314,7 @@ def write_header(path, head, body):
         " *",
         " * Two overlapping layers on a 64 x 72 canvas. Draw ART_BODY at canvas row ART_BODY_Y,",
         " * then ART_HEAD at row 0. The head may move ART_SLACK_X pixels sideways and",
-        " * ART_SLACK_Y pixels up against the body without opening a gap at the neck.",
+        " * ART_SLACK_Y pixels up (or ART_SLACK_DOWN down) against the body without a gap at the neck.",
         " *",
         " * Palette (hex char -> tone):",
         legend,
@@ -328,6 +329,7 @@ def write_header(path, head, body):
         f"#define ART_BODY_H {BODY_H}",
         f"#define ART_SLACK_X {SLACK_X}",
         f"#define ART_SLACK_Y {SLACK_Y}",
+        f"#define ART_SLACK_DOWN {SLACK_DOWN}",
         f"#define ART_COLORS {len(PALETTE)}",
         f"#define ART_OUTLINE {INDEX['k']} /* darkest tone, always last */",
         "",
@@ -360,7 +362,7 @@ def write_preview(path, head, body, zoom=5):
     from PIL import Image
 
     rgb = {name: ((v >> 16) & 255, (v >> 8) & 255, v & 255) for name, v, _ in PALETTE}
-    offsets = [(0, 0), (-SLACK_X, 0), (SLACK_X, 0), (0, -SLACK_Y), (-SLACK_X, -SLACK_Y), (SLACK_X, -SLACK_Y)]
+    offsets = [(0, 0), (-SLACK_X, 0), (SLACK_X, 0), (0, -SLACK_Y), (-SLACK_X, -SLACK_Y), (SLACK_X, -SLACK_Y), (0, SLACK_DOWN)]
     pad = SLACK_X + 2
     cell_w, cell_h = W + 2 * pad, H + SLACK_Y + 4
     img = Image.new("RGB", (cell_w * len(offsets), cell_h), (0x1B, 0x1F, 0x3B))
