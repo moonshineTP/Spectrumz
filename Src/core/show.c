@@ -158,15 +158,17 @@ show_rig_t show_rig(show_dance_t dance, const beat_pos_t *p, uint8_t meter)
     return r;
 }
 
-/** @brief Screen top-left of the body and head layer images for a pose, lean ignored (see show.h). */
+/** @brief Screen top-left of the body and head layer images for a pose, lean/2 folded in (see show.h). */
 void show_place(const show_rig_t *rig, int16_t *body_x, int16_t *body_y, int16_t *head_x,
                 int16_t *head_y)
 {
+    /* Rigid images cannot shear, so both slide by half the lean: the body's mean shift. */
+    int half = rig->body.lean / 2;
     /* The body image starts ART_BODY_Y canvas rows down; the head image at the canvas top,
-     * moved by the body and then by its own clamped offset. */
-    *body_x = (int16_t)(CAT_X + rig->body.x);
+     * moved with the body and then by its own clamped offset. */
+    *body_x = (int16_t)(CAT_X + rig->body.x + half);
     *body_y = (int16_t)(CAT_Y + rig->body.y + ART_BODY_Y * ZOOM);
-    *head_x = (int16_t)(CAT_X + rig->body.x + rig->head.x);
+    *head_x = (int16_t)(CAT_X + rig->body.x + half + rig->head.x);
     *head_y = (int16_t)(CAT_Y + rig->body.y + rig->head.y);
 }
 
@@ -223,18 +225,20 @@ static int lean_at(int lean, int dist, int span)
  */
 static void draw_cat(show_fb_t fb, const show_rig_t *rig)
 {
-    /* Same anchors as the Board's TouchGFX images; the raster adds only the lean. */
+    /* Same anchors as the Board's TouchGFX images; the raster takes back their lean/2 and
+     * shears instead, so the PC preview keeps the true per-row lean. */
     int16_t bx, by, hx, hy;
     show_place(rig, &bx, &by, &hx, &hy);
+    const int half = rig->body.lean / 2;
     const int span = ART_H - 1 - HEAD_LAST;
     /* Body rows below the ruff shear about the feet; rows behind the head move with the ruff. */
     for (int r = 0; r < ART_BODY_H; ++r) {
         int dist = ART_H - 1 - (ART_BODY_Y + r < HEAD_LAST ? HEAD_LAST : ART_BODY_Y + r);
-        draw_art_row(fb, ART_BODY[r], bx + lean_at(rig->body.lean, dist, span), by + r * ZOOM);
+        draw_art_row(fb, ART_BODY[r], bx - half + lean_at(rig->body.lean, dist, span), by + r * ZOOM);
     }
     /* Head on top, carried by the ruff row's full lean. */
     for (int r = 0; r < ART_HEAD_H; ++r)
-        draw_art_row(fb, ART_HEAD[r], hx + rig->body.lean, hy + r * ZOOM);
+        draw_art_row(fb, ART_HEAD[r], hx - half + rig->body.lean, hy + r * ZOOM);
 }
 
 /** @brief Draws one dot per beat of the bar; the lit dot is the current beat, red on the Downbeat. */

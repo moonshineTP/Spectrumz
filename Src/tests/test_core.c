@@ -152,11 +152,16 @@ static void test_place(void)
     show_place(&rest, &bx0, &by0, &hx0, &hy0);
     CHECK(bx0 == hx0 && by0 - hy0 == ART_BODY_Y * SHOW_ZOOM);
 
-    /* A pose moves the body by body.x/y and the head by body plus head offsets; lean is ignored. */
-    show_rig_t rig = {.body = {.x = 5, .y = -7, .lean = 9}, .head = {.x = -12, .y = 6}};
-    show_place(&rig, &bx, &by, &hx, &hy);
-    CHECK(bx - bx0 == 5 && by - by0 == -7);
-    CHECK(hx - hx0 == 5 - 12 && hy - hy0 == -7 + 6);
+    /* A pose moves both images by body.x/y plus lean/2, and the head further by its offset. */
+    static const int16_t leans[] = {0, 9, -7, 12};
+    for (unsigned i = 0; i < sizeof leans / sizeof leans[0]; ++i) {
+        show_rig_t rig = {.body = {.x = 5, .y = -7, .lean = leans[i]}, .head = {.x = -12, .y = 6}};
+        show_place(&rig, &bx, &by, &hx, &hy);
+        CHECK(bx - bx0 == 5 + leans[i] / 2 && by - by0 == -7);
+        CHECK(hx - hx0 == 5 + leans[i] / 2 - 12 && hy - hy0 == -7 + 6);
+        /* Lean never changes the head-minus-body offset, so the slack still holds. */
+        CHECK((hx - bx) - (hx0 - bx0) == -12 && (hy - by) - (hy0 - by0) == 6);
+    }
 
     /* The raster at rest draws both layers exactly where show_place says: the whole head, and
      * the body rows the head does not cover. */
