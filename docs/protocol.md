@@ -17,10 +17,12 @@ A Spectrumz file is the stream with its frames removed, so the App can save it a
 | 0 | 4 | magic `SPZ1` |
 | 4 | 4 | `sample_rate`, Hz (22,050) |
 | 8 | 1 | `bits`, always 16 |
-| 9 | 3 | reserved, zero |
+| 9 | 1 | `meter`, M = 2, 3 or 4; 0 when unknown |
+| 10 | 2 | reserved, zero |
 | 12 | 4 | `total_samples` |
 | 16 | 4 | `beat_count` |
-| 20 | 4 × `beat_count` | Beat marks, ascending sample indices |
+| 20 | 4 | `first_downbeat`, index into the Beat marks of the first Downbeat |
+| 24 | 4 × `beat_count` | Beat marks, ascending sample indices |
 | … | 2 × `total_samples` | PCM, mono, signed 16-bit (s16le) |
 
 PCM is plain s16le, the same format as a WAV file, so the shared core plays it on the PC unchanged; the Board turns each sample into a DAC code (`sample + 0x8000`, top 12 bits) at the edge. A PCM frame always carries an even number of bytes.
@@ -42,7 +44,7 @@ A receiver that sees a bad CRC drops the frame and scans for the next `SYNC`.
 | Type | Name | Direction | Payload |
 |---|---|---|---|
 | `0x01` | HELLO | App → Board | none |
-| `0x02` | START | App → Board | file bytes 4–19: `sample_rate`, `bits`, reserved, `total_samples`, `beat_count` |
+| `0x02` | START | App → Board | file bytes 4–23 (20 bytes): `sample_rate`, `bits`, `meter`, reserved, `total_samples`, `beat_count`, `first_downbeat` |
 | `0x03` | BEATS | App → Board | up to 256 Beat marks, `u32` each |
 | `0x04` | PCM | App → Board | up to 1,024 bytes of PCM |
 | `0x05` | STOP | App → Board | none |

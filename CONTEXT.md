@@ -107,11 +107,16 @@ _Avoid_: dải màu, color range
 One change of Dam Dam's frame, timed by Beat phase.
 _Avoid_: tick, refresh, redraw
 
+**Dance** (điệu nhảy):
+The motion style Dam Dam performs for a whole song, with head and body on separate curves: **Vô Tư** for M = 2, **Du Dương** for M = 3, **Hào Hứng** for M = 4.
+_Avoid_: role, animation, mode
+
 ## Relationships
 
 - One **Source file** converts into exactly one **Spectrumz file**.
 - A **Spectrumz file** holds PCM and exactly one **Beat map**.
-- A **Beat map** holds one **Beat mark** per beat and one **Meter** per song; every M-th **Beat mark** is a **Downbeat**.
+- A **Beat map** holds one **Beat mark** per beat and one **Meter** per song; counting from the first **Downbeat**, every M-th **Beat mark** is a **Downbeat**.
+- The **Meter** picks the **Dance**; an unknown **Meter** falls back to **Hào Hứng** without a **Downbeat** accent.
 - The **Board** derives **Beat phase** from the **Play position** and the two **Beat marks** around it.
 - A **Play** streams one **Spectrumz file** to the **Board**, **Beat map** first, then PCM.
 - The **Board** starts sounding once its **Playout buffer** is full, so the **Play position** trails the stream by up to the buffer depth.
@@ -132,3 +137,4 @@ _Avoid_: tick, refresh, redraw
 - Animation rate: resolved 28-12-2026, 6 Hz is the floor f of the v1.7 rule. Each beat holds k = ⌈60f/B⌉ **Flips** at **Beat phase** j/k, so Dam Dam changes frame 6 to under 9 times a second for tempos up to 180 BPM.
 - **Connect**: resolved 28-12-2026, Chrome opens the ST-LINK virtual COM port and the **Board** proves itself by handshake ([ADR 0004](docs/adr/0004-link-over-st-link-vcp.md)).
 - Dam Dam v1.7 criteria "Tương thích" (any host, no install) and "Tự chủ" (zero host triggers) lapse, because the **App** now starts **Play**.
+- Where the **Meter** comes from is open: the App's beat library yields tempo and first beat only, so the **Meter** is either picked by the user in the **App** or estimated from accents at each **Beat mark**.
