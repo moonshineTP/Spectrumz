@@ -22,7 +22,8 @@ __Sản phẩm:__
 1. Chuyển mọi file nhạc Chrome giải mã được (mp3, wav, flac, ogg, m4a) thành file Spectrumz.
 2. Nhận ra bo qua Chrome và phát nhạc chỉ với một sợi cáp USB.
 3. Phát ra loa thụ động qua ampli, có bộ đệm 2 s chịu được trục trặc ngắn của đường truyền.
-4. Mèo Dam Dam nhún đúng nhịp, lật ít nhất 6 khung hình mỗi giây.
+4. Mèo Dam Dam nhảy đúng nhịp, lật ít nhất 6 khung hình mỗi giây, với ba điệu chọn theo trường canh: **Vô Tư** (2/4, đầu lắc qua lại), **Du Dương** (3/4, đầu và thân lượn như sóng), **Hào Hứng** (4/4, thân nhún mỗi nhịp, đầu ngẩng ở nhịp 2 và 4).
+5. Mèo được vẽ theo kiểu pixel art, đầu và thân là hai lớp chồng nhau nên cổ không bao giờ hở khi nhảy.
 
 - Ảnh chụp minh họa: _(bổ sung sau buổi ghép trên bo)_
 
@@ -79,7 +80,7 @@ flowchart LR
     L["link: tách khung,<br/>bộ đệm phát 2 s"] --> P["player: DAC DMA,<br/>đếm Play position"]
     L --> M["beat: pha nhịp, Flip"]
     P --> M
-    M --> V["show: vẽ Dam Dam<br/>BSP LCD"]
+    M --> V["show: chọn điệu theo trường canh,<br/>vẽ Dam Dam lên LCD"]
   end
   P --> A["Ampli + loa"]
 ```
@@ -90,7 +91,8 @@ flowchart LR
   |Thành phần|Chạy trên|Vai trò|Thư mục|
   |--|--|--|--|
   |App|Chrome, GitHub Pages|giải mã, tìm nhịp, gửi file Spectrumz|`App/`|
-  |Lõi dùng chung|bo và máy tính|giao thức Link, pha nhịp, phát, vẽ|`Src/core/`|
+  |Lõi dùng chung|bo và máy tính|giao thức Link, pha nhịp, phát, biên đạo ba điệu|`Src/core/`|
+  |Hình mèo|sinh lúc build|pixel art 64 × 72, hai lớp đầu và thân|`Src/art/`|
   |Firmware bo|STM32F429I-DISC1|HAL do CubeMX sinh, BSP màn hình, nối lõi với phần cứng|`Src/port/board/`|
   |Bản giả lập|máy tính (SDL2), Renode|chạy lõi không cần bo, để kiểm thử|`Src/port/pc/`, `Sim/`|
 
