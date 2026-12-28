@@ -151,6 +151,8 @@ static void test_place(void)
     show_rig_t rest = show_rig(DANCE_HAO_HUNG, NULL, 4);
     show_place(&rest, &bx0, &by0, &hx0, &hy0);
     CHECK(bx0 == hx0 && by0 - hy0 == ART_BODY_Y * SHOW_ZOOM);
+    /* Absolute rest anchors, with the cat lifted 20 px off the footer. */
+    CHECK(bx0 == 24 && by0 == 155 && hx0 == 24 && hy0 == 53);
 
     /* A pose moves both images by body.x/y plus lean/2, and the head further by its offset. */
     static const int16_t leans[] = {0, 9, -7, 12};
@@ -170,6 +172,38 @@ static void test_place(void)
     show_update(&s, fb, NULL, 4);
     CHECK(layer_misses(fb, ART_HEAD, ART_HEAD_H, 0, hx0, hy0) == 0);
     CHECK(layer_misses(fb, ART_BODY, ART_BODY_H, ART_HEAD_H - ART_BODY_Y, bx0, by0) == 0);
+}
+
+/** @brief show_shadow: rest place and size, shrinking with height down to 1 px, following body.x + lean/2. */
+static void test_shadow(void)
+{
+    int16_t cx, cy, rx, ry, cx1, cy1, rx1 = 0, ry1 = 0, bx, by, hx, hy;
+    /* Rest: centred under the cat, on the ground line at the feet bottom. */
+    show_rig_t rest = show_rig(DANCE_HAO_HUNG, NULL, 4);
+    show_shadow(&rest, &cx, &cy, &rx, &ry);
+    show_place(&rest, &bx, &by, &hx, &hy);
+    CHECK(cx == 120 && cy == 269 && cy == hy + ART_H * SHOW_ZOOM);
+    CHECK(rx == 52 && ry == 6);
+
+    /* Rising shrinks both half-axes, never below 1 px, and never moves the ground line. */
+    int16_t prx = rx, pry = ry;
+    for (int h = 1; h <= 400; ++h) {
+        show_rig_t up = {.body = {.y = (int16_t)-h}};
+        show_shadow(&up, &cx1, &cy1, &rx1, &ry1);
+        CHECK(cy1 == cy && rx1 <= prx && ry1 <= pry && rx1 >= 1 && ry1 >= 1);
+        prx = rx1, pry = ry1;
+    }
+    CHECK(rx1 == 1 && ry1 == 1);
+
+    /* A dip keeps the full shadow. */
+    show_rig_t dip = {.body = {.y = 6}};
+    show_shadow(&dip, &cx1, &cy1, &rx1, &ry1);
+    CHECK(rx1 == rx && ry1 == ry && cy1 == cy);
+
+    /* The centre follows body.x + lean/2, as the Board's rigid body image does. */
+    show_rig_t slide = {.body = {.x = 7, .lean = -9}};
+    show_shadow(&slide, &cx1, &cy1, &rx1, &ry1);
+    CHECK(cx1 == cx + 7 + (-9) / 2);
 }
 
 /** @brief Dumps every Flip of two bars at 120 BPM for Meter 2, 3 and 4 as ARGB8888 strips. */
@@ -216,6 +250,7 @@ int main(int argc, char **argv)
     test_edges_and_seek();
     test_dances();
     test_place();
+    test_shadow();
     /* Dumps are for eyes, not checks. */
     if (argc > 1)
         dump_dances(argv[1]);

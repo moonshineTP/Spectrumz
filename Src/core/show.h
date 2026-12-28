@@ -81,6 +81,18 @@ void show_place(const show_rig_t *rig, int16_t *body_x, int16_t *body_y, int16_t
                 int16_t *head_y);
 
 /**
+ * @brief The cat's shadow for a rig pose: a filled ellipse centred at (cx, cy) with half-axes
+ *        (rx, ry), in screen pixels, integer math only.
+ *
+ * cy is the ground line (the feet bottom at rest) and stays put while the cat hops; rx and
+ * ry shrink with the height above it (a dip keeps the full shadow) and never drop below 1.
+ * cx follows the body as the Board's rigid images place it, lean/2 included; the L8 raster
+ * shears the feet in place and so draws the ellipse at cx - body.lean / 2. Draw it after the
+ * footer and before the cat.
+ */
+void show_shadow(const show_rig_t *rig, int16_t *cx, int16_t *cy, int16_t *rx, int16_t *ry);
+
+/**
  * @brief Redraws fb on a Flip: the beat or flip index changed, or Play entered or left the
  *        Beat map (p == NULL means outside it).
  * @return true when fb changed.

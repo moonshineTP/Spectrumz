@@ -5,25 +5,29 @@
 #include "../art/damdam.h"
 
 /* UI slots of the Palette; the cat tones start at SHOW_ART_BASE. */
-enum { BG, FLOOR, DOT_OFF, DOT_ON, DOT_DOWN };
+enum { BG, FLOOR, DOT_OFF, DOT_ON, DOT_DOWN, SHADOW };
 
 const uint32_t show_palette[SHOW_PALETTE_SIZE] = {
     [BG] = 0x1B1F3B,      [FLOOR] = 0x2E345C,  [DOT_OFF] = 0x4A5080,
-    [DOT_ON] = 0x9FD3FF,  [DOT_DOWN] = 0xFF6B6B,
+    [DOT_ON] = 0x9FD3FF,  [DOT_DOWN] = 0xFF6B6B, [SHADOW] = 0x12152A,
     [SHOW_ART_BASE] = ART_PALETTE_LIST,
 };
 _Static_assert(SHOW_ART_BASE + ART_COLORS <= SHOW_PALETTE_SIZE, "cat tones overflow the Palette");
 
 /* Screen layout: a compact footer (half the screen wide, 34 px tall) sits at the bottom
  * centre and holds the bar dots and Flip segments; the 64x72 art at 3x (192x216) stands
- * on it like a stage. */
+ * CAT_LIFT px above it, with its shadow on the ground in between. */
 #define ZOOM SHOW_ZOOM
 #define FOOT_W (SHOW_W / 2)
 #define FOOT_H 34
 #define FOOT_X ((SHOW_W - FOOT_W) / 2)
 #define FOOT_Y (SHOW_H - FOOT_H)
+#define CAT_LIFT 20
 #define CAT_X ((SHOW_W - ART_W * ZOOM) / 2)
-#define CAT_Y (FOOT_Y - (ART_H - 1) * ZOOM)
+#define CAT_Y (FOOT_Y - (ART_H - 1) * ZOOM - CAT_LIFT)
+#define GROUND_Y (CAT_Y + ART_H * ZOOM) /* feet bottom at rest; the shadow stays on it */
+#define SHADOW_RX 52 /* shadow half-width at rest, px: about the body's base, tuned by eye */
+#define SHADOW_RY 6  /* shadow half-height at rest, px */
 #define DOTS_Y (FOOT_Y + 12)
 #define DOT_R 4
 #define DOT_PITCH 20
@@ -172,6 +176,19 @@ void show_place(const show_rig_t *rig, int16_t *body_x, int16_t *body_y, int16_t
     *head_y = (int16_t)(CAT_Y + rig->body.y + rig->head.y);
 }
 
+/** @brief Shadow ellipse for a pose: centre on the ground under the feet, shrinking as the cat rises (see show.h). */
+void show_shadow(const show_rig_t *rig, int16_t *cx, int16_t *cy, int16_t *rx, int16_t *ry)
+{
+    /* Height above the ground; a dip (body.y > 0) keeps the full shadow. */
+    int h = rig->body.y < 0 ? -rig->body.y : 0;
+    /* Centre under the body as the rigid images place it, on the fixed ground line. */
+    *cx = (int16_t)(CAT_X + ART_W * ZOOM / 2 + rig->body.x + rig->body.lean / 2);
+    *cy = (int16_t)GROUND_Y;
+    /* The higher the hop, the smaller the shadow, never below one pixel. */
+    *rx = (int16_t)(SHADOW_RX - h / 2 > 1 ? SHADOW_RX - h / 2 : 1);
+    *ry = (int16_t)(SHADOW_RY - h / 8 > 1 ? SHADOW_RY - h / 8 : 1);
+}
+
 /* ------------------------------------------------------------------ L8 drawing */
 
 /** @brief Fills a clipped rectangle with one Palette index. */
@@ -191,6 +208,20 @@ static void disc(show_fb_t fb, int cx, int cy, int radius, uint8_t ink)
         for (int dx = -radius; dx <= radius; ++dx)
             if (dx * dx + dy * dy <= radius * radius)
                 fill_rect(fb, cx + dx, cy + dy, 1, 1, ink);
+}
+
+/** @brief Fills a clipped axis-aligned ellipse with one Palette index, one row span at a time. */
+static void ellipse(show_fb_t fb, int cx, int cy, int rx, int ry, uint8_t ink)
+{
+    /* Test pixel centres against half-axes grown by half a pixel, in doubled integers, so
+     * the top and bottom rows are flat caps rather than single-pixel spikes. */
+    const int32_t ax = 2 * rx + 1, ay = 2 * ry + 1, lim = ax * ax * ay * ay;
+    for (int dy = -ry; dy <= ry; ++dy) {
+        int w = 0;
+        while (w < rx && (int32_t)(2 * w + 2) * (2 * w + 2) * ay * ay + (int32_t)(4 * dy * dy) * ax * ax <= lim)
+            ++w;
+        fill_rect(fb, cx - w, cy + dy, 2 * w + 1, 1, ink);
+    }
 }
 
 /** @brief Palette index of art char ch, or -1 for a transparent pixel. */
@@ -279,11 +310,16 @@ bool show_update(show_t *s, show_fb_t fb, const beat_pos_t *p, uint8_t meter)
         s->flip = p->flip;
     }
 
-    /* Background, the footer stage, the dancing cat, then the bar dots (only with a known
-     * Meter) and the Flips inside the footer. */
+    /* Background, the footer stage, the shadow, the dancing cat, then the bar dots (only with
+     * a known Meter) and the Flips inside the footer. */
     show_rig_t rig = show_rig(show_dance(meter), p, meter);
     fill_rect(fb, 0, 0, SHOW_W, SHOW_H, BG);
     fill_rect(fb, FOOT_X, FOOT_Y, FOOT_W, FOOT_H, FLOOR);
+    /* The raster shears the body in place, so its feet, and the shadow, skip the lean/2
+     * that the Board's rigid body image slides by. */
+    int16_t sx, sy, srx, sry;
+    show_shadow(&rig, &sx, &sy, &srx, &sry);
+    ellipse(fb, sx - rig.body.lean / 2, sy, srx, sry, SHADOW);
     draw_cat(fb, &rig);
     if (meter)
         draw_bar(fb, valid ? p->bar_beat : -1, meter);
