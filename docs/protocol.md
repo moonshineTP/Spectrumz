@@ -25,6 +25,8 @@ A Spectrumz file is the stream with its frames removed, so the App can save it a
 | 24 | 4 × `beat_count` | Beat marks, ascending sample indices |
 | … | 2 × `total_samples` | PCM, mono, signed 16-bit (s16le) |
 
+The last Beat mark is a closing mark: the first grid point at or after `total_samples`, so the final beat keeps a full period and its Beat phase stays exact. A receiver accepts one mark at or past `total_samples`; Play never reaches it.
+
 PCM is plain s16le, the same format as a WAV file, so the shared core plays it on the PC unchanged; the Board turns each sample into a DAC code (`sample + 0x8000`, top 12 bits) at the edge. A PCM frame always carries an even number of bytes.
 
 ## Frame
@@ -73,3 +75,7 @@ sequenceDiagram
 ```
 
 **Credit** is cumulative: the total PCM bytes, counted from START, that the Board can hold right now. A lost STATUS costs nothing, because the next one carries a newer Credit. The **Play position** counts only samples actually sounded, so an Underrun pauses it and Beat phase stays locked to the sound.
+
+## Lost PCM frame
+
+A PCM frame carries no offset, so a frame dropped for a bad CRC is gone without a trace: later audio arrives 512 samples early, and the Board never reaches `total_samples`, so it never reports done. The Board writes a LOG line for each dropped frame. The App ends Play once all PCM is sent, `buffered` is 0 and the Play position has not moved for 1.5 s, and it tells the user a frame may have been lost. A drop is a fault signal, not an expected event: USB retries its own errors, so a loss points at a UART receive overrun on the Board. An offset field in PCM would let the Board fill the gap with silence and keep Beat phase; it stays out until a drop is seen on the bench.
