@@ -1,5 +1,7 @@
 # SPECTRUMZ
 
+[![Build and test](https://github.com/moonshineTP/Spectrumz/actions/workflows/build.yml/badge.svg)](https://github.com/moonshineTP/Spectrumz/actions/workflows/build.yml)
+
 Thả một bài hát vào App, bấm phát: bo STM32F429I-DISC1 phát nhạc ra loa thụ động, còn mèo Dam Dam trên màn hình nhún đúng nhịp.
 
 - **App:** <https://moonshinetp.github.io/Spectrumz/App/> (Chrome)
@@ -43,6 +45,13 @@ __Sản phẩm:__
 - Dev kit: **STM32F429I-DISC1**, gồm Cortex-M4F 168 MHz, 2 MB flash, 256 KB RAM, SDRAM 8 MB, màn hình ILI9341 2.4 inch 240 × 320 và ST-LINK/V2-B có cổng COM ảo.
 - Máy tính: Chrome có Web Serial, cáp USB mini-B sang USB-A.
 - Công cụ: STM32CubeMX 6.18.1, STM32CubeIDE 2.2.0, gói STM32CubeF4 1.28.
+- Build lõi và bản xem thử trên máy tính Windows (máy trạm hoặc laptop):
+  1. Cài [MSYS2](https://www.msys2.org/), mở cửa sổ **MSYS2 MINGW64** và cài gói:
+     `pacman -S mingw-w64-x86_64-gcc mingw-w64-x86_64-make mingw-w64-x86_64-pkgconf mingw-w64-x86_64-SDL2`
+  2. Từ thư mục repo: `mingw32-make -C Src test all`. Lệnh chạy test của lõi và Link, rồi tạo `Src/build/pc/damdam.exe`.
+  3. `mingw32-make` không đọc được đường dẫn có dấu tiếng Việt; hãy clone vào thư mục không dấu, hoặc gọi `-C` bằng đường dẫn 8.3 của thư mục.
+
+  CI trên GitHub chạy đúng các bước này trên một máy Windows sạch ở mỗi lần push.
 
   __Bill of materials__
 
