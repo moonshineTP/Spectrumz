@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spectrumz App</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 40rem; margin: 3rem auto; padding: 0 1rem; color: #1b1b1f; }
+  h1 { margin-bottom: 0.2rem; }
+  .ok { color: #00796b; }
+  .no { color: #b3261e; }
+</style>
+</head>
+<body>
+<h1>Spectrumz</h1>
+<p>Convert a song, plug in the Board, press play, and Dam Dam dances. This page holds the place while the design settles.</p>
+<h2>Browser check</h2>
+<ul id="checks"></ul>
+<p><a href="https://github.com/moonshineTP/Spectrumz">Source on GitHub</a></p>
+<script>
+  // Capabilities the App may build on; which link to the Board wins is still open.
+  const checks = [
+    ['Web Serial (navigator.serial)', 'serial' in navigator],
+    ['WebUSB (navigator.usb)', 'usb' in navigator],
+    ['Web Audio decoding (AudioContext)', 'AudioContext' in window],
+  ];
+  const list = document.getElementById('checks');
+  for (const [name, ok] of checks) {
+    const li = document.createElement('li');
+    li.className = ok ? 'ok' : 'no';
+    li.textContent = `${ok ? 'available' : 'missing'}: ${name}`;
+    list.append(li);
+  }
+</script>
+</body>
+</html>
