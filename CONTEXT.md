@@ -103,6 +103,10 @@ _Avoid_: mascot, pet, sprite, mèo
 The fixed set of colors, baked into the firmware, that every Dam Dam frame uses.
 _Avoid_: dải màu, color range
 
+**Flip** (lật khung):
+One change of Dam Dam's frame, timed by Beat phase.
+_Avoid_: tick, refresh, redraw
+
 ## Relationships
 
 - One **Source file** converts into exactly one **Spectrumz file**.
@@ -125,6 +129,6 @@ _Avoid_: dải màu, color range
 
 - **Spectrumz file** content: resolved 28-12-2026, PCM plus a **Beat map** ([ADR 0002](docs/adr/0002-beat-analysis-in-the-app.md)).
 - "gửi file" on **Play**: resolved 28-12-2026, the file streams through a ~2 s **Playout buffer** ([ADR 0003](docs/adr/0003-stream-through-playout-buffer.md)).
-- Animation rate: the brief says 6 Hz, while Dam Dam v1.7 fixed f = 8 frames/s with flips locked to **Beat phase**.
+- Animation rate: resolved 28-12-2026, 6 Hz is the floor f of the v1.7 rule. Each beat holds k = ⌈60f/B⌉ **Flips** at **Beat phase** j/k, so Dam Dam changes frame 6 to under 9 times a second for tempos up to 180 BPM.
 - **Connect**: resolved 28-12-2026, Chrome opens the ST-LINK virtual COM port and the **Board** proves itself by handshake ([ADR 0004](docs/adr/0004-link-over-st-link-vcp.md)).
 - Dam Dam v1.7 criteria "Tương thích" (any host, no install) and "Tự chủ" (zero host triggers) lapse, because the **App** now starts **Play**.
