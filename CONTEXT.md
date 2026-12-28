@@ -35,13 +35,39 @@ An audio file the user gives the App, in any format the browser can decode.
 _Avoid_: input, song file, track
 
 **Spectrumz file**:
-The intermediate file the App makes from one Source file, and the only payload the Board accepts.
+The file the App makes from one Source file, holding PCM plus a Beat map, and the only payload the Board accepts.
 _Avoid_: converted file, intermediate format
+
+### Rhythm
+
+**Beat map**:
+The Beat marks, Meter and Downbeats the App finds over a whole song before Play.
+_Avoid_: beat track, timeline
+
+**Beat mark** (dấu nhịp):
+The index of the PCM sample at which one beat starts.
+_Avoid_: beat time, timestamp in seconds
+
+**Meter** (trường canh):
+The number M of beats per bar, one of 2, 3 or 4.
+_Avoid_: time signature, nhịp điệu
+
+**Downbeat** (nhịp mạnh):
+The first beat of a bar.
+_Avoid_: strong beat, accent
+
+**Play position**:
+The index of the PCM sample the Speaker chain is sounding now.
+_Avoid_: playback time, current time
+
+**Beat phase** (pha nhịp):
+How far the Play position has moved through the current beat, from 0 to 1.
+_Avoid_: progress, beat percent
 
 ### Actions
 
 **Convert**:
-The App turning one Source file into one Spectrumz file.
+The App turning one Source file into one Spectrumz file, Beat map included.
 
 **Connect**:
 The App finding the Board through Chrome and opening a link to it.
@@ -62,6 +88,9 @@ _Avoid_: dải màu, color range
 ## Relationships
 
 - One **Source file** converts into exactly one **Spectrumz file**.
+- A **Spectrumz file** holds PCM and exactly one **Beat map**.
+- A **Beat map** holds one **Beat mark** per beat and one **Meter** per song; every M-th **Beat mark** is a **Downbeat**.
+- The **Board** derives **Beat phase** from the **Play position** and the two **Beat marks** around it.
 - A **Play** delivers one **Spectrumz file** to the **Board**.
 - Every **Dam Dam** frame draws only from the **Palette**.
 
@@ -69,11 +98,13 @@ _Avoid_: dải màu, color range
 
 > **Dev:** "When the user drops an mp3 into the **App**, does the **Board** ever see the mp3?"
 > **Domain expert:** "No. The **App** converts the **Source file** into a **Spectrumz file**, and the **Board** only ever receives **Spectrumz files**."
+> **Dev:** "So the **Board** still has to find the beat?"
+> **Domain expert:** "No, the **Beat map** already holds every **Beat mark**. The **Board** only compares its **Play position** with them to get the **Beat phase**, and flips Dam Dam's frame by that."
 
 ## Flagged ambiguities
 
-- **Spectrumz file** content is open: PCM only, PCM plus a beat map, or a fully baked show.
+- **Spectrumz file** content: resolved 28-12-2026, PCM plus a **Beat map** ([ADR 0002](docs/adr/0002-beat-analysis-in-the-app.md)).
 - "gửi file" on **Play** is open: the whole file lands before sound starts, or it streams while sound plays.
-- Animation rate: the brief says 6 Hz, while Dam Dam v1.7 fixed f = 8 frames/s with flips locked to beat phase.
+- Animation rate: the brief says 6 Hz, while Dam Dam v1.7 fixed f = 8 frames/s with flips locked to **Beat phase**.
 - **Connect** is open: Chrome may see the ST-LINK port, the user USB port, or both.
 - Dam Dam v1.7 criteria "Tương thích" (any host, no install) and "Tự chủ" (zero host triggers) lapse, because the **App** now starts **Play**.
