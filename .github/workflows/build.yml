@@ -1,0 +1,47 @@
+# Proves that a clean clone builds on Windows the way the workstation builds it:
+# MSYS2 mingw64 GCC + SDL2, `mingw32-make -C Src test all`, and the art header
+# matches its generator. The PC build is uploaded so a bench can run it as is.
+name: Build and test
+
+on:
+  push:
+    branches: [main]
+    paths: ["Src/**", ".github/workflows/build.yml"]
+  pull_request:
+    paths: ["Src/**", ".github/workflows/build.yml"]
+  workflow_dispatch:
+
+jobs:
+  windows-msys2:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      # Same toolchain as the workstation: MSYS2 mingw64 with GCC, make, pkg-config, SDL2
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          install: >-
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-make
+            mingw-w64-x86_64-pkgconf
+            mingw-w64-x86_64-SDL2
+
+      # Core and Link unit tests, then the SDL2 preview
+      - name: Build and test
+        shell: msys2 {0}
+        run: mingw32-make -C Src test all
+
+      # The committed art must be exactly what the generator writes
+      - name: Art header is up to date
+        shell: bash
+        run: |
+          python Src/art/make_damdam.py
+          git diff --exit-code -- Src/art/damdam.h
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: damdam-pc
+          path: |
+            Src/build/pc/damdam.exe
+            Src/build/pc/SDL2.dll
