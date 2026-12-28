@@ -1,0 +1,44 @@
+# PC build of the Dam Dam firmware core with the SDL2 port (MSYS2 mingw64 GCC).
+#   mingw32-make         build/pc/damdam.exe, with SDL2.dll next to it
+#   mingw32-make test    core and Link unit tests
+#   mingw32-make clean
+# core/ is portable C; port/pc/ is the only part that knows about SDL.
+# The path holds "kỳ", which mingw32-make cannot read: run it as
+#   mingw32-make -C C:/Users/admin/Desktop/SLIDEK~3/embedded/dam-dam/Src
+
+CC         := gcc
+BUILD      := build/pc
+CFLAGS     := -std=c11 -O2 -g -Wall -Wextra -Icore
+SDL_CFLAGS := $(shell pkg-config --cflags sdl2)
+SDL_LIBS   := $(filter-out -mwindows,$(shell pkg-config --libs sdl2))
+SDL_DLL    := $(shell pkg-config --variable=prefix sdl2)/bin/SDL2.dll
+SHOW_SRC   := core/beat.c core/player.c core/show.c
+SHOW_HDR   := core/beat.h core/player.h core/show.h art/damdam.h
+LINK_SRC   := core/link.c
+LINK_HDR   := core/link.h
+
+.PHONY: all test clean
+
+all: $(BUILD)/damdam.exe $(BUILD)/SDL2.dll
+
+$(BUILD)/damdam.exe: port/pc/main.c $(SHOW_SRC) $(SHOW_HDR) | $(BUILD)
+	$(CC) $(CFLAGS) $(SDL_CFLAGS) port/pc/main.c $(SHOW_SRC) -o $@ $(SDL_LIBS) -lm
+
+$(BUILD)/SDL2.dll: | $(BUILD)
+	cp "$(SDL_DLL)" $@
+
+$(BUILD)/test_core.exe: tests/test_core.c $(SHOW_SRC) $(SHOW_HDR) | $(BUILD)
+	$(CC) $(CFLAGS) tests/test_core.c $(SHOW_SRC) -o $@
+
+$(BUILD)/test_link.exe: tests/test_link.c $(LINK_SRC) $(LINK_HDR) | $(BUILD)
+	$(CC) $(CFLAGS) tests/test_link.c $(LINK_SRC) -o $@
+
+test: $(BUILD)/test_core.exe $(BUILD)/test_link.exe
+	./$(BUILD)/test_core.exe
+	./$(BUILD)/test_link.exe
+
+$(BUILD):
+	mkdir -p $@
+
+clean:
+	rm -rf $(BUILD)

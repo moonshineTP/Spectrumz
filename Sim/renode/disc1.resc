@@ -1,0 +1,25 @@
+:name: STM32F429I-DISC1
+:description: Runs a firmware ELF on the DISC1 platform and shows the LTDC output.
+
+# Set $bin before including this script, e.g.
+#   $bin=@C:/path/to/firmware.elf
+#   include @C:/path/to/disc1.resc
+$name?="disc1"
+$bin?=@firmware.elf
+
+using sysbus
+mach create $name
+machine LoadPlatformDescription $ORIGIN/stm32f429i_disc1.repl
+
+# SPI5 has no ILI9341 behind it, so every panel command would log a warning.
+logLevel 3 spi5
+
+ltdc FramesPerVirtualSecond 100
+showAnalyzer ltdc
+
+macro reset
+"""
+    sysbus LoadELF $bin
+"""
+
+runMacro $reset

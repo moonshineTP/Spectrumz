@@ -1,0 +1,35 @@
+// STM32F429I-DISC1 for Renode: the stock STM32F429 CPU plus the board-level
+// parts the Discovery BSP touches before it draws anything.
+//
+// Display path on the real board: SPI5 sends ILI9341 init commands, then the
+// LTDC streams the framebuffer from SDRAM over the RGB bus. Renode has no
+// ILI9341 model, so the LTDC analyzer window plays the panel's role.
+// Already in the base platform: ltdc (nvic@88), rtc (STM32F4_RTC), rcc, pwr.
+// Out of scope for now: DAC and the Speaker chain.
+
+using "platforms/cpus/stm32f429.repl"
+
+// SDRAM bank 2 (IS42S16400J, 64 Mbit = 8 MB). BSP framebuffers start here
+// (LCD_FRAME_BUFFER = 0xD0000000); the base memoryBank1 stops at 0xCFFFFFFF.
+sdram: Memory.MappedMemory @ sysbus 0xD0000000
+    size: 0x800000
+
+// SPI5 carries ILI9341 init commands (SCK PF7, MISO PF8, MOSI PF9;
+// CSX on PC2, WRX on PD13). No slave is attached: writes go nowhere, which
+// suffices because the DISC1 BSP skips the panel ID read.
+spi5: SPI.STM32SPI @ sysbus 0x40015000
+    series: STM32Series.F4
+    IRQ -> nvic@85
+
+// DMA2D fills and blends layers (BSP_LCD_Clear, BSP_LCD_FillRect). Same model
+// and address as the F7 platforms; DMA2D_IRQn = 90 on the F429.
+dma2d: DMA.STM32DMA2D @ sysbus 0x4002B000
+    -> nvic@90
+
+// FMC control registers, 0xA0000000-0xA0000FFF. BSP_SDRAM_Init writes
+// SDCR2/SDTR2 (0xA0000144/0xA000014C), issues commands through SDCMR
+// (0xA0000150), and FMC_SDRAM_SendCommand polls SDSR (0xA0000158) until
+// BUSY (bit 5) reads 0. Renode has no FMC model and none is stubbed here: reads fall
+// back to the F429 SVD reset values (SDSR = 0), so BSP_SDRAM_Init passes. Verified
+// 28-12-2026 with the STM32CubeF4 BSP example; expect about 20 FMC:* warnings per boot.
+// A Tag (fixed reads, named log) or a 0x1000 MappedMemory (stored writes) would also work.
