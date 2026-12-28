@@ -28,6 +28,10 @@ _Avoid_: device, thiết bị, stm32, MCU
 The amplifier and passive speaker that turn the Board's audio output into sound.
 _Avoid_: loa or ampli on their own
 
+**Link** (đường truyền):
+The ST-LINK cable and its virtual COM port, carrying the stream to the Board and reports back to the App.
+_Avoid_: USB, serial, cổng COM on their own
+
 ### Files
 
 **Source file**:
@@ -70,7 +74,7 @@ _Avoid_: progress, beat percent
 The App turning one Source file into one Spectrumz file, Beat map included.
 
 **Connect**:
-The App finding the Board through Chrome and opening a link to it.
+The App opening the Link in Chrome and confirming by handshake that a Spectrumz Board answers.
 
 **Play**:
 The user pressing play in the App, which starts streaming one Spectrumz file to the Board.
@@ -84,6 +88,10 @@ _Avoid_: cache, FIFO
 **Underrun** (cạn đệm):
 The Playout buffer running empty during Play, heard as a gap.
 _Avoid_: lag, glitch
+
+**Credit**:
+The number of bytes the Board says its Playout buffer can take now.
+_Avoid_: ack, window, quota
 
 ### Show
 
@@ -103,6 +111,7 @@ _Avoid_: dải màu, color range
 - The **Board** derives **Beat phase** from the **Play position** and the two **Beat marks** around it.
 - A **Play** streams one **Spectrumz file** to the **Board**, **Beat map** first, then PCM.
 - The **Board** starts sounding once its **Playout buffer** is full, so the **Play position** trails the stream by up to the buffer depth.
+- The **App** sends PCM only within the last **Credit** the **Board** granted, and the **Board** reports its **Play position** back over the same **Link**.
 - Every **Dam Dam** frame draws only from the **Palette**.
 
 ## Example dialogue
@@ -117,5 +126,5 @@ _Avoid_: dải màu, color range
 - **Spectrumz file** content: resolved 28-12-2026, PCM plus a **Beat map** ([ADR 0002](docs/adr/0002-beat-analysis-in-the-app.md)).
 - "gửi file" on **Play**: resolved 28-12-2026, the file streams through a ~2 s **Playout buffer** ([ADR 0003](docs/adr/0003-stream-through-playout-buffer.md)).
 - Animation rate: the brief says 6 Hz, while Dam Dam v1.7 fixed f = 8 frames/s with flips locked to **Beat phase**.
-- **Connect** is open: Chrome may see the ST-LINK port, the user USB port, or both.
+- **Connect**: resolved 28-12-2026, Chrome opens the ST-LINK virtual COM port and the **Board** proves itself by handshake ([ADR 0004](docs/adr/0004-link-over-st-link-vcp.md)).
 - Dam Dam v1.7 criteria "Tương thích" (any host, no install) and "Tự chủ" (zero host triggers) lapse, because the **App** now starts **Play**.
