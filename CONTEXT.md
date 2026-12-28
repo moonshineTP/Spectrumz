@@ -73,7 +73,17 @@ The App turning one Source file into one Spectrumz file, Beat map included.
 The App finding the Board through Chrome and opening a link to it.
 
 **Play**:
-The user pressing play in the App, after which the Board sounds the Spectrumz file.
+The user pressing play in the App, which starts streaming one Spectrumz file to the Board.
+
+### Delivery
+
+**Playout buffer** (đệm phát):
+The SDRAM ring on the Board holding PCM that has arrived but not yet sounded, about 2 s deep.
+_Avoid_: cache, FIFO
+
+**Underrun** (cạn đệm):
+The Playout buffer running empty during Play, heard as a gap.
+_Avoid_: lag, glitch
 
 ### Show
 
@@ -91,7 +101,8 @@ _Avoid_: dải màu, color range
 - A **Spectrumz file** holds PCM and exactly one **Beat map**.
 - A **Beat map** holds one **Beat mark** per beat and one **Meter** per song; every M-th **Beat mark** is a **Downbeat**.
 - The **Board** derives **Beat phase** from the **Play position** and the two **Beat marks** around it.
-- A **Play** delivers one **Spectrumz file** to the **Board**.
+- A **Play** streams one **Spectrumz file** to the **Board**, **Beat map** first, then PCM.
+- The **Board** starts sounding once its **Playout buffer** is full, so the **Play position** trails the stream by up to the buffer depth.
 - Every **Dam Dam** frame draws only from the **Palette**.
 
 ## Example dialogue
@@ -104,7 +115,7 @@ _Avoid_: dải màu, color range
 ## Flagged ambiguities
 
 - **Spectrumz file** content: resolved 28-12-2026, PCM plus a **Beat map** ([ADR 0002](docs/adr/0002-beat-analysis-in-the-app.md)).
-- "gửi file" on **Play** is open: the whole file lands before sound starts, or it streams while sound plays.
+- "gửi file" on **Play**: resolved 28-12-2026, the file streams through a ~2 s **Playout buffer** ([ADR 0003](docs/adr/0003-stream-through-playout-buffer.md)).
 - Animation rate: the brief says 6 Hz, while Dam Dam v1.7 fixed f = 8 frames/s with flips locked to **Beat phase**.
 - **Connect** is open: Chrome may see the ST-LINK port, the user USB port, or both.
 - Dam Dam v1.7 criteria "Tương thích" (any host, no install) and "Tự chủ" (zero host triggers) lapse, because the **App** now starts **Play**.
