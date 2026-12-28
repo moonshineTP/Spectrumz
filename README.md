@@ -22,10 +22,22 @@ The App takes the hard audio work off the Board: it decodes every format the bro
 | Path | Holds | State |
 |---|---|---|
 | `app/` | web App, served at `/Spectrumz/App/` | placeholder |
-| `firmware/` | STM32CubeIDE project for the Board | planned |
+| `firmware/` | Makefile project on ST HAL and BSP, built by CI | planned |
 | `docs/adr/` | architecture decisions, one file each | 0001 |
 | `CONTEXT.md` | shared vocabulary and open questions | seeded |
 | `.github/workflows/pages.yml` | deploys `app/` to GitHub Pages | live |
+
+## Development
+
+```mermaid
+flowchart LR
+  L["Design laptop<br/>code, host tests"] -->|git push| G["GitHub<br/>CI builds firmware<br/>Pages serves the App"]
+  L -->|"flash via USB-C adapter"| B["Board"]
+  G -->|pull or CI artifact| W["Workstation"]
+  W -->|flash| B
+```
+
+All code lives in git and builds with Make, with no CubeMX step, and either bench flashes the same image ([ADR 0005](docs/adr/0005-make-build-any-bench-flashes.md)). Firmware logic that touches no register is unit-tested on the host, and the App's simulated Board runs the whole Play flow without hardware.
 
 ## Status
 
