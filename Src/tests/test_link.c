@@ -3,7 +3,7 @@
  * @brief Host tests for Src/core/link.c.
  *
  * Build and run from the repo root:
- *   gcc -std=c11 -Wall -Wextra -ISrc/core Src/core/link.c test/link_test.c -o .tmp/link_test && .tmp/link_test
+ *   gcc -std=c11 -Wall -Wextra -ISrc/core Src/core/link.c Src/tests/test_link.c -o .tmp/test_link && .tmp/test_link
  */
 #include <stdio.h>
 #include <string.h>
