@@ -89,7 +89,7 @@ flowchart LR
     L["link: tách khung,<br/>bộ đệm phát 2 s"] --> P["player: DAC DMA,<br/>đếm Play position"]
     L --> M["beat: pha nhịp, Flip"]
     P --> M
-    M --> V["show: chọn điệu theo trường canh,<br/>vẽ Dam Dam lên LCD"]
+    M --> V["show + TouchGFX: chọn điệu theo trường canh,<br/>dời ảnh đầu và thân của Dam Dam"]
   end
   P --> A["Ampli + loa"]
 ```
@@ -102,7 +102,7 @@ flowchart LR
   |App|Chrome, GitHub Pages|giải mã, tìm nhịp, gửi file Spectrumz|`App/`|
   |Lõi dùng chung|bo và máy tính|giao thức Link, pha nhịp, phát, biên đạo ba điệu|`Src/core/`|
   |Hình mèo|sinh lúc build|pixel art 64 × 72, hai lớp đầu và thân|`Src/art/`|
-  |Firmware bo|STM32F429I-DISC1|HAL do CubeMX sinh, BSP màn hình, nối lõi với phần cứng|`Src/port/board/`|
+  |Firmware bo|STM32F429I-DISC1|project TouchGFX từ template DISCO Rev E: FreeRTOS, HAL do CubeMX sinh, nối lõi với phần cứng|`Src/port/board/`|
   |Bản giả lập|máy tính (SDL2), Renode|chạy lõi không cần bo, để kiểm thử|`Src/port/pc/`, `Sim/`|
 
   Giao thức trên cáp và định dạng file Spectrumz: [docs/protocol.md](docs/protocol.md).

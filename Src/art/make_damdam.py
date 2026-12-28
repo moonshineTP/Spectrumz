@@ -376,10 +376,37 @@ def write_preview(path, head, body, zoom=5):
     img.resize((img.width * zoom, img.height * zoom), Image.NEAREST).save(path)
 
 
+def write_layer_pngs(folder, head, body, zoom=3):
+    """Writes each layer as a transparent PNG at screen size, for TouchGFX Image widgets.
+
+    The head image covers canvas rows 0..HEAD_H-1 and the body image rows
+    BODY_Y..H-1, both ART_W wide, so their top-left corners line up with the
+    canvas the same way the renderer places the layers.
+
+    Args:
+        folder: output folder; gets damdam_head.png and damdam_body.png.
+        head, body: layers from build_head and build_body.
+        zoom: screen pixels per art pixel; 3 matches the ILI9341 layout.
+    """
+    from PIL import Image
+
+    folder.mkdir(parents=True, exist_ok=True)
+    rgba = {name: ((v >> 16) & 255, (v >> 8) & 255, v & 255, 255) for name, v, _ in PALETTE}
+
+    # One RGBA image per layer, transparent where the layer has no pixel
+    for layer, y0, height, name in ((head, 0, HEAD_H, "damdam_head.png"), (body, BODY_Y, BODY_H, "damdam_body.png")):
+        img = Image.new("RGBA", (W, height), (0, 0, 0, 0))
+        for (x, y), tone in layer.items():
+            if y0 <= y < y0 + height:
+                img.putpixel((x, y - y0), rgba[tone])
+        img.resize((W * zoom, height * zoom), Image.NEAREST).save(folder / name)
+
+
 def main():
-    """Builds both layers, writes damdam.h next to this script, and optionally a preview."""
+    """Builds both layers, writes damdam.h next to this script, and optionally a preview and PNGs."""
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--preview", type=pathlib.Path, help="also write a PNG preview here")
+    ap.add_argument("--png", type=pathlib.Path, help="also write the two layers as TouchGFX PNGs into this folder")
     args = ap.parse_args()
 
     head, body = build_head(), build_body()
@@ -387,6 +414,8 @@ def main():
     write_header(out, head, body)
     if args.preview:
         write_preview(args.preview, head, body)
+    if args.png:
+        write_layer_pngs(args.png, head, body)
     print(f"wrote {out.name} ({len(PALETTE)} tones)")
 
 
