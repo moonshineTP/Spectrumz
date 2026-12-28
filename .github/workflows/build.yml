@@ -1,6 +1,7 @@
 # Proves that a clean clone builds on Windows the way the workstation builds it:
 # MSYS2 mingw64 GCC + SDL2, `mingw32-make -C Src test all`, and the art header
 # matches its generator. The PC build is uploaded so a bench can run it as is.
+# A second job compiles the portable core with arm-none-eabi-gcc for the Board.
 name: Build and test
 
 on:
@@ -45,3 +46,24 @@ jobs:
           path: |
             Src/build/pc/damdam.exe
             Src/build/pc/SDL2.dll
+
+  # The Board links the same Src/core, so it must also compile for the Cortex-M4F
+  # against newlib, with the flags CubeIDE uses for the STM32F429.
+  arm-core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      # Arm GNU toolchain and newlib headers (string.h, stdint.h) from Ubuntu
+      - name: Install arm-none-eabi-gcc
+        run: sudo apt-get update && sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi
+
+      # Every core file on its own, warnings as errors
+      - name: Compile Src/core for Cortex-M4F
+        run: |
+          arm-none-eabi-gcc --version | head -1
+          for f in Src/core/*.c; do
+            arm-none-eabi-gcc -mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard \
+              -std=c11 -O2 -Wall -Wextra -Werror -ISrc/core -c "$f" -o /dev/null
+            echo "ok $f"
+          done

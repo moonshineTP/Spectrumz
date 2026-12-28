@@ -1,5 +1,7 @@
 #include "show.h"
 
+#include <stddef.h> /* NULL: newlib's stdint.h does not bring it in */
+
 #include "../art/damdam.h"
 
 /* UI slots of the Palette; the cat tones start at SHOW_ART_BASE. */
@@ -15,7 +17,7 @@ _Static_assert(SHOW_ART_BASE + ART_COLORS <= SHOW_PALETTE_SIZE, "cat tones overf
 /* Screen layout: a compact footer (half the screen wide, 34 px tall) sits at the bottom
  * centre and holds the bar dots and Flip segments; the 64x72 art at 3x (192x216) stands
  * on it like a stage. */
-#define ZOOM 3
+#define ZOOM SHOW_ZOOM
 #define FOOT_W (SHOW_W / 2)
 #define FOOT_H 34
 #define FOOT_X ((SHOW_W - FOOT_W) / 2)
@@ -156,6 +158,18 @@ show_rig_t show_rig(show_dance_t dance, const beat_pos_t *p, uint8_t meter)
     return r;
 }
 
+/** @brief Screen top-left of the body and head layer images for a pose, lean ignored (see show.h). */
+void show_place(const show_rig_t *rig, int16_t *body_x, int16_t *body_y, int16_t *head_x,
+                int16_t *head_y)
+{
+    /* The body image starts ART_BODY_Y canvas rows down; the head image at the canvas top,
+     * moved by the body and then by its own clamped offset. */
+    *body_x = (int16_t)(CAT_X + rig->body.x);
+    *body_y = (int16_t)(CAT_Y + rig->body.y + ART_BODY_Y * ZOOM);
+    *head_x = (int16_t)(CAT_X + rig->body.x + rig->head.x);
+    *head_y = (int16_t)(CAT_Y + rig->body.y + rig->head.y);
+}
+
 /* ------------------------------------------------------------------ L8 drawing */
 
 /** @brief Fills a clipped rectangle with one Palette index. */
@@ -209,19 +223,18 @@ static int lean_at(int lean, int dist, int span)
  */
 static void draw_cat(show_fb_t fb, const show_rig_t *rig)
 {
+    /* Same anchors as the Board's TouchGFX images; the raster adds only the lean. */
+    int16_t bx, by, hx, hy;
+    show_place(rig, &bx, &by, &hx, &hy);
     const int span = ART_H - 1 - HEAD_LAST;
     /* Body rows below the ruff shear about the feet; rows behind the head move with the ruff. */
     for (int r = 0; r < ART_BODY_H; ++r) {
-        int row = ART_BODY_Y + r;
-        int dist = ART_H - 1 - (row < HEAD_LAST ? HEAD_LAST : row);
-        draw_art_row(fb, ART_BODY[r], CAT_X + rig->body.x + lean_at(rig->body.lean, dist, span),
-                     CAT_Y + rig->body.y + row * ZOOM);
+        int dist = ART_H - 1 - (ART_BODY_Y + r < HEAD_LAST ? HEAD_LAST : ART_BODY_Y + r);
+        draw_art_row(fb, ART_BODY[r], bx + lean_at(rig->body.lean, dist, span), by + r * ZOOM);
     }
-    /* Head on top: the ruff row's shift plus the clamped head offset. */
-    int hx = CAT_X + rig->body.x + rig->body.lean + rig->head.x;
-    int hy = CAT_Y + rig->body.y + rig->head.y;
+    /* Head on top, carried by the ruff row's full lean. */
     for (int r = 0; r < ART_HEAD_H; ++r)
-        draw_art_row(fb, ART_HEAD[r], hx, hy + r * ZOOM);
+        draw_art_row(fb, ART_HEAD[r], hx + rig->body.lean, hy + r * ZOOM);
 }
 
 /** @brief Draws one dot per beat of the bar; the lit dot is the current beat, red on the Downbeat. */

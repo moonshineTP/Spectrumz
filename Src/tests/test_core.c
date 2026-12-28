@@ -12,6 +12,8 @@
 #include "beat.h"
 #include "show.h"
 
+#include "../art/damdam.h"
+
 #define FS 22050u
 #define CHECK(cond) (void)((cond) || (fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #cond), ++failures))
 
@@ -124,6 +126,47 @@ static void test_dances(void)
                 }
 }
 
+/** @brief Counts opaque pixels of one art layer that the framebuffer does not hold where (x, y) puts it. */
+static int layer_misses(const show_fb_t fb, const char (*layer)[ART_W + 1], int rows, int first_row,
+                        int x, int y)
+{
+    int misses = 0;
+    /* Compare each opaque art pixel with the top-left screen pixel of its ZOOM block. */
+    for (int r = first_row; r < rows; ++r)
+        for (int c = 0; c < ART_W; ++c) {
+            char ch = layer[r][c];
+            if (ch == '.')
+                continue;
+            int tone = SHOW_ART_BASE + (ch <= '9' ? ch - '0' : ch - 'a' + 10);
+            misses += fb[y + r * SHOW_ZOOM][x + c * SHOW_ZOOM] != tone;
+        }
+    return misses;
+}
+
+/** @brief show_place follows the rig, keeps the head on the body, and matches the L8 raster at rest. */
+static void test_place(void)
+{
+    /* Rest pose: the head image at the canvas top, the body image ART_BODY_Y rows below it. */
+    int16_t bx0, by0, hx0, hy0, bx, by, hx, hy;
+    show_rig_t rest = show_rig(DANCE_HAO_HUNG, NULL, 4);
+    show_place(&rest, &bx0, &by0, &hx0, &hy0);
+    CHECK(bx0 == hx0 && by0 - hy0 == ART_BODY_Y * SHOW_ZOOM);
+
+    /* A pose moves the body by body.x/y and the head by body plus head offsets; lean is ignored. */
+    show_rig_t rig = {.body = {.x = 5, .y = -7, .lean = 9}, .head = {.x = -12, .y = 6}};
+    show_place(&rig, &bx, &by, &hx, &hy);
+    CHECK(bx - bx0 == 5 && by - by0 == -7);
+    CHECK(hx - hx0 == 5 - 12 && hy - hy0 == -7 + 6);
+
+    /* The raster at rest draws both layers exactly where show_place says: the whole head, and
+     * the body rows the head does not cover. */
+    static show_fb_t fb;
+    show_t s = {0};
+    show_update(&s, fb, NULL, 4);
+    CHECK(layer_misses(fb, ART_HEAD, ART_HEAD_H, 0, hx0, hy0) == 0);
+    CHECK(layer_misses(fb, ART_BODY, ART_BODY_H, ART_HEAD_H - ART_BODY_Y, bx0, by0) == 0);
+}
+
 /** @brief Dumps every Flip of two bars at 120 BPM for Meter 2, 3 and 4 as ARGB8888 strips. */
 static void dump_dances(const char *prefix)
 {
@@ -167,6 +210,7 @@ int main(int argc, char **argv)
     test_flip_rule();
     test_edges_and_seek();
     test_dances();
+    test_place();
     /* Dumps are for eyes, not checks. */
     if (argc > 1)
         dump_dances(argv[1]);

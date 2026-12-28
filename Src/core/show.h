@@ -26,6 +26,7 @@
 
 #define SHOW_W 240
 #define SHOW_H 320
+#define SHOW_ZOOM 3 /* screen pixels per art pixel; TouchGFX layer images use the same zoom */
 #define SHOW_PALETTE_SIZE 32
 #define SHOW_ART_BASE 16 /* Palette index of the first cat tone; 0..15 hold UI colors */
 
@@ -64,6 +65,18 @@ show_dance_t show_dance(uint8_t meter);
  * @param p beat position, or NULL outside the Beat map (rest pose).
  */
 show_rig_t show_rig(show_dance_t dance, const beat_pos_t *p, uint8_t meter);
+
+/**
+ * @brief Screen top-left of the body and head layer images for a rig pose, lean ignored.
+ *
+ * Each image is a full layer of Src/art/damdam.h at SHOW_ZOOM: the body image starts at
+ * canvas row ART_BODY_Y, the head image at row 0. At rest they land exactly where the L8
+ * raster draws them. The head-minus-body offset is (rig->head.x, rig->head.y), which
+ * show_rig keeps inside the art's slack, so placing the two images opens no gap at the
+ * neck. The Board's TouchGFX View moves its two Image widgets to these points.
+ */
+void show_place(const show_rig_t *rig, int16_t *body_x, int16_t *body_y, int16_t *head_x,
+                int16_t *head_y);
 
 /**
  * @brief Redraws fb on a Flip: the beat or flip index changed, or Play entered or left the
