@@ -1,0 +1,392 @@
+"""Hand-designed pixel art for Dam Dam, written as code so every shape can be explained.
+
+Usage (from the repo root):
+    python -I Src/art/make_damdam.py [--preview OUT.png]
+
+The cat lives on a 64 x 72 canvas (zoom 3 gives 192 x 216 on the ILI9341) and is
+split into two overlapping layers instead of one image cut at the neck:
+  * the head layer (canvas rows 0..HEAD_H-1) ends in a fur ruff below the chin;
+  * the body layer (canvas rows BODY_Y..71) is filled up behind the head.
+The renderer draws the body, then the head, so the head can move SLACK_X pixels
+sideways and SLACK_Y pixels up against the body without a gap at the neck.
+Writes Src/art/damdam.h; --preview also renders a strip of head offsets to check that.
+"""
+import argparse
+import pathlib
+
+W, H = 64, 72              # canvas in art pixels
+CX = (W - 1) / 2           # 31.5: the cat is mirrored about this column
+HEAD_H = 48                # head layer: canvas rows 0..47
+BODY_Y, BODY_H = 34, 38    # body layer: canvas rows 34..71
+SLACK_X, SLACK_Y = 4, 4    # gap-free head travel against the body, in art pixels
+
+# Palette in index order (the index is the hex char written to damdam.h).
+# The dark outline must stay last: the renderer reads it as ART_COLORS - 1.
+PALETTE = [
+    ("w", 0xFBF8F1, "white fur"),
+    ("c", 0xE6DCCB, "white fur, shade"),
+    ("C", 0xC9B9A3, "white fur, deep shade"),
+    ("h", 0xB8A795, "tabby, light"),
+    ("g", 0x907E6D, "tabby"),
+    ("G", 0x6D5D4F, "tabby, shade"),
+    ("s", 0x4A3C32, "stripe"),
+    ("p", 0xF3A6AE, "pink"),
+    ("P", 0xCF7C87, "pink, shade"),
+    ("i", 0x56443A, "iris"),
+    ("e", 0x140F0C, "pupil"),
+    ("L", 0xFFFFFF, "catchlight"),
+    ("o", 0x6B5D52, "soft outline around white fur"),
+    ("k", 0x241812, "dark outline"),
+]
+INDEX = {name: i for i, (name, _, _) in enumerate(PALETTE)}
+TABBY = set("hgGs")        # regions outlined with the dark outline
+
+
+# --------------------------------------------------------------------------- shapes
+def superellipse(cx, cy, rx, ry, p=2.0):
+    """Pixels whose centres satisfy |dx/rx|^p + |dy/ry|^p <= 1.
+
+    Args:
+        cx, cy: centre in canvas pixels; cx = 31.5 keeps the shape symmetric.
+        rx, ry: half-width and half-height.
+        p: 2 is an ellipse; larger values give a squarer, chubbier shape.
+    Returns:
+        set of (x, y).
+    """
+    return {(x, y) for y in range(H) for x in range(W)
+            if (abs(x - cx) / rx) ** p + (abs(y - cy) / ry) ** p <= 1.0}
+
+
+def smooth(points):
+    """Removes 1-pixel nubs: pixels with at most one 4-neighbour in the region.
+
+    A rasterised ellipse sticks out by a single pixel at its widest row; pixel
+    artists file that off so the curve reads as round.
+
+    Args:
+        points: set of (x, y).
+    Returns:
+        the region without nubs.
+    """
+    pts = set(points)
+    while True:
+        nubs = {(x, y) for x, y in pts
+                if sum((x + dx, y + dy) in pts for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))) <= 1}
+        if not nubs:
+            return pts
+        pts -= nubs
+
+
+def triangle(a, b, c):
+    """Pixels whose centres lie inside triangle abc (edges included).
+
+    Args:
+        a, b, c: vertices as (x, y) in canvas pixels.
+    Returns:
+        set of (x, y).
+    """
+    def side(p, q, r):
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+    out = set()
+    for y in range(H):
+        for x in range(W):
+            d1, d2, d3 = side(a, b, (x, y)), side(b, c, (x, y)), side(c, a, (x, y))
+            if not ((d1 < 0 or d2 < 0 or d3 < 0) and (d1 > 0 or d2 > 0 or d3 > 0)):
+                out.add((x, y))
+    return out
+
+
+def mirror(points):
+    """Adds the left-right mirror image about the centre column.
+
+    Args:
+        points: set of (x, y) drawn on one side.
+    Returns:
+        the set together with its mirror.
+    """
+    return points | {(W - 1 - x, y) for x, y in points}
+
+
+def paint(layer, points, name):
+    """Sets every pixel in points to a palette name, overwriting what was there.
+
+    Args:
+        layer: dict (x, y) -> palette name.
+        points: iterable of (x, y).
+        name: palette name.
+    """
+    for p in points:
+        layer[p] = name
+
+
+def recolor(layer, points, name, only):
+    """Repaints only those pixels in points whose current name is in only.
+
+    Args:
+        layer: dict (x, y) -> palette name.
+        points: candidate pixels.
+        name: new palette name.
+        only: names allowed to change; used to shade a region without leaking.
+    """
+    for p in points:
+        if p in layer and layer[p] in only:
+            layer[p] = name
+
+
+def stamp(layer, x0, y0, rows):
+    """Copies a hand-drawn grid into the layer; '.' leaves a pixel untouched.
+
+    Args:
+        layer: dict (x, y) -> palette name.
+        x0, y0: canvas position of the grid's top-left pixel.
+        rows: list of equal-length strings of palette names.
+    """
+    for dy, row in enumerate(rows):
+        for dx, ch in enumerate(row):
+            if ch != ".":
+                layer[(x0 + dx, y0 + dy)] = ch
+
+
+def edge_of(points):
+    """Pixels of a region that touch a pixel outside it (4-neighbourhood).
+
+    Args:
+        points: set of (x, y).
+    Returns:
+        the region's border pixels.
+    """
+    return {(x, y) for x, y in points
+            if any((x + dx, y + dy) not in points for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))}
+
+
+def outline(layer, soft_from=None):
+    """Draws a 1-pixel outline just outside the silhouette.
+
+    Each outline pixel takes the dark outline next to tabby fur and the soft one
+    next to white fur ("selective outline"), so the white body does not look cut out.
+
+    Args:
+        layer: dict (x, y) -> palette name; modified in place.
+        soft_from: canvas row from which white fur gets a deep-cream line instead,
+            for edges that lie over the white body (the ruff over the chest).
+    """
+    ring = {}
+    for (x, y), name in layer.items():
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            q = (x + dx, y + dy)
+            if q not in layer and 0 <= q[0] < W and 0 <= q[1] < H:
+                # Dark next to tabby or eyes; a fur-fold shade where white overlaps white
+                dark = name in TABBY or name in "kei" or ring.get(q) == "k"
+                soft = soft_from is not None and q[1] >= soft_from
+                ring[q] = "k" if dark else ("C" if soft and ring.get(q) != "o" else "o")
+    layer.update(ring)
+
+
+# --------------------------------------------------------------------------- the cat
+EYE = [  # 10 x 10, catchlights upper-left and lower-right on both eyes
+    "..kkkkkk..",
+    ".kiiiiiik.",
+    "kiieeeeiik",
+    "kieLLeeeik",
+    "kieLLeeeik",
+    "kieeeeeeik",
+    "kieeeeeLik",
+    "kiieeeeiik",
+    ".kiiiiiik.",
+    "..kkkkkk..",
+]
+
+
+def build_head():
+    """Head layer: ears, tabby head, white muzzle, face, and the fur ruff below the chin.
+
+    Returns:
+        dict (x, y) -> palette name on the full canvas.
+    """
+    head = {}
+
+    # Ears: tabby triangles with a pink inside, mirrored
+    paint(head, mirror(triangle((13, 1), (10, 19), (27, 11))), "g")
+    paint(head, mirror(triangle((14, 5), (13, 16), (23, 12))), "p")
+    paint(head, mirror(triangle((14, 9), (13, 16), (17, 15))), "P")
+
+    # Head: one chubby superellipse, so the silhouette stays clean
+    skull = smooth(superellipse(CX, 26, 21.5, 16.5, p=2.4))
+    paint(head, skull, "g")
+
+    # Tabby shading: light on the crown, shade low on both sides
+    recolor(head, {(x, y) for x, y in skull if y < 15}, "h", "g")
+    recolor(head, {(x, y) for x, y in skull if y > 31 and abs(x - CX) > 13}, "G", "g")
+
+    # Stripes, trimmed to the classic forehead M and two short marks per cheek
+    paint(head, {(31, y) for y in range(12, 18)} | {(32, y) for y in range(12, 18)}, "s")
+    paint(head, mirror({(27, 13), (27, 14), (26, 15), (26, 16), (25, 17)}), "s")
+    paint(head, mirror({(11, 27), (12, 27), (13, 27), (12, 30), (13, 30), (14, 30)}), "s")
+
+    # White muzzle: a narrow blaze between the eyes that opens into the chin
+    muzzle = superellipse(CX, 35.5, 11.5, 7.5) | {(x, y) for y in range(23, 31) for x in range(30, 34)}
+    muzzle |= {(x, y) for y in range(28, 31) for x in range(29, 35)}
+    paint(head, muzzle & skull, "w")
+    recolor(head, {(x, y) for x, y in muzzle if y >= 40}, "c", "w")
+
+    # Fur ruff under the chin: a hand-set row of V-shaped tufts that overlaps the body
+    bottom = dict(zip(range(15, 32), (41, 42, 43, 44, 43, 43, 44, 45, 46, 45, 45, 46, 47, 46, 46, 47, 48)))
+    ruff = mirror({(x, y) for x, b in bottom.items() for y in range(36, b + 1)}) - skull
+    paint(head, ruff, "w")
+    recolor(head, {(x, y) for x, y in ruff if (x, y + 1) not in ruff}, "c", "w")
+    recolor(head, {(x, y + 1) for x, y in edge_of(skull) if y >= 38}, "c", "w")
+
+    # Eyes (same stamp twice, so the light comes from one side), nose and mouth
+    stamp(head, 18, 21, EYE)
+    stamp(head, 36, 21, EYE)
+    paint(head, {(31, 31), (32, 31)}, "p")
+    paint(head, {(30, 31), (33, 31), (31, 32), (32, 32)}, "P")
+    paint(head, mirror({(31, 33), (30, 34), (29, 34), (28, 33)}), "k")
+
+    outline(head, soft_from=40)
+    return head
+
+
+def build_body():
+    """Body layer: torso filled up behind the head, raised front paws, and feet.
+
+    Returns:
+        dict (x, y) -> palette name on the full canvas.
+    """
+    body = {}
+
+    # Torso: one pear-shaped superellipse whose narrow top sits behind the head and ruff
+    torso = smooth({(x, y) for x, y in superellipse(CX, 53, 18.5, 17, p=2.3) if y >= BODY_Y + 1})
+    paint(body, torso, "w")
+
+    # Shade: light from the front, so the flanks and the floor side go cream
+    recolor(body, {(x, y) for x, y in torso if abs(x - CX) > 13 and y > 48}, "c", "w")
+    recolor(body, {(x, y) for x, y in torso if y > 64}, "c", "w")
+    recolor(body, {(x, y) for x, y in torso if y > 66 and abs(x - CX) < 6}, "C", "wc")
+
+    # Feet peeking out under the torso, each with a soft line and two toe marks
+    feet = mirror(superellipse(24.5, 67.8, 5.5, 2.6))
+    paint(body, feet, "w")
+    paint(body, edge_of(feet) & torso, "C")
+    paint(body, mirror({(23, 69), (26, 69)}), "C")
+
+    # Raised front paws (the "dam dam" pose): soft-lined mitts with a shadow on the chest
+    paws = mirror(superellipse(25.5, 52, 4.2, 3.3))
+    shadow = {(x, y + 1) for x, y in paws} - paws
+    recolor(body, shadow, "C", "wc")
+    paint(body, paws, "w")
+    recolor(body, {(x, y) for x, y in paws if y >= 54}, "c", "w")
+    paint(body, edge_of(paws), "C")
+    paint(body, mirror({(24, 54), (24, 55), (27, 54), (27, 55)}), "C")
+
+    outline(body)
+    return body
+
+
+# --------------------------------------------------------------------------- output
+def rows_of(layer, y0, height):
+    """Turns a layer into fixed-width text rows of hex palette indices.
+
+    Args:
+        layer: dict (x, y) -> palette name on the canvas.
+        y0: first canvas row to emit.
+        height: number of rows.
+    Returns:
+        list of strings, one per row, '.' for transparent.
+    """
+    hexd = "0123456789abcdef"
+    return ["".join(hexd[INDEX[layer[(x, y)]]] if (x, y) in layer else "." for x in range(W))
+            for y in range(y0, y0 + height)]
+
+
+def write_header(path, head, body):
+    """Writes damdam.h: sizes, slack, palette, and the two layers as char grids.
+
+    Args:
+        path: output file.
+        head, body: layers from build_head and build_body.
+    """
+    pal = ", ".join(f"0x{rgb:06X}" for _, rgb, _ in PALETTE)
+    legend = "\n".join(f" *   {i:x} {desc}" for i, (_, _, desc) in enumerate(PALETTE))
+    lines = [
+        "/* Generated by Src/art/make_damdam.py: hand-designed Dam Dam pixel art. Do not edit by hand.",
+        " *",
+        " * Two overlapping layers on a 64 x 72 canvas. Draw ART_BODY at canvas row ART_BODY_Y,",
+        " * then ART_HEAD at row 0. The head may move ART_SLACK_X pixels sideways and",
+        " * ART_SLACK_Y pixels up against the body without opening a gap at the neck.",
+        " *",
+        " * Palette (hex char -> tone):",
+        legend,
+        " */",
+        "#ifndef ART_DAMDAM_H",
+        "#define ART_DAMDAM_H",
+        "",
+        f"#define ART_W {W}",
+        f"#define ART_H {H}",
+        f"#define ART_HEAD_H {HEAD_H}",
+        f"#define ART_BODY_Y {BODY_Y}",
+        f"#define ART_BODY_H {BODY_H}",
+        f"#define ART_SLACK_X {SLACK_X}",
+        f"#define ART_SLACK_Y {SLACK_Y}",
+        f"#define ART_COLORS {len(PALETTE)}",
+        f"#define ART_OUTLINE {INDEX['k']} /* darkest tone, always last */",
+        "",
+        "/* RGB888 tones in index order; a list macro so it can extend the Palette initializer. */",
+        f"#define ART_PALETTE_LIST {pal}",
+        "",
+        "/* One char per pixel: hex index into ART_PALETTE_LIST, '.' is transparent. */",
+        "static const char ART_HEAD[ART_HEAD_H][ART_W + 1] = {",
+        *[f'    "{r}",' for r in rows_of(head, 0, HEAD_H)],
+        "};",
+        "",
+        "static const char ART_BODY[ART_BODY_H][ART_W + 1] = {",
+        *[f'    "{r}",' for r in rows_of(body, BODY_Y, BODY_H)],
+        "};",
+        "",
+        "#endif",
+        "",
+    ]
+    path.write_text("\n".join(lines), encoding="utf-8")
+
+
+def write_preview(path, head, body, zoom=5):
+    """Renders the rest pose and the head at its slack limits, to check the neck.
+
+    Args:
+        path: output PNG.
+        head, body: layers from build_head and build_body.
+        zoom: screen pixels per art pixel in the preview.
+    """
+    from PIL import Image
+
+    rgb = {name: ((v >> 16) & 255, (v >> 8) & 255, v & 255) for name, v, _ in PALETTE}
+    offsets = [(0, 0), (-SLACK_X, 0), (SLACK_X, 0), (0, -SLACK_Y), (-SLACK_X, -SLACK_Y), (SLACK_X, -SLACK_Y)]
+    pad = SLACK_X + 2
+    cell_w, cell_h = W + 2 * pad, H + SLACK_Y + 4
+    img = Image.new("RGB", (cell_w * len(offsets), cell_h), (0x1B, 0x1F, 0x3B))
+
+    # Body first, head on top, for each head offset
+    for i, (dx, dy) in enumerate(offsets):
+        ox, oy = i * cell_w + pad, SLACK_Y + 2
+        for layer, sx, sy in ((body, 0, 0), (head, dx, dy)):
+            for (x, y), name in layer.items():
+                img.putpixel((ox + x + sx, oy + y + sy), rgb[name])
+    img.resize((img.width * zoom, img.height * zoom), Image.NEAREST).save(path)
+
+
+def main():
+    """Builds both layers, writes damdam.h next to this script, and optionally a preview."""
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--preview", type=pathlib.Path, help="also write a PNG preview here")
+    args = ap.parse_args()
+
+    head, body = build_head(), build_body()
+    out = pathlib.Path(__file__).with_name("damdam.h")
+    write_header(out, head, body)
+    if args.preview:
+        write_preview(args.preview, head, body)
+    print(f"wrote {out.name} ({len(PALETTE)} tones)")
+
+
+if __name__ == "__main__":
+    main()
