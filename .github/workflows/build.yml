@@ -15,6 +15,7 @@ on:
 
 jobs:
   windows-msys2:
+    timeout-minutes: 20  # a hung test fails fast instead of holding the runner for 6 h
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
@@ -51,6 +52,7 @@ jobs:
   # The Board links the same Src/core, so it must also compile for the Cortex-M4F
   # against newlib, with the flags CubeIDE uses for the STM32F429.
   arm-core:
+    timeout-minutes: 10  # a hung test fails fast instead of holding the runner for 6 h
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -71,6 +73,7 @@ jobs:
 
   # The App's JavaScript copy of beat.c and show.c must match the C core exactly.
   app:
+    timeout-minutes: 10  # a hung test fails fast instead of holding the runner for 6 h
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -89,4 +92,4 @@ jobs:
 
       # Unit, stream and parity tests of the App
       - name: App tests
-        run: node --test "App/tests/*.test.mjs"
+        run: node --test --test-timeout=60000 --test-force-exit "App/tests/*.test.mjs"

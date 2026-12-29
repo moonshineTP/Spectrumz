@@ -17,14 +17,17 @@ import { STATE } from '../js/link.js';
 const CAP = 4096;
 
 /**
- * Builds a Board ảo whose DAC plays `rate` samples per STATUS tick.
- * @param {number} rate samples sounded per 2 ms tick
+ * Builds a Board ảo whose DAC plays `rate` samples per STATUS tick, and closes it when the test
+ * ends, pass or fail, so no interval outlives a failed assertion and keeps Node running.
+ * @param {import('node:test').TestContext} t the test, for its after hook
+ * @param {number} rate samples sounded per 2 ms tick, in whole 128-sample blocks as the
+ *        AudioWorklet pulls them: 32 still sounds one block of 128
  * @param {{helloEveryMs?: number, silentMs?: number, stallMs?: number}} [live] liveness periods
  *        for both sides and the App's end-of-song stall window
  * @param {number} [hold] silent samples after START before sound; 0 keeps the other tests fast,
  *        and the 3 s wait has tests of its own
  */
-function rig(rate, live = {}, hold = 0) {
+function rig(t, rate, live = {}, hold = 0) {
   const dac = new ManualDac(CAP, hold);
   const board = new MockBoard(dac, { cap: CAP, statusMs: 2, silentMs: live.silentMs });
   // Record what reaches the DAC and step time before each STATUS
@@ -34,6 +37,8 @@ function rig(rate, live = {}, hold = 0) {
   const tick = board.tick.bind(board);
   board.tick = () => { if (board.state !== STATE.IDLE) dac.advance(rate); tick(); };
   const session = new LinkSession(new MockTransport(board, 1e9), live);
+  // Both timers, the App's liveness and the Board ảo's STATUS, stop here even when an assert throws
+  t.after(() => session.close());
   return { board, dac, session, heard };
 }
 
@@ -68,16 +73,15 @@ function song() {
   return { sampleRate: 22050, meter: 4, firstDownbeat: 0, marks, pcm };
 }
 
-test('handshake reports the Board ảo', async () => {
-  const { session } = rig(0);
+test('handshake reports the Board ảo', async (t) => {
+  const { session } = rig(t, 0);
   const info = await session.hello();
   assert.equal(info.ok, true);
   assert.equal(info.bufferBytes, CAP * 2);
-  await session.close();
 });
 
-test('Play streams every sample in order and finishes with no Underrun', async () => {
-  const { session, board, heard } = rig(2048);
+test('Play streams every sample in order and finishes with no Underrun', async (t) => {
+  const { session, board, heard } = rig(t, 2048);
   await session.hello();
   const s = song();
   // Credit is never broken: track the highest Credit seen against the bytes sent
@@ -90,11 +94,10 @@ test('Play streams every sample in order and finishes with no Underrun', async (
   assert.equal(heard.length, s.pcm.length);
   assert.ok(heard.every((v, i) => v === s.pcm[i]));
   assert.ok(worst <= 0, `sent past Credit by ${worst} bytes`);
-  await session.close();
 });
 
-test('a PCM frame lost on the Link still ends Play, without done', async () => {
-  const { session, board } = rig(2048);
+test('a PCM frame lost on the Link still ends Play, without done', async (t) => {
+  const { session, board } = rig(t, 2048);
   await session.hello();
   // Drop the 10th PCM frame on its way to the Board
   const receive = board.receive.bind(board);
@@ -103,11 +106,10 @@ test('a PCM frame lost on the Link still ends Play, without done', async () => {
   const fin = await session.play(buildSpz(song()), new AbortController().signal);
   assert.notEqual(fin.state, STATE.DONE);
   assert.equal(fin.buffered, 0);
-  await session.close();
 });
 
-test('Stop during the send that uses up the Credit still ends Play', async () => {
-  const { session, board } = rig(0); // the DAC never drains, so the Credit stays at one buffer
+test('Stop during the send that uses up the Credit still ends Play', async (t) => {
+  const { session, board } = rig(t, 0); // the DAC never drains, so the Credit stays at one buffer
   await session.hello();
   const ac = new AbortController();
   // Abort while the last PCM frame the Credit allows is on the wire
@@ -119,11 +121,10 @@ test('Stop during the send that uses up the Credit still ends Play', async () =>
   const outcome = await Promise.race([run.then(() => 'done', (e) => e.name), new Promise((r) => setTimeout(() => r('hang'), 1500))]);
   assert.equal(outcome, 'AbortError');
   await session.stop();
-  await session.close();
 });
 
-test('liveness: a quiet App sends HELLO and the Board ảo stays in Ready', async () => {
-  const { session, board } = rig(0, FAST);
+test('liveness: a quiet App sends HELLO and the Board ảo stays in Ready', async (t) => {
+  const { session, board } = rig(t, 0, FAST);
   // Count the HELLOs that reach the Board
   let hellos = 0;
   const receive = board.receive.bind(board);
@@ -138,11 +139,10 @@ test('liveness: a quiet App sends HELLO and the Board ảo stays in Ready', asyn
   assert.ok(hellos >= 4, `only ${hellos} HELLOs`);
   assert.equal(board.scene, 'ready');
   assert.equal(lost, false);
-  await session.close();
 });
 
-test('liveness: a silent Board makes the App report the Link lost', async () => {
-  const { session, board } = rig(0, FAST);
+test('liveness: a silent Board makes the App report the Link lost', async (t) => {
+  const { session, board } = rig(t, 0, FAST);
   await session.hello();
   let lostAt = 0;
   session.onLost = () => { lostAt = performance.now(); };
@@ -151,11 +151,10 @@ test('liveness: a silent Board makes the App report the Link lost', async () => 
   board.onBytes = null;
   assert.ok(await until(() => lostAt > 0, 1000), 'onLost never fired');
   assert.ok(lostAt - t0 >= FAST.silentMs - 20, `fired after only ${Math.round(lostAt - t0)} ms`);
-  await session.close();
 });
 
-test('liveness: a silent App sends a loading Board ảo back to Begin, stream dropped', async () => {
-  const { session, board } = rig(0, FAST); // the DAC never drains, so the Board stays loading
+test('liveness: a silent App sends a loading Board ảo back to Begin, stream dropped', async (t) => {
+  const { session, board } = rig(t, 0, FAST); // the DAC never drains, so the Board stays loading
   await session.hello();
   const ac = new AbortController();
   const run = session.play(buildSpz(song()), ac.signal).catch((e) => e.name);
@@ -166,32 +165,43 @@ test('liveness: a silent App sends a loading Board ảo back to Begin, stream dr
   assert.equal(board.total, 0);
   ac.abort();
   assert.equal(await run, 'AbortError');
-  await session.close();
 });
 
-test('liveness: a silent App lets a playing Board ảo play out its buffer, then Begin', async () => {
-  const { session, board, dac } = rig(256, FAST); // a slow DAC: the buffer outlasts the silence window
+test('liveness: a silent App lets a playing Board ảo play out its buffer, then Begin', async (t) => {
+  // One block per tick: a full buffer lasts CAP / 128 = 32 ticks, at least 64 ms, which outlasts
+  // a 40 ms silence window at any timer granularity; HELLOs every 10 ms keep the Link up before
+  const { session, board, dac } = rig(t, 128, { helloEveryMs: 10, silentMs: 40 });
   await session.hello();
   const ac = new AbortController();
   const run = session.play(buildSpz(song()), ac.signal).catch((e) => e.name);
   assert.ok(await until(() => board.state === STATE.PLAYING, 1000));
   silenceApp(session);
   const received = board.received;
+  // Count the ticks the Board spends past the silence window yet still playing what it holds
+  let heldWhileSilent = 0;
+  const tick = board.tick;
+  board.tick = () => {
+    if (performance.now() - board.lastRxAt >= board.silentMs && board.state === STATE.PLAYING && board.received > dac.report.rd) heldWhileSilent++;
+    tick();
+  };
   // Note the Play position at the moment the Board drops the stream
   let rdAtDrop = -1;
   const arm = dac.arm.bind(dac);
-  dac.arm = (t) => { if (t === 0) rdAtDrop = dac.dac.ring.rd; arm(t); };
+  dac.arm = (total) => { if (total === 0) rdAtDrop = dac.dac.ring.rd; arm(total); };
   assert.ok(await until(() => board.scene === 'begin', 3000), 'Board never went to Begin');
+  assert.ok(heldWhileSilent > 0, 'the buffer ran dry before the silence window: nothing to play out');
   assert.equal(rdAtDrop, received, 'Board dropped samples it still held');
   ac.abort();
   await run;
-  await session.close();
 });
 
-test('When sound starts: the stall rule cannot end Play during the wait before sound', async () => {
+test('When sound starts: the stall rule cannot end Play during the wait before sound', async (t) => {
   // A song shorter than the buffer is sent whole at once, so Play spends the entire wait in its
-  // end-of-song check, with the Play position standing at 0 far longer than the stall window
-  const { session } = rig(32, { stallMs: 20 }, 1024);
+  // end-of-song check, with the Play position standing at 0 far longer than the stall window.
+  // The wait is counted in ticks, one 128-sample block each: 64 ticks, at least 2 ms apart, so
+  // about 128 ms where timers are fine (Linux) and 1 s at Windows' 15.6 ms timer tick
+  const STALL_MS = 20, BLOCK = 128, TICKS = 64;
+  const { session } = rig(t, BLOCK, { stallMs: STALL_MS }, TICKS * BLOCK);
   await session.hello();
   const s = song();
   const short = { ...s, pcm: s.pcm.subarray(0, 3000), marks: Uint32Array.of(0, 1500, 3000) };
@@ -199,16 +209,17 @@ test('When sound starts: the stall rule cannot end Play during the wait before s
   session.onStatus = (st) => seen.push({ ...st, at: performance.now() });
   const fin = await session.play(buildSpz(short), new AbortController().signal);
   assert.equal(fin.state, STATE.DONE, 'Play ended on the stall rule, not on done');
-  // The wait really happened: loading, PCM buffered, Play position 0, for longer than stallMs
+  // The wait really happened: loading, PCM buffered, Play position 0, through nearly every tick
   const waiting = seen.filter((x) => x.state === STATE.LOADING && x.buffered > 0);
   assert.ok(waiting.every((x) => x.playPos === 0));
+  assert.ok(waiting.length >= TICKS - 4, `only ${waiting.length} STATUS reports in the wait`);
+  // And it outlasted the stall window with room to spare (>= 2x even at 1 ms timer granularity)
   const span = waiting[waiting.length - 1].at - waiting[0].at;
-  assert.ok(span > 3 * 20, `the wait lasted only ${Math.round(span)} ms`);
-  await session.close();
+  assert.ok(span > 2 * STALL_MS, `the wait lasted only ${Math.round(span)} ms`);
 });
 
-test('Stop aborts Play and leaves the Board idle', async () => {
-  const { session, board } = rig(64);
+test('Stop aborts Play and leaves the Board idle', async (t) => {
+  const { session, board } = rig(t, 64);
   await session.hello();
   const ac = new AbortController();
   const run = session.play(buildSpz(song()), ac.signal);
@@ -218,5 +229,4 @@ test('Stop aborts Play and leaves the Board idle', async () => {
   await assert.rejects(run, { name: 'AbortError' });
   await new Promise((r) => setTimeout(r, 10));
   assert.equal(board.state, STATE.IDLE);
-  await session.close();
 });
