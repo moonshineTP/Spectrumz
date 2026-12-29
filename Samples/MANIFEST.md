@@ -12,8 +12,8 @@ All four levels are tracked in git and every track is redistributable: levels 1 
 |---|---|---|---|
 | 1 | `L1-metronome/` | 8 time signatures (6 common, 2 odd), synthetic | `truth/*.beats` |
 | 2 | `L2-instrumental/` | 6 light dance instrumentals, CC BY 4.0 | composer BPM |
-| 3 | `L3-vpop/` | 10 Vietnamese vocal tracks, CC0 1.0 / CC BY 4.0 | none |
-| 4 | `L4-jpop/` | 6 non-English vocal tracks, CC BY 3.0 / CC BY-SA 3.0 | none |
+| 3 | `L3-vietsong/` | 10 Vietnamese vocal tracks, CC0 1.0 / CC BY 4.0 | none |
+| 4 | `L4-worldsong/` | 6 non-English vocal tracks, CC BY 3.0 / CC BY-SA 3.0 | none |
 
 Every level holds `wav/ mp3/ flac/ ogg/ m4a/`. Levels 2 to 4 are 45 s clips; full songs are in `source/`.
 Clips start at 30 s, except the hand-picked ones in `CUTS` (see the script). The files in `source/` use mixed formats and bitrates to exercise Convert.
