@@ -1,0 +1,19 @@
+% Lời nói đầu: một trang, tự đủ, không tham chiếu tài liệu ngoài đặc tả.
+\chapter*{Lời nói đầu}
+\addcontentsline{toc}{chapter}{Lời nói đầu}
+
+Spectrumz bắt đầu từ một hình ảnh gần gũi: chú mèo pixel nhỏ \damdam{} trên bàn nhún đúng nhịp theo bài hát đang phát. Để biến hình ảnh ấy thành một máy phát nhạc nhúng gọn nhẹ trên kit STM32F429I-DISC1, hệ thống chia việc theo một nguyên tắc duy nhất: việc nào có hạn chót tính bằng mẫu âm thanh thì chạy trên Board, việc xử lý ngoại tuyến đặt ở App.
+
+App trên trình duyệt Chrome giải mã mọi file nhạc thành một file Spectrumz gồm dòng PCM và Beat map của cả bài. Board nhận dữ liệu ấy qua sợi cáp ST-LINK sẵn có, phát tiếng ra loa qua DAC theo đồng hồ định thời, đếm mẫu đã phát và lật khung hình \damdam{} trên màn hình LCD đúng pha nhịp. Toàn bộ chuỗi phát và đồng bộ hình--tiếng chạy trọn trên một sợi cáp USB duy nhất.
+
+Báo cáo này đặc tả khép kín toàn bộ hệ thống theo trục thác nước từ cơ sở lý thuyết, phân tích yêu cầu, thiết kế hợp đồng, hiện thực mã nguồn đến kiểm thử và triển khai. Người cần nắm nhanh các quy luật cốt lõi và tiêu chí nghiệm thu có thể đọc Chương 1 cùng Bảng~\ref{tab:goal}.
+
+Tới ngày \docdate, lõi C11 dùng chung đã qua 14 ca kiểm thử đơn vị và biên dịch sạch cho Cortex-M4F. App đã triển khai trên GitHub Pages với 28 test cục bộ qua, CI xanh hai job lõi/ARM (job \texttt{app} đang xử lý lỗi treo ở \texttt{stream.test.mjs}), và Board thật đã hiển thị được hình mèo lần đầu. Phần việc còn lại trước buổi vấn đáp là hoàn thiện firmware phát tiếng (USART1 DMA, DAC--TIM7 DMA), ghép giao diện TouchGFX và đo kiểm trên bàn thử.
+
+Nhóm trân trọng cảm ơn giảng viên hướng dẫn \lecturer{} đã định hướng phạm vi kiến trúc sát với trọng tâm phần nhúng của học phần.
+
+\vspace{1.2em}
+\begin{flushright}
+Hà Nội, ngày \docdate\\
+Nhóm \teamname
+\end{flushright}

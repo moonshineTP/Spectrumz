@@ -1,21 +1,23 @@
 ---
 status: accepted
 date: 28-12-2026
+updated: 29-12-2026
 tags: [adr, architecture, delivery]
 ---
 
-# Spectrumz files stream through a 2-second Playout buffer
+# Spectrumz files stream through a 1.49-second Playout buffer
 
-On Play the App streams the Spectrumz file to the Board instead of uploading it whole. Streaming removes the song-length cap that SDRAM puts on a whole-file upload (about 3 minutes at 22.05 kHz, 16-bit mono) and starts sound within about 2 s, while a ~1.5 s Playout buffer in on-chip RAM rides out short stalls of the link or the Chrome tab. It holds 32,768 samples (64 KB): a power of two, so the ring index is a mask, and small enough for the 64 KB CCM, which only the CPU touches.
+On Play the App streams the Spectrumz file over the Link to the Board instead of uploading it whole. Streaming removes the song-length cap that 8 MB SDRAM imposes on a whole-file upload (about 3 minutes at 22.05 kHz, 16-bit mono) and avoids a ~29 s per minute transfer wait over the Link, while a 1.49 s Playout buffer in on-chip RAM rides out short stalls of the Link or Chrome tab. It holds 32,768 samples (64 KB): a power of two, so the ring index is a bitmask, and an exact fit for the 64 KB CCM, which only the CPU accesses.
 
 ## Considered options
 
-- Whole-file upload, then play: the simplest protocol, and the Board needs no Host while sounding; rejected for the length cap and the wait, about 3 s per minute of music over USB full speed.
-- Bare stream with a shallow buffer: rejected, because any tab stall turns into an Underrun.
+- Whole-file upload, then Play: the simplest protocol, and the Board needs no Host while sounding; rejected for the ~3-minute SDRAM cap and ~29 s/min wait over the Link.
+- Bare stream with a shallow buffer: rejected, because any Chrome tab stall causes an Underrun.
 
 ## Consequences
 
-- The Board must pace the stream, so the link needs flow control; the link decision settles how.
-- The Beat map travels ahead of the PCM, so every Beat mark is known before its sample sounds.
-- The speaker trails the App by up to the buffer depth, so any playhead, waveform or lyrics in the App follow the Play position the Board reports, not the send position.
-- The App and its tab stay open for the whole song, and pause and seek become commands on the link.
+- The Board paces the stream by granting Credit over the Link ([ADR 0004](0004-link-over-st-link-vcp.md)), preventing buffer overflow and clock drift.
+- The Beat map travels ahead of the PCM, so every Beat mark is in RAM before its sample sounds.
+- The Board fills the Playout buffer in ~0.72 s but holds the Hole Scene for at least 3 s after START (66,150 silent DAC samples) before starting sound, keeping the transition visible and timed on the DAC clock.
+- The Speaker chain trails the App by up to the Playout buffer depth, so the App's waveform cursor follows the Play position reported by the Board, not the sent byte count.
+- The App tab stays open for the duration of Play, and stopping mid-song sends `STOP` over the Link.

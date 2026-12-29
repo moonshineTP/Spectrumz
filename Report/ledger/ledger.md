@@ -7,74 +7,49 @@ twin: ledger-body.tex
 
 # Spectrumz, sổ tra cứu vấn đáp
 
-Nhóm Hug, IT4210 Hệ nhúng. Vấn đáp **31-12-2026 14:00 +07, phòng 803-B1**. Đường dẫn tính từ gốc repo; ký hiệu và mã mục như §1.4 theo bản đặc tả. Bản LaTeX một trang của sổ này là `ledger-body.tex`, cũng là trang cuối của báo cáo; sửa bản này thì sửa cả bản kia.
+Nhóm Hug, IT4210 Hệ nhúng. Vấn đáp **31-12-2026 14:00 +07, phòng 803-B1**. Đường dẫn tính từ gốc repo; ký hiệu theo bản đặc tả `Report/spec/spec.pdf`. Sửa bản này thì sửa đồng bộ `ledger-body.tex`.
 
 ## Takeaway
 
-- **Chia việc theo hạn chót.** Việc nào có hạn chót tính bằng mẫu thì ở Board, việc còn lại ở App. Board nhỏ đi mà vẫn là hệ nhúng thật.
-- **Một lõi số nguyên, ba nơi chạy.** Board, PC và App vẽ cùng một khung hình; phép thử đối chiếu giữ cho bản xem trước không nói dối.
-- **Credit biến Board thành đồng hồ.** Đệm không tràn, đồng hồ không trôi, nhờ cấu trúc của giao thức chứ không nhờ may.
+- **Chia việc theo hạn chót.** Việc có hạn chót tính bằng mẫu ở Board, xử lý ngoại tuyến ở App. Board gọn đi mà vẫn giữ trọn hệ nhúng thật.
+- **Một lõi số nguyên, ba nơi chạy.** Board, bản xem trước Host và App vẽ cùng một khung hình; test đối chiếu giữ bản xem trước không nói dối.
+- **Credit biến Board thành đồng hồ chủ.** Đệm 64 KB trong CCM không tràn, lệch đồng hồ không tích tụ nhờ cấu trúc giao thức.
 
-## Đường dẫn chính
-
-| | |
-|---|---|
-| Repo | <https://github.com/moonshineTP/Spectrumz> |
-| App (Chrome) | <https://moonshinetp.github.io/Spectrumz/App/> |
-| Đặc tả, báo cáo | `Report/spec/spec.pdf` (lý thuyết, phân tích, thiết kế, hiện thực, kiểm thử, triển khai); `Report/report/report.pdf` |
-| Nguồn sự thật | `CONTEXT.md` thuật ngữ; `docs/adr/` quyết định 0001–0006; `docs/protocol.md` Link; `docs/course-map.md` slide ứng với mã |
-
-## Mô-đun quan trọng
-
-| File | Ý chính để nói | Nguồn |
-|---|---|---|
-| `Src/core/link.c` | tách khung, CRC-16, Playout buffer C = 32,768 mẫu, Credit | ch.4; §1.4 |
-| `Src/core/beat.c` | k = ⌈f·span/fs⌉, j = ⌊into·k/span⌋, toàn số nguyên | §1.5 |
-| `Src/core/show.c` | ba Dance, đầu và thân hai lớp, `show_place` dời cả hai ảnh nửa độ nghiêng | ADR 0006 |
-| `Src/port/board/` (chưa có; dự kiến) | template TouchGFX; USART1 DMA, DAC kênh 2 + TIM7 + DMA vòng, FreeRTOS | ch.3, 5, 6 |
-| `App/js/convert.js` | Web Audio giải mã về 22.05 kHz; beat detector; lưới nhịp | ADR 0002 |
-| `App/js/session.js` | HELLO, START, BEATS, rồi PCM trong Credit | `protocol.md` |
-| `App/js/board-mock.js` | Board ảo: nửa Board của giao thức chạy trong trình duyệt | §5.1 |
-
-## Số liệu hay bị hỏi
+## Số liệu hay bị hỏi nhất
 
 | Đại lượng | Giá trị | Đại lượng | Giá trị |
 |---|---|---|---|
-| PCM 22.05 kHz mono | 44,100 B/s | Link 921,600 baud 8N1 | 92,160 B/s, dư 2.08 lần |
-| Playout buffer | 64 KB, 1.49 s | đầy sau; tiếng ra | 0.72 s; 3 s (chờ nạp) |
-| Nửa đệm DAC H = 256 | hạn chót 11.6 ms | Flip | 6 tới dưới 9 lần/s khi B ≤ 180 |
-| Kiểm thử C | 7 nhóm test, qua | App | 24 test qua; CI 3 job xanh |
+| PCM 22.05 kHz mono | 44,100 B/s (16 bit) | Link 921,600 baud 8N1 | 92,160 B/s (hữu ích 91.6 KB/s, dư 2.08×) |
+| Playout buffer (CCM) | 64 KB (32,768 mẫu, 1.49 s) | Đầy đệm; chờ khởi phát | 0.72 s; 3 s (66,150 mẫu im lặng) |
+| Nửa đệm DAC H = 256 | hạn chót 11.6 ms (TIM7 90 MHz) | Flip & quét LCD | 6–9 Flip/s (B ≤ 180); LCD ≈ 16 ms / ±40 ms |
+| Kiểm thử tự động | C: 14 ca (3 link + 6 core + 5 scene) | App & CI | 28 test cục bộ; CI 2/3 xanh (`app` treo) |
 
-## Câu hỏi khó
+## Câu hỏi hay bị hỏi nhất (xếp theo xác suất bị hỏi cao → thấp)
 
-| Câu hỏi | Trả lời |
+| Ưu tiên / Câu hỏi | Trả lời ngắn, thẳng vào cơ chế |
 |---|---|
-| Board chỉ là cái loa? | Board giữ mọi việc có hạn chót: DAC qua DMA vòng (11.6 ms mỗi nửa), tách khung và CRC, cấp Credit, luồng FreeRTOS, TouchGFX, pha nhịp khóa theo mẫu đã phát (§1.2–1.7) |
-| Board đã phát được tiếng chưa? | Chưa: USART1 DMA và DAC theo TIM7 DMA đang viết trên nền HAL của bản first light (firmware đầu tiên vẽ mèo); lõi Link và Credit đã qua test. Dự phòng: Board ảo, bản PC |
-| Sao bỏ bám nhịp trên chip? | Giảng viên đánh giá quá tốn (28-12-2026); phân tích cả bài thấy nhịp từ hai phía nên đúng ngay ô nhịp đầu (ADR 0002) |
-| UART không có điều khiển luồng? | Board báo Credit, tức tổng số byte nó còn nhận được tính từ đầu bài: hai lần (số mẫu đã phát + 32,768). App không gửi vượt Credit, nên đệm không bao giờ tràn (§1.4) |
-| Đồng hồ máy tính lệch Board? | Board kéo dữ liệu, đồng hồ DAC là chủ; lệch không dồn vào đệm, pha nhịp đếm mẫu đã phát (§1.4) |
-| Rơi một byte trên dây? | CRC sai thì bỏ khung, dò lại `0xA5`. Mất khung PCM thì tiếng sau sớm 512 mẫu; Board ghi LOG, App dừng sau 1.5 s đứng yên. USB tự sửa lỗi, nên đó là UART tràn nhận |
-| Rút cáp giữa chừng? | App gửi HELLO sau mỗi 1 s không gửi gì; im 3 s thì Board phát nốt đệm rồi về màn hình chờ, App báo "mất kết nối Board" (`protocol.md`) |
-| Sao chỉ 6 Flip mỗi giây? | f = 6 là sàn, j = 0 rơi đúng đầu nhịp; pixel art đổi tư thế theo nhịp, không cần 60 khung/s (§1.5) |
-| Meter lấy từ đâu? | Người dùng chọn 2, 3, 4; ước lượng tự động đang hoàn thiện; chưa biết thì nhảy Hào Hứng, không nhấn Downbeat |
-| Sao TouchGFX mà không vẽ LTDC? | Chương 6 dạy TouchGFX; ảnh chỉ dời nguyên khối nên hai ảnh cùng dời nửa độ nghiêng, cổ vẫn liền (ADR 0006) |
-| Không có Board thì sao? | Board ảo chạy cùng giao thức; `stream.test.mjs` đưa mọi byte qua bộ tách khung (§5.1) |
+| **1. Board chỉ là cái loa?** | Không: Board gánh mọi tác vụ thời gian thực có hạn chót cứng gồm DAC qua DMA vòng (11.6 ms/nửa đệm), nhận USART1 DMA, tách khung + CRC-16, cấp Credit, luồng FreeRTOS CMSIS-OS2, TouchGFX và tính pha nhịp khóa theo mẫu đã phát (§1.2–1.7). |
+| **2. Board đã phát tiếng & chạy TouchGFX chưa? Dự phòng?** | Chưa ghép xong: mới có bản first light (HAL/BSP vẽ mèo trên Board thật, 27,340 B); USART1 DMA + DAC TIM7 DMA đang dựng trên nền HAL rồi chuyển vào TouchGFX. Dự phòng demo: Board ảo trên App (chạy chung giao thức) và bản xem trước SDL2. |
+| **3. UART không có flow control, sao đệm không tràn?** | Board gửi Credit `K = min(2(r + C), 2T)` trong STATUS mỗi 20 ms; App chỉ gửi khi `s + len ≤ K`, suy ra `w − r ≤ C` nên đệm 64 KB không bao giờ tràn dù STATUS mất (§1.4). |
+| **4. Đồng hồ máy tính lệch Board thì sao?** | Đồng hồ DAC của Board quyết định `r` (mẫu rời Playout buffer), kéo tốc độ gửi của App qua Credit; lệch thạch anh không dồn vào đệm, còn pha nhịp đếm chính xác theo `n = r − 2H + d` lấy từ `NDTR` (§1.4–1.5). |
+| **5. Sao không bám nhịp trên chip?** | Xử lý DSP âm thanh trên MCU tốn công hơn trọng tâm phần nhúng; tính ngoại tuyến trên App nhìn nhịp từ hai phía nên đúng ngay ô nhịp đầu và giúp Board chỉ cần số nguyên. |
+| **6. Sao 22.05 kHz mono, 921,600 baud, 64 KB CCM?** | Stereo 44.1 kHz cần 176.4 KB/s vượt quá 92.16 KB/s của VCP; 22.05 kHz mono cần 44.1 KB/s nên còn dư 2.08× cho khung và tab khựng. Đệm 64 KB là lũy thừa của 2 (index bằng phép AND), đặt trọn vào CCM 64 KB (chỉ CPU truy cập) để dành 192 KB SRAM cho DMA/FreeRTOS. |
+| **7. Sao dùng TouchGFX và chỉ 6 Flip/s?** | Chương 6 học phần dạy TouchGFX; vì widget `Image` chỉ dời nguyên khối nên `show_place` dời cả đầu và thân nửa độ nghiêng (cổ chồng 14 hàng không hở). Sàn `f = 6` Hz cho 6–9 Flip/s, `j = 0` trùng đầu nhịp, đủ mượt cho pixel art. |
+| **8. Rơi byte hoặc rút cáp giữa chừng?** | CRC-16 sai thì bỏ khung và dò lại `0xA5`; Board ghi LOG, App dừng sau 1.5 s đứng yên. USB tự sửa lỗi nên mất khung chỉ do UART tràn nhận. App gửi HELLO mỗi 1 s giữ sống; im 3 s thì Board phát nốt đệm rồi về Begin, App báo mất kết nối. |
+| **9. Không có Board / chưa có Meter tự động?** | Board ảo trong App chạy trọn giao thức qua `encodeFrame`/`FrameParser` (`stream.test.mjs`). Meter 2/3/4 do người dùng chọn trong App; ước lượng tự động `< 200` Hz đang hoàn thiện, chưa rõ thì nhảy Hào Hứng. |
 
-## Còn mở
+## Mô-đun cốt lõi & Đường dẫn
 
-- Board: phát tiếng (USART1 DMA + `link_feed`, TIM7 + DAC DMA) trên nền first light, rồi TouchGFX, rồi đo theo Bảng 5.2 của đặc tả.
-- Tên, MSSV, giảng viên, mã lớp, ampli và loa: điền vào `Report/common/team.tex`.
-- Meter tự động; trường vị trí trong khung PCM khi bàn thử thấy mất khung.
+| File / Đường dẫn | Ý chính để chỉ khi vấn đáp |
+|---|---|
+| `Src/core/link.c` · `beat.c` | Tách khung `0xA5`, CRC-16, Playout buffer, Credit; `k = ⌈f·span/fs⌉`, `j = ⌊into·k/span⌋` toàn số nguyên |
+| `Src/core/show.c` · `scene.c` | 3 Dance, 2 lớp đầu–thân, `show_place`/`show_shadow`; 4 Scene (`Begin/Ready/Hole/Dance`), vòng nạp Q0.16 |
+| `Src/port/board/` (dự kiến) | Template TouchGFX STM32F429I-DISCO; USART1 DMA, DAC PA5 + TIM7 DMA vòng, FreeRTOS CMSIS-OS2 |
+| `App/js/convert.js` · `session.js` · `board-mock.js` | Web Audio + nhân đôi 44.1 kHz cho `web-audio-beat-detector`; luồng `HELLO→START→BEATS→PCM`; Board ảo |
+| Repo & App | <https://github.com/moonshineTP/Spectrumz> · <https://moonshinetp.github.io/Spectrumz/App/> |
+| Tài liệu | `Report/spec/spec.pdf` (SoT 12 tr.) · `Report/report/report.pdf` (4 tr.) · `Report/prefeasibility/prefeasibility.pdf` (4 tr.) |
 
-## Lệnh kiểm tra
+## Còn mở & Lệnh kiểm tra
 
-```powershell
-mingw32-make -C Src test all
-```
-
-```powershell
-node --test "App/tests/*.test.mjs"
-```
-
-Rồi mở App, bấm "Dùng Board ảo".
+- **Còn mở:** Firmware phát tiếng (USART1 DMA + `link_feed`, TIM7 + DAC DMA) trên nền first light → ghép TouchGFX → đo bàn thử (Bảng 5.2 đặc tả); chốt model ampli/loa; ước lượng Meter tự động.
+- **Lệnh kiểm tra:** `mingw32-make -C Src test all` (lõi C) · `node --test "App/tests/*.test.mjs"` (28 test App) · mở App bấm *"Dùng Board ảo"*.

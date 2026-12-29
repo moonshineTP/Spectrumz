@@ -1,6 +1,9 @@
-# Scratch, trash and local helper scripts
+# Scratch, trash, local agent state and helper scripts
 .tmp/
+tmp/
 .trash/
+.jidoka/
+renders/
 scripts/
 
 # Build output: PC port, CubeIDE, Renode, Pages staging
