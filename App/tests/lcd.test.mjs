@@ -13,9 +13,8 @@ import { SCENE, SCENE_K } from '../js/scene.js';
 import { parseArt, rasterize, THEME, SHOW_W, SHOW_H } from '../js/show.js';
 
 const art = parseArt(readFileSync(new URL('../../Src/art/damdam.h', import.meta.url), 'utf8'));
-// Node has no canvas to bake text with: blank lines of a plausible size keep the layout
-const bake = (s) => ({ w: 6 * s.length, h: 15, bits: new Uint8Array(6 * s.length * 15) });
-const drawer = new SceneDrawer(art, bake);
+// The real baked lines (js/text_vi.js), so the frames are the ones the page shows
+const drawer = new SceneDrawer(art);
 const frame = () => new Uint8Array(SHOW_W * SHOW_H);
 
 /**
@@ -54,21 +53,23 @@ test('the scene clock moves 1:1 with the Board and releases the Hole no earlier 
 
 test('Begin: the wordmark z waits for the first landing; Ready always has it', () => {
   const fb = frame();
-  drawer.begin(fb, 0, 0);
+  drawer.begin(fb, 0);
   assert.equal(count(fb, THEME.HOLLY, Z_SLOT), 0, 'z slot empty at t = 0');
   // The flying z leaves the head top in Holly
   assert.ok(count(fb, THEME.HOLLY, [SCENE_K.Z_FROM_X, SCENE_K.Z_FROM_Y, SCENE_K.Z_FROM_X + 7, SCENE_K.Z_FROM_Y + 12]) > 0, 'flying z at take-off');
-  drawer.begin(fb, SCENE_K.Z_FLIGHT_MS + 100, 0);
+  drawer.begin(fb, SCENE_K.Z_FLIGHT_MS + 100);
   assert.ok(count(fb, THEME.HOLLY, Z_SLOT) > 20, 'wordmark z after landing');
   drawer.ready(fb, 0);
   assert.ok(count(fb, THEME.HOLLY, Z_SLOT) > 20, 'wordmark z in Ready');
-  // Both stand on Espresso with the full-width Mocha footer
-  assert.equal(count(fb, THEME.MOCHA, [0, SHOW_H - 34, SHOW_W, SHOW_H]), SHOW_W * 34);
+  // Both stand on Espresso with the full-width Mocha footer, its hint line in Sand
+  const foot = [0, SHOW_H - 34, SHOW_W, SHOW_H], hint = count(fb, THEME.SAND, foot);
+  assert.ok(hint > 100, `hint line has only ${hint} Sand pixels`);
+  assert.equal(count(fb, THEME.MOCHA, foot) + hint, SHOW_W * 34);
 });
 
 test('Begin turns its back, Ready shows the face: the head layers differ', () => {
   const a = frame(), b = frame();
-  drawer.begin(a, 5000, 0);
+  drawer.begin(a, 5000);
   drawer.ready(b, 0);
   const head = [SCENE_K.CAT_X - 16, SCENE_K.CAT_TOP - 8, SCENE_K.CAT_X + 144, SCENE_K.CAT_TOP + 96];
   let diff = 0;

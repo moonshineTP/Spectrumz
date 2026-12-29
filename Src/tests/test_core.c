@@ -7,6 +7,7 @@
  * bars at 120 BPM, for Sim/tools/strip_preview.py. Same pixel format as the Renode dump.
  */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "beat.h"
@@ -206,7 +207,7 @@ static void test_shadow(void)
     CHECK(cx1 == cx + 7 + (-9) / 2);
 }
 
-/** @brief The Theme sits in Palette slots 0..7 by rank, slots 8..15 stay free, cat tones follow. */
+/** @brief The Theme sits in Palette slots 0..7 by rank, the fade ramps in 8..15, then the cat tones. */
 static void test_theme(void)
 {
     /* Rank 1..8 from CONTEXT.md "Theme": Espresso, Mocha, Snow, Sand, Stone, Ash, Ink, Holly. */
@@ -215,12 +216,104 @@ static void test_theme(void)
     for (int i = 0; i < THEME_COUNT; ++i)
         CHECK(show_palette[i] == ranked[i]);
     CHECK(THEME_ESPRESSO == 0 && THEME_HOLLY == 7 && THEME_COUNT == 8);
-    /* Free slots stay zero; the cat's tones follow from SHOW_ART_BASE in art order. */
-    for (int i = THEME_COUNT; i < SHOW_ART_BASE; ++i)
-        CHECK(show_palette[i] == 0);
+    /* Ramp step i holds (4 - i) / 5 of the colour over Espresso, rounded, per channel. */
+    static const struct { int base; uint32_t from; } ramps[] = {{SHOW_FADE_SNOW, 0xFBF8F1}, {SHOW_FADE_HOLLY, 0xFF6B6B}};
+    for (int r = 0; r < 2; ++r)
+        for (uint32_t i = 0; i < SHOW_FADE_STEPS; ++i)
+            for (int shift = 0; shift <= 16; shift += 8) {
+                uint32_t c = ramps[r].from >> shift & 0xFF, bg = 0x2A201Bu >> shift & 0xFF;
+                uint32_t want = (2 * (c * (4 - i) + bg * (1 + i)) + 5) / 10;
+                CHECK((show_palette[ramps[r].base + i] >> shift & 0xFF) == want);
+            }
+    /* The cat's tones follow from SHOW_ART_BASE in art order. */
     static const uint32_t art[] = {ART_PALETTE_LIST};
     for (size_t i = 0; i < sizeof art / sizeof art[0]; ++i)
         CHECK(show_palette[SHOW_ART_BASE + i] == art[i]);
+}
+
+/** @brief Fade step of a note's slot: 0 = full colour, 1..4 = its ramp; -1 if the slot is not a note's. */
+static int fade_step(const show_note_t *n)
+{
+    /* A Downbeat's pair uses Holly and its ramp, every other note Snow and its ramp. */
+    int full = n->glyph ? THEME_HOLLY : THEME_SNOW, ramp = n->glyph ? SHOW_FADE_HOLLY : SHOW_FADE_SNOW;
+    if (n->slot == full)
+        return 0;
+    return n->slot >= ramp && n->slot < ramp + SHOW_FADE_STEPS ? n->slot - ramp + 1 : -1;
+}
+
+/** @brief Notes: one per beat for 3 beats, out of the glow, hopping, beside the cat, fading, Holly on Downbeats. */
+static void test_notes(void)
+{
+    enum { K = 64 };
+    show_note_t n[SHOW_NOTES];
+    /* Outside the Beat map nothing flies. */
+    show_notes(NULL, 4, n);
+    CHECK(!n[0].on && !n[1].on && !n[2].on);
+    for (uint8_t meter = 0; meter <= 4; ++meter) {
+        if (meter == 1)
+            continue;
+        show_note_t prev[SHOW_NOTES] = {{0}};
+        for (uint32_t t = 0; t < 14 * K; ++t) {
+            beat_pos_t p = {.beat = t / K, .count = (int32_t)(t / K), .flip = t % K, .flips = K,
+                            .bar_beat = (uint8_t)(meter ? t / K % meter : 0)};
+            show_notes(&p, meter, n);
+            for (uint32_t i = 0; i < SHOW_NOTES; ++i) {
+                /* The note of beat b owns index b % 3; before beat 3 some indices still wait. */
+                uint32_t back = (p.beat + SHOW_NOTES - i) % SHOW_NOTES;
+                CHECK(n[i].on == (back <= p.beat));
+                if (!n[i].on)
+                    continue;
+                uint32_t b = p.beat - back, age = back * K + p.flip;
+                CHECK(n[i].glyph == (meter && b % meter == 0));
+                CHECK(fade_step(&n[i]) >= 0 && (age >= SHOW_NOTES * K / 2 || fade_step(&n[i]) == 0));
+                /* On screen; launched within the glow's length; clear of the resting body
+                 * (x 63..177) once its first beat is over. */
+                int right = n[i].x + SHOW_NOTE_W * SHOW_NOTE_ZOOM;
+                CHECK(n[i].x >= 0 && right <= SHOW_W);
+                CHECK(age || (n[i].x >= SHOW_GLOW_X && right <= SHOW_GLOW_X + SHOW_GLOW_W));
+                CHECK(age < K || right <= 63 || n[i].x >= 177);
+                CHECK(n[i].y <= SHOW_GLOW_Y && n[i].y >= 188);
+                if (age == 0) {
+                    CHECK(n[i].y == SHOW_GLOW_Y);
+                } else {
+                    /* No jumps between frames, and it never brightens again. */
+                    CHECK(abs(n[i].x - prev[i].x) <= 1 && abs(n[i].y - prev[i].y) <= 2);
+                    CHECK(fade_step(&n[i]) >= fade_step(&prev[i]));
+                }
+                if (age == SHOW_NOTES * K - 1)
+                    CHECK(fade_step(&n[i]) == SHOW_FADE_STEPS);
+            }
+            memcpy(prev, n, sizeof prev);
+        }
+    }
+    /* The hop: two thirds into its first beat a note is higher than at the end of that beat. */
+    beat_pos_t top = {.flip = 2, .flips = 3}, land = {.beat = 1, .count = 1, .flips = 3, .bar_beat = 1};
+    show_notes(&top, 4, n);
+    int16_t peak = n[0].y;
+    show_notes(&land, 4, n);
+    CHECK(peak < n[0].y);
+}
+
+/** @brief The glow line: full Holly on the footer's edge at the centre, dimmer up and outward, nothing else. */
+static void test_glow(void)
+{
+    CHECK(show_glow(SHOW_W / 2, SHOW_GLOW_Y + SHOW_GLOW_H - 1) == THEME_HOLLY);
+    CHECK(show_glow(SHOW_W / 2, SHOW_GLOW_Y) == SHOW_FADE_HOLLY + SHOW_FADE_STEPS - 1);
+    CHECK(show_glow(SHOW_W / 2, SHOW_GLOW_Y - 1) == -1 && show_glow(SHOW_W / 2, SHOW_GLOW_Y + SHOW_GLOW_H) == -1);
+    /* Exactly as long as the footer box: lit along its whole bottom row, dark past both ends. */
+    for (int y = 0; y < SHOW_H; ++y)
+        for (int x = 0; x < SHOW_W; ++x)
+            if (x < 60 || x >= 180)
+                CHECK(show_glow(x, y) == -1);
+            else if (y == SHOW_GLOW_Y + SHOW_GLOW_H - 1)
+                CHECK(show_glow(x, y) != -1);
+    /* Symmetric, and never brighter further out. */
+    for (int y = SHOW_GLOW_Y; y < SHOW_GLOW_Y + SHOW_GLOW_H; ++y)
+        for (int x = 0; x < SHOW_W / 2; ++x) {
+            int out = show_glow(x, y), in = show_glow(x + 1, y);
+            CHECK(out == show_glow(SHOW_W - 1 - x, y));
+            CHECK(out == -1 || in == THEME_HOLLY || (in >= SHOW_FADE_HOLLY && in <= out));
+        }
 }
 
 /** @brief Dumps every Flip of two bars at 120 BPM for Meter 2, 3 and 4 as ARGB8888 strips. */
@@ -269,6 +362,8 @@ int main(int argc, char **argv)
     test_place();
     test_shadow();
     test_theme();
+    test_notes();
+    test_glow();
     /* Dumps are for eyes, not checks. */
     if (argc > 1)
         dump_dances(argv[1]);

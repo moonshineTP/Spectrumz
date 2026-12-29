@@ -21,3 +21,6 @@ __pycache__/
 # OS clutter
 Thumbs.db
 .DS_Store
+
+# Local test songs; some are commercial recordings
+samples/

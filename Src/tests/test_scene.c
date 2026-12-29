@@ -1,13 +1,15 @@
 /**
  * @file test_scene.c
- * @brief Host tests for scene.h: idle slack, period, the flying z, the wordmark's z, the ring arc.
+ * @brief Host tests for scene.h: Ready's sway, Begin's nod and z stream, the period, the wordmark's z,
+ *        the ring arc.
  *
- * Optional argv[1] = dump prefix: writes <prefix>_begin.bin (Begin, 0 to 4.35 s every 150 ms)
+ * Optional argv[1] = dump prefix: writes <prefix>_begin.bin (Begin, 0 to 5.9 s every 100 ms)
  * and <prefix>_ready.bin (Ready, one bar every 111 ms), ARGB8888 strips of 240 x 320 frames for
  * Sim/tools/strip_preview.py. That raster is a sketch for eyes, not a port: Font12 belongs to the
  * Board's BSP, so the wordmark's letters are Ash cells and the z is a hand-drawn 7 x 12 glyph.
  */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "scene.h"
@@ -18,16 +20,23 @@
 
 static int failures;
 
-/** @brief True when two poses match in rig and z, and in word_z if with_word. */
-static bool same_pose(const scene_pose_t *a, const scene_pose_t *b, bool with_word)
+/** @brief True when two z's match field by field. */
+static bool same_z(const scene_z_t *a, const scene_z_t *b)
 {
-    /* show_rig_t is six int16_t with no padding, so memcmp is exact. */
-    return memcmp(&a->rig, &b->rig, sizeof a->rig) == 0 && a->z.x == b->z.x && a->z.y == b->z.y &&
-           a->z.zoom_q6 == b->z.zoom_q6 && a->z.slot == b->z.slot && a->z.on == b->z.on &&
-           (!with_word || a->word_z == b->word_z);
+    return a->x == b->x && a->y == b->y && a->zoom_q6 == b->zoom_q6 && a->slot == b->slot && a->on == b->on;
 }
 
-/** @brief The idle rig straight from 64-bit time, no wrap: the reference scene_pose must match. */
+/** @brief True when two poses match in rig, every z and word_z. */
+static bool same_pose(const scene_pose_t *a, const scene_pose_t *b)
+{
+    /* show_rig_t is six int16_t with no padding, so memcmp is exact. */
+    bool same = memcmp(&a->rig, &b->rig, sizeof a->rig) == 0 && a->word_z == b->word_z;
+    for (int i = 0; i < SCENE_Z_COUNT; ++i)
+        same = same && same_z(&a->z[i], &b->z[i]);
+    return same;
+}
+
+/** @brief Ready's rig straight from 64-bit time, no wrap: the reference scene_pose must match. */
 static show_rig_t ref_rig(uint64_t t_ms)
 {
     /* Same beat grid as scene.c, but beats count up from 0 without ever wrapping. */
@@ -48,97 +57,116 @@ static show_rig_t ref_rig(uint64_t t_ms)
     return r;
 }
 
-/** @brief Every idle pose keeps the head inside the zoom-2 slack 8 / 8 / 4, and the cat does sway. */
-static void test_idle_slack(void)
+/** @brief Ready is awake: it sways both ways and keeps the head inside the zoom-2 slack 8 / 8 / 4. */
+static void test_sway(void)
 {
     /* The idle dance is Du Dương, and the zoom-2 slack is the art's slack doubled. */
     CHECK(show_dance(SCENE_IDLE_METER) == DANCE_DU_DUONG);
     CHECK(ART_SLACK_X * SCENE_IDLE_ZOOM == 8 && ART_SLACK_Y * SCENE_IDLE_ZOOM == 8 &&
           ART_SLACK_DOWN * SCENE_IDLE_ZOOM == 4);
     int lean_lo = 0, lean_hi = 0, hx_lo = 0, hx_hi = 0;
-    for (int s = SCENE_BEGIN; s <= SCENE_READY; ++s)
-        for (uint32_t t = 0; t < SCENE_IDLE_PERIOD_MS; ++t) {
-            show_rig_t r = scene_pose((scene_t)s, t).rig;
-            CHECK(r.head.x >= -8 && r.head.x <= 8 && r.head.y >= -8 && r.head.y <= 4 && r.head.lean == 0);
-            /* Track the sway's range on both sides. */
-            lean_lo = r.body.lean < lean_lo ? r.body.lean : lean_lo;
-            lean_hi = r.body.lean > lean_hi ? r.body.lean : lean_hi;
-            hx_lo = r.head.x < hx_lo ? r.head.x : hx_lo;
-            hx_hi = r.head.x > hx_hi ? r.head.x : hx_hi;
-        }
+    for (uint32_t t = 0; t < SCENE_IDLE_PERIOD_MS; ++t) {
+        show_rig_t r = scene_pose(SCENE_READY, t).rig;
+        CHECK(r.head.x >= -8 && r.head.x <= 8 && r.head.y >= -8 && r.head.y <= 4 && r.head.lean == 0);
+        /* Track the sway's range on both sides. */
+        lean_lo = r.body.lean < lean_lo ? r.body.lean : lean_lo;
+        lean_hi = r.body.lean > lean_hi ? r.body.lean : lean_hi;
+        hx_lo = r.head.x < hx_lo ? r.head.x : hx_lo;
+        hx_hi = r.head.x > hx_hi ? r.head.x : hx_hi;
+    }
     /* Du Dương at zoom 2: lean up to 12 x 2/3 = 8 each way, the head swings both ways. */
     CHECK(lean_lo >= -8 && lean_lo <= -6 && lean_hi >= 6 && lean_hi <= 8 && hx_lo < 0 && hx_hi > 0);
-    /* Begin and Ready sway the same way at the same time. */
-    for (uint32_t t = 0; t < SCENE_IDLE_PERIOD_MS; t += 7) {
-        scene_pose_t b = scene_pose(SCENE_BEGIN, t), r = scene_pose(SCENE_READY, t);
-        CHECK(memcmp(&b.rig, &r.rig, sizeof b.rig) == 0);
+}
+
+/** @brief Begin is asleep: only head.y moves, sinking for 2 s and lifting for 1 s, a pixel at a time. */
+static void test_nod(void)
+{
+    /* Top of the nod at its start, bottom at the end of the droop. */
+    CHECK(scene_pose(SCENE_BEGIN, 0).rig.head.y == SCENE_NOD_UP);
+    CHECK(scene_pose(SCENE_BEGIN, SCENE_NOD_DROOP_MS).rig.head.y == SCENE_NOD_DOWN);
+    int prev = SCENE_NOD_UP;
+    for (uint32_t t = 0; t < 3 * SCENE_NOD_PERIOD_MS; ++t) {
+        show_rig_t r = scene_pose(SCENE_BEGIN, t).rig;
+        CHECK(r.body.x == 0 && r.body.y == 0 && r.body.lean == 0 && r.head.x == 0 && r.head.lean == 0);
+        CHECK(r.head.y >= SCENE_NOD_UP && r.head.y <= SCENE_NOD_DOWN);
+        /* Never a jump, and one direction per part; the seam between nods may close the last pixel. */
+        uint32_t f = t % SCENE_NOD_PERIOD_MS;
+        int step = r.head.y - prev;
+        CHECK(step >= -1 && step <= 1);
+        CHECK(f == 0 || (f <= SCENE_NOD_DROOP_MS ? step >= 0 : step <= 0));
+        prev = r.head.y;
     }
 }
 
-/** @brief Poses repeat every lcm(bar, z period) = 30 s, and the wrap keeps the exact beat phase. */
+/** @brief Poses repeat every 30 s once the first z has landed, and the wrap keeps the exact beat phase. */
 static void test_period(void)
 {
-    /* Past the first landing, so word_z holds still too. */
-    for (uint32_t t = SCENE_Z_FLIGHT_MS; t < SCENE_Z_FLIGHT_MS + SCENE_IDLE_PERIOD_MS; ++t) {
-        scene_pose_t a = scene_pose(SCENE_BEGIN, t);
-        scene_pose_t b = scene_pose(SCENE_BEGIN, t + SCENE_IDLE_PERIOD_MS);
-        scene_pose_t c = scene_pose(SCENE_BEGIN, t + 100000u * SCENE_IDLE_PERIOD_MS);
-        CHECK(same_pose(&a, &b, true) && same_pose(&a, &c, true));
-    }
+    /* Past the first landing, so the stream is full and word_z holds still. */
+    for (int s = SCENE_BEGIN; s <= SCENE_READY; ++s)
+        for (uint32_t t = SCENE_Z_FLIGHT_MS; t < SCENE_Z_FLIGHT_MS + SCENE_IDLE_PERIOD_MS; ++t) {
+            scene_pose_t a = scene_pose((scene_t)s, t);
+            scene_pose_t b = scene_pose((scene_t)s, t + SCENE_IDLE_PERIOD_MS);
+            scene_pose_t c = scene_pose((scene_t)s, t + 100000u * SCENE_IDLE_PERIOD_MS);
+            CHECK(same_pose(&a, &b) && same_pose(&a, &c));
+        }
     /* The modulo wrap equals the unwrapped beat grid, up to the 32-bit tick's end. */
     for (uint64_t t = 0; t <= UINT32_MAX; t += 999983u) {
         show_rig_t want = ref_rig(t), got = scene_pose(SCENE_READY, (uint32_t)t).rig;
         CHECK(memcmp(&want, &got, sizeof want) == 0);
     }
-    /* 30 s is 9 bars of 3/4 at 54 BPM and 10 z cycles, exactly. */
+    /* 30 s is 9 bars of 3/4 at 54 BPM and 10 nods, exactly. */
     CHECK(SCENE_IDLE_PERIOD_MS * SCENE_IDLE_BPM == 9u * 3u * 60000u);
-    CHECK(SCENE_IDLE_PERIOD_MS == 10u * SCENE_Z_PERIOD_MS);
+    CHECK(SCENE_IDLE_PERIOD_MS == 10u * SCENE_NOD_PERIOD_MS);
 }
 
-/** @brief The flying z: take-off, exact landing on the slot at x3, off between flights, always on screen. */
-static void test_flying_z(void)
+/** @brief The z stream: one launch a second, 2 or 3 in the air, each rising, growing, landing on the slot. */
+static void test_z_stream(void)
 {
-    /* Landing at t = 1500 (mod 3000) and take-off at t = 0 (mod 3000), at any cycle. */
-    static const uint32_t cycles[] = {0, 1, 9, 10, 1431655};
-    for (unsigned i = 0; i < sizeof cycles / sizeof cycles[0]; ++i) {
-        uint32_t t0 = cycles[i] * SCENE_Z_PERIOD_MS;
-        scene_z_t land = scene_pose(SCENE_BEGIN, t0 + SCENE_Z_FLIGHT_MS).z;
-        scene_z_t lift = scene_pose(SCENE_BEGIN, t0).z;
-        CHECK(land.on && land.x == SCENE_ZSLOT_X && land.y == SCENE_ZSLOT_Y && land.zoom_q6 == 192);
+    /* Take-off and exact landing of the k-th z, in its own index; the last k lands just before 2^32. */
+    static const uint32_t ks[] = {0, 1, 2, 3, 29, 30, 4294964};
+    for (unsigned i = 0; i < sizeof ks / sizeof ks[0]; ++i) {
+        uint32_t t0 = ks[i] * SCENE_Z_PERIOD_MS, own = ks[i] % SCENE_Z_COUNT;
+        scene_z_t lift = scene_pose(SCENE_BEGIN, t0).z[own];
+        scene_z_t land = scene_pose(SCENE_BEGIN, t0 + SCENE_Z_FLIGHT_MS).z[own];
         CHECK(lift.on && lift.x == SCENE_Z_FROM_X && lift.y == SCENE_Z_FROM_Y && lift.zoom_q6 == 64);
-        CHECK(land.slot == THEME_HOLLY && lift.slot == THEME_HOLLY);
+        CHECK(land.on && land.x == SCENE_ZSLOT_X && land.y == SCENE_ZSLOT_Y && land.zoom_q6 == 192);
+        CHECK(lift.slot == THEME_HOLLY && land.slot == THEME_HOLLY);
     }
-    /* Over a whole period: on exactly in the closed flight, on screen, falling and growing. */
-    scene_z_t prev = {0};
+    scene_pose_t prev = {0};
     for (uint32_t t = 0; t < SCENE_IDLE_PERIOD_MS; ++t) {
-        scene_z_t z = scene_pose(SCENE_BEGIN, t).z;
-        uint32_t f = t % SCENE_Z_PERIOD_MS;
-        CHECK(z.on == (f <= SCENE_Z_FLIGHT_MS));
-        if (z.on) {
-            int w = (SCENE_GLYPH_W * z.zoom_q6 + 63) / 64, h = (SCENE_GLYPH_H * z.zoom_q6 + 63) / 64;
-            CHECK(z.x >= 0 && z.y >= 0 && z.x + w <= SHOW_W && z.y + h <= SHOW_H);
-            CHECK(z.zoom_q6 >= 64 && z.zoom_q6 <= 192);
-            if (f > 0)
-                CHECK(z.y >= prev.y && z.zoom_q6 >= prev.zoom_q6);
+        scene_pose_t p = scene_pose(SCENE_BEGIN, t);
+        uint32_t flying = 0;
+        for (uint32_t i = 0; i < SCENE_Z_COUNT; ++i) {
+            const scene_z_t *z = &p.z[i], *was = &prev.z[i];
+            if (!z->on)
+                continue;
+            ++flying;
+            /* Inside the screen at every size. */
+            int w = (SCENE_GLYPH_W * z->zoom_q6 + 63) / 64, h = (SCENE_GLYPH_H * z->zoom_q6 + 63) / 64;
+            CHECK(z->x >= 0 && z->y >= 0 && z->x + w <= SHOW_W && z->y + h <= SHOW_H);
+            /* It only rises and grows, with no jump; its index rests between two flights. */
+            if (was->on)
+                CHECK(z->y <= was->y && was->y - z->y <= 2 && abs(z->x - was->x) <= 2 && z->zoom_q6 >= was->zoom_q6);
         }
-        prev = z;
+        /* The stream fills up over the first two launches, then 2 or 3 are always in the air. */
+        CHECK(flying == (t < 2000 ? t / 1000 + 1 : t % 1000 <= 500 ? 3u : 2u));
+        prev = p;
     }
-    /* The tick's last value is safe too. */
-    scene_z_t last = scene_pose(SCENE_BEGIN, UINT32_MAX).z;
-    CHECK(!last.on || (last.x >= 0 && last.x + 21 <= SHOW_W && last.y + 36 <= SHOW_H));
-    /* Only Begin flies the z. */
+    /* Only Begin sleeps. */
     for (uint32_t t = 0; t < SCENE_IDLE_PERIOD_MS; t += 37)
-        for (int s = SCENE_READY; s <= SCENE_DANCE; ++s)
-            CHECK(!scene_pose((scene_t)s, t).z.on);
+        for (int s = SCENE_READY; s <= SCENE_DANCE; ++s) {
+            scene_pose_t p = scene_pose((scene_t)s, t);
+            CHECK(!p.z[0].on && !p.z[1].on && !p.z[2].on);
+        }
 }
 
 /** @brief The wordmark's z: Begin from the first landing on, Ready always, Hole and Dance never. */
 static void test_word_z(void)
 {
-    /* Begin flips it on at 1500 ms and never off again within the tick. */
+    /* Begin flips it on when the first z lands and never off again within the tick. */
     for (uint32_t t = 0; t < SCENE_Z_FLIGHT_MS; ++t)
         CHECK(!scene_pose(SCENE_BEGIN, t).word_z);
-    static const uint32_t on[] = {1500, 1501, 2999, 3000, 30000, 31499, UINT32_MAX};
+    static const uint32_t on[] = {2500, 2501, 3000, 30000, 32499, UINT32_MAX};
     for (unsigned i = 0; i < sizeof on / sizeof on[0]; ++i)
         CHECK(scene_pose(SCENE_BEGIN, on[i]).word_z);
     /* The others do not depend on time. */
@@ -248,7 +276,7 @@ static void draw_idle(show_fb_t fb, scene_t s, const scene_pose_t *p)
     layer(fb, ART_BODY_BACK, ART_BODY_H, bx, by);
     layer(fb, s == SCENE_BEGIN ? ART_HEAD_BACK : ART_HEAD, ART_HEAD_H, bx + r->head.x,
           SCENE_CAT_TOP + r->body.y + r->head.y);
-    /* Wordmark: eight letter cells to the left of the z slot, then the z itself. */
+    /* Wordmark: eight letter cells to the left of the z slot, then its z, then the flying ones. */
     for (int i = 1; i <= 8; ++i) {
         int x = SCENE_ZSLOT_X - i * SCENE_ZSLOT_W;
         fill(fb, x + 2, SCENE_ZSLOT_Y + 12, SCENE_ZSLOT_W - 4, 1, THEME_ASH);
@@ -256,8 +284,9 @@ static void draw_idle(show_fb_t fb, scene_t s, const scene_pose_t *p)
     }
     if (p->word_z)
         glyph_z(fb, SCENE_ZSLOT_X, SCENE_ZSLOT_Y, 192);
-    if (p->z.on)
-        glyph_z(fb, p->z.x, p->z.y, p->z.zoom_q6);
+    for (int i = 0; i < SCENE_Z_COUNT; ++i)
+        if (p->z[i].on)
+            glyph_z(fb, p->z[i].x, p->z[i].y, p->z[i].zoom_q6);
 }
 
 /** @brief Writes n frames of scene s, every step_ms from 0, as an ARGB8888 strip. */
@@ -287,16 +316,17 @@ static void dump_scene(const char *path, scene_t s, int n, uint32_t step_ms)
 
 int main(int argc, char **argv)
 {
-    test_idle_slack();
+    test_sway();
+    test_nod();
     test_period();
-    test_flying_z();
+    test_z_stream();
     test_word_z();
     test_ring();
-    /* Dumps are for eyes, not checks: Begin's first flight, landing and second take-off; one Ready bar. */
+    /* Dumps are for eyes, not checks: Begin filling its stream, then a full nod; one Ready bar. */
     if (argc > 1) {
         char path[256];
         snprintf(path, sizeof path, "%s_begin.bin", argv[1]);
-        dump_scene(path, SCENE_BEGIN, 30, 150);
+        dump_scene(path, SCENE_BEGIN, 60, 100);
         snprintf(path, sizeof path, "%s_ready.bin", argv[1]);
         dump_scene(path, SCENE_READY, 30, 111);
     }

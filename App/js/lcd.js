@@ -12,19 +12,14 @@
 import { SCENE, SCENE_K as K, scenePose } from './scene.js';
 import { rasterize, compileArt, fillRect, paletteOf, THEME, SHOW_W, SHOW_H, ART_W, ART_HEAD_H, ART_BODY_Y, ART_BODY_H } from './show.js';
 import { FONT12, FONT12_W, FONT12_H } from './font12.js';
+import { TEXT_VI } from './text_vi.js';
 
 /* Port-only layout, as on the Board: text lines and the footer, which the core leaves to each port. */
 const WORD_Z = K.ZSLOT_W / K.GLYPH_W;          // wordmark zoom: 3
 const WORD_X = K.ZSLOT_X - 8 * K.ZSLOT_W;      // 25: "Spectrum" before the z slot
-const STATUS_Y = 224, DOT_R = 3;
+const STATUS_Y = K.STATUS_Y, DOT_R = 3; // the status line sits right under the wordmark
 const FOOT_H = 34, FOOT_Y = SHOW_H - FOOT_H;
 const CX = SHOW_W / 2, CY = SHOW_H / 2, R_MAX = 200; // the Hole's centre; 200 = half-diagonal
-
-/** The Vietnamese lines the Board bakes in gen_text.py: Arial Bold 13 px, 1-bit. */
-export const LINES = Object.freeze({
-  beginStatus: 'Chưa kết nối', beginHint: 'Mở App, bấm Kết nối',
-  readyChip: 'Đã kết nối', readyHint: 'Chọn bài, bấm Nạp Spectrumz', hole: 'Đang nạp',
-});
 
 /* ---------------------------------------------------------------- scene clock */
 
@@ -58,30 +53,6 @@ export class SceneClock {
 }
 
 /* ---------------------------------------------------------------- drawing */
-
-/**
- * Bakes one line to a 1-bit bitmap in the browser, as gen_text.py does for the Board.
- * @param {string} text the line
- * @returns {{w: number, h: number, bits: Uint8Array}} one byte per pixel, 1 = ink
- */
-export function bakeLine(text) {
-  const c = new OffscreenCanvas(1, 1), g = c.getContext('2d');
-  const font = 'bold 13px Arial, "Liberation Sans", sans-serif';
-  g.font = font;
-  const m = g.measureText(text);
-  // Fixed height from the font's ascent and descent, so every line shares one baseline
-  const asc = Math.ceil(m.fontBoundingBoxAscent ?? 12), h = asc + Math.ceil(m.fontBoundingBoxDescent ?? 3);
-  const w = Math.ceil(m.width);
-  c.width = w;
-  c.height = h;
-  g.font = font;
-  g.fillStyle = '#fff';
-  g.fillText(text, 0, asc);
-  // No blend levels in an L8 Palette: a pixel is ink when it is at least half covered
-  const a = g.getImageData(0, 0, w, h).data, bits = new Uint8Array(w * h);
-  for (let i = 0; i < bits.length; i++) bits[i] = a[4 * i + 3] >= 128 ? 1 : 0;
-  return { w, h, bits };
-}
 
 /**
  * Blits a baked line with its top-left at (x, y).
@@ -220,30 +191,31 @@ const polar = (() => {
 export class SceneDrawer {
   /**
    * @param {{palette: number[], head: string[], body: string[]}} art parsed damdam.h
-   * @param {(text: string) => {w: number, h: number, bits: Uint8Array}} bake line baker
+   * @param {typeof TEXT_VI} [text] the Vietnamese lines, baked 1-bit as on the Board
    */
-  constructor(art, bake) {
+  constructor(art, text = TEXT_VI) {
     this.art = art;
     this.a = compileArt(art);
-    this.txt = Object.fromEntries(Object.entries(LINES).map(([k, s]) => [k, bake(s)]));
+    this.txt = text;
     this.src = new Uint8Array(SHOW_W * SHOW_H); // the Ready frame the spiral swallows
     this.aux = new Uint8Array(SHOW_W * SHOW_H); // the loading frame the iris opens over
   }
 
   /**
-   * Begin: the cat from behind swaying on the free clock; the z and the wordmark's z on scene time.
+   * Begin: the cat from behind, asleep and nodding; a z leaves its head every second and
+   * slips up into the title, whose own z appears at the first landing. All on scene time.
    * @param {Uint8Array} fb framebuffer
    * @param {number} t ms since Begin began
-   * @param {number} now free-running ms
    */
-  begin(fb, t, now) {
-    const rig = scenePose(SCENE.BEGIN, now).rig, p = scenePose(SCENE.BEGIN, t);
+  begin(fb, t) {
+    const p = scenePose(SCENE.BEGIN, t);
     fillRect(fb, 0, 0, SHOW_W, SHOW_H, THEME.ESPRESSO);
     footer(fb, this.txt.beginHint);
-    cat2(fb, this.a, rig, true);
+    cat2(fb, this.a, p.rig, true);
     wordmark(fb, p.wordZ);
     status(fb, this.txt.beginStatus, THEME.STONE, true);
-    if (p.z.on) glyph(fb, 'z', p.z.x, p.z.y, p.z.zoomQ6 * 4, p.z.slot);
+    // The z's fly in front of everything
+    for (const z of p.z) if (z.on) glyph(fb, 'z', z.x, z.y, z.zoomQ6 * 4, z.slot);
   }
 
   /**
@@ -362,11 +334,11 @@ export class LcdMirror {
   }
 
   /**
-   * Takes the art, bakes the text lines and builds the Palette lookup.
+   * Takes the art and builds the Palette lookup.
    * @param {{palette: number[], head: string[], body: string[]}} art parsed damdam.h
    */
   setArt(art) {
-    this.drawer = new SceneDrawer(art, bakeLine);
+    this.drawer = new SceneDrawer(art);
     // Little-endian u32 over RGBA bytes is ABGR
     this.lut = Uint32Array.from(paletteOf(art), (rgb) => 0xff000000 | ((rgb & 0xff) << 16) | (rgb & 0xff00) | ((rgb >> 16) & 0xff));
     this.last = '';
@@ -385,7 +357,7 @@ export class LcdMirror {
     // A key per visible state, so unchanged frames skip the raster
     let key;
     switch (clock.scene) {
-      case SCENE.BEGIN: { const p = scenePose(SCENE.BEGIN, t), r = scenePose(SCENE.BEGIN, n).rig; key = `B${JSON.stringify(r)}${p.z.on ? `${p.z.x},${p.z.y},${p.z.zoomQ6}` : ''}${p.wordZ}`; break; }
+      case SCENE.BEGIN: key = `B${JSON.stringify(scenePose(SCENE.BEGIN, t))}`; break;
       case SCENE.READY: key = `R${JSON.stringify(scenePose(SCENE.READY, n).rig)}`; break;
       case SCENE.HOLE: key = t < K.SPIRAL_MS ? `S${t}` : `L${live.arcQ16}`; break;
       default: key = t < K.RELEASE_MS ? `I${t}` : live.p ? `D${live.p.beat}:${live.p.flip}:${live.meter}` : `D:${live.meter}`;
@@ -393,7 +365,7 @@ export class LcdMirror {
     if (key === this.last) return;
     this.last = key;
     // Raster in Palette indices, then expand through the lookup
-    if (clock.scene === SCENE.BEGIN) d.begin(this.fb, t, n);
+    if (clock.scene === SCENE.BEGIN) d.begin(this.fb, t);
     else if (clock.scene === SCENE.READY) d.ready(this.fb, n);
     else if (clock.scene === SCENE.HOLE) d.hole(this.fb, t, n, live.arcQ16);
     else d.dance(this.fb, t, live.p, live.meter);

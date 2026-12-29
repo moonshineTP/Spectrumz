@@ -7,10 +7,12 @@
  * scene_pose() returns where things are at a time, never how they look, so the parity vectors
  * (App/tests/gen_vectors.c) can pin it.
  *
+ * Begin is asleep, Ready is awake (user, 29-12-2026). In Begin the body is still, only the head
+ * nods, and a stream of z's rises from it into the title. In Ready the cat looks over its
+ * shoulder and sways in Du Dương. Both share one layout.
+ *
  * Time: t_ms is milliseconds since the scene began. scene_pose() reduces it modulo a period
- * before any multiply, so every uint32_t is safe. The rig depends on t_ms only, the same in
- * Begin and Ready, so a port that wants the sway to run on across Begin <-> Ready may take .rig
- * from a call with its free-running clock and .z / .word_z from a call with scene time.
+ * before any multiply, so every uint32_t is safe.
  */
 #ifndef CORE_SCENE_H
 #define CORE_SCENE_H
@@ -26,16 +28,23 @@ typedef enum { SCENE_BEGIN, SCENE_READY, SCENE_HOLE, SCENE_DANCE } scene_t;
 #define SCENE_HOLE_MIN_MS 3000u  /* the Hole lasts at least this long (user, 29-12-2026) */
 #define SCENE_SPIRAL_MS 600u     /* Ready frame spirals into the hole */
 #define SCENE_RELEASE_MS 400u    /* the iris opens onto Dance */
-#define SCENE_Z_PERIOD_MS 3000u  /* a new flying z every 3 s in Begin */
-#define SCENE_Z_FLIGHT_MS 1500u  /* each flight lasts 1.5 s; the wordmark's z appears at the first landing */
 
-/* Idle dance of Begin and Ready: Du Dương on a synthetic 3/4 clock with no music. */
+/* Begin, asleep: the z's and the nod. */
+#define SCENE_Z_PERIOD_MS 1000u  /* a new z leaves the head every second */
+#define SCENE_Z_FLIGHT_MS 2500u  /* so 2 or 3 are in the air; the wordmark's z appears at the first landing */
+#define SCENE_Z_COUNT 3
+#define SCENE_NOD_PERIOD_MS 3000u
+#define SCENE_NOD_DROOP_MS 2000u /* the head sinks slowly, then comes back up in the last second */
+#define SCENE_NOD_UP (-2)        /* head.y at the top and at the bottom of a nod, px; + is down */
+#define SCENE_NOD_DOWN 4
+
+/* Ready, awake: Du Dương on a synthetic 3/4 clock with no music. */
 #define SCENE_IDLE_BPM 54u
 #define SCENE_IDLE_METER 3u
-#define SCENE_IDLE_ZOOM 2        /* the small cat: 128 x 144 */
+#define SCENE_IDLE_ZOOM 2        /* the small cat of both scenes: 128 x 144 */
 #define SCENE_RIG_NUM 2          /* show_rig speaks zoom-3 pixels; the small cat moves 2/3 as far */
 #define SCENE_RIG_DEN 3
-#define SCENE_IDLE_PERIOD_MS 30000u /* lcm(bar 10,000/3 ms, z period 3,000 ms): every pose repeats */
+#define SCENE_IDLE_PERIOD_MS 30000u /* whole bars (10,000/3 ms), nods and z cycles: every pose repeats */
 
 /* Hole geometry as ratios of the stage width: the App scales by stage / SCENE_STAGE_W. */
 #define SCENE_STAGE_W 240
@@ -46,45 +55,47 @@ typedef enum { SCENE_BEGIN, SCENE_READY, SCENE_HOLE, SCENE_DANCE } scene_t;
 #define SCENE_RIM_EDGE 2         /* the rim's Holly edge */
 #define SCENE_SPIRAL_HALF_TURNS 3 /* the centre turns 1.5 times */
 
-/* Begin and Ready layout on the 240 x 320 frame. */
+/* Begin and Ready layout on the 240 x 320 frame, top to bottom: title, status line, cat. */
+#define SCENE_TITLE_Y 64         /* the wordmark's centre line splits the screen 1 : 4 (user, 29-12-2026) */
+#define SCENE_STATUS_Y 90        /* top of the status line, right under the wordmark */
 #define SCENE_CAT_X 56           /* x 56-184 */
-#define SCENE_CAT_TOP 20
-#define SCENE_CAT_FEET 164       /* the ground line */
+#define SCENE_CAT_TOP 122        /* 0.382 x 320: the head top sits on the upper golden line */
+#define SCENE_CAT_FEET 266       /* the ground line */
 #define SCENE_SHADOW_RX 35       /* rx = 35 - h/2, ry = 4 - h/8, both at least 1 */
 #define SCENE_SHADOW_RY 4
-#define SCENE_GOLD_Y 198         /* 0.618 x 320: the wordmark's centre line */
 #define SCENE_GLYPH_W 7          /* one Font12 cell at zoom 1 */
 #define SCENE_GLYPH_H 12
-#define SCENE_ZSLOT_X 193        /* the wordmark's z: x 193-214, y 180-216 (ends exclusive) */
-#define SCENE_ZSLOT_Y 180
+#define SCENE_ZSLOT_X 193        /* the wordmark's z: x 193-214, y 46-82 (ends exclusive) */
+#define SCENE_ZSLOT_Y 46
 #define SCENE_ZSLOT_W 21
 #define SCENE_ZSLOT_H 36
-#define SCENE_Z_FROM_X 144       /* the flying z's top-left as it leaves the head top */
-#define SCENE_Z_FROM_Y 22
-#define SCENE_Z_VIA_X 232        /* Bezier control point: out to the right, then down */
-#define SCENE_Z_VIA_Y 70
+#define SCENE_Z_FROM_X 146       /* a z's top-left as it leaves the head top */
+#define SCENE_Z_FROM_Y 108
+#define SCENE_Z_VIA_X 204        /* Bezier control point: out to the right, then up */
+#define SCENE_Z_VIA_Y 96
 
-/** The flying z: glyph top-left (x, y), size SCENE_GLYPH_W x SCENE_GLYPH_H times zoom_q6 / 64. */
+/** One flying z: glyph top-left (x, y), size SCENE_GLYPH_W x SCENE_GLYPH_H times zoom_q6 / 64. */
 typedef struct {
     int16_t x, y;
     uint8_t zoom_q6;    /* 64 = x1 at take-off, 192 = x3 on landing */
     show_theme_t slot;  /* Palette slot: always THEME_HOLLY */
-    bool on;            /* in flight: t mod SCENE_Z_PERIOD_MS <= SCENE_Z_FLIGHT_MS, Begin only */
+    bool on;            /* in flight: aged 0..SCENE_Z_FLIGHT_MS, Begin only */
 } scene_z_t;
 
 /** Where the Begin and Ready elements are at one moment. Hole and Dance have no idle cat:
  *  their pose is the rest rig with no z and no wordmark. */
 typedef struct {
-    show_rig_t rig;  /* Du Dương at 54 BPM, 3/4, in zoom-2 pixels; head inside slack 8 / 8 / 4 */
-    scene_z_t z;
+    show_rig_t rig;  /* zoom-2 pixels, head inside slack 8 / 8 / 4. Begin: the nod; Ready: the sway */
+    scene_z_t z[SCENE_Z_COUNT]; /* the k-th z since Begin sits in z[k % SCENE_Z_COUNT] */
     bool word_z;     /* the wordmark's own z: Ready always, Begin from t_ms >= SCENE_Z_FLIGHT_MS */
 } scene_pose_t;
 
 /**
  * @brief The pose of scene s, t_ms after it began; integer math only.
  *
- * The rig and the z repeat every SCENE_IDLE_PERIOD_MS. When a uint32_t tick wraps after 49.7
- * days the pose jumps once, since 2^32 is not a multiple of the period; nothing overflows.
+ * Poses repeat every SCENE_IDLE_PERIOD_MS, in Begin from the first landing on. When a uint32_t
+ * tick wraps after 49.7 days the pose jumps once, since 2^32 is not a multiple of the period;
+ * nothing overflows.
  */
 scene_pose_t scene_pose(scene_t s, uint32_t t_ms);
 

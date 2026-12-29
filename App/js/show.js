@@ -180,7 +180,22 @@ export async function loadArt(urls = ART_URLS) {
  * carries the same eight colours as CSS variables. The cat tones start at ART_BASE. */
 export const THEME = Object.freeze({ ESPRESSO: 0, MOCHA: 1, SNOW: 2, SAND: 3, STONE: 4, ASH: 5, INK: 6, HOLLY: 7 });
 export const THEME_RGB = [0x2a201b, 0x3d312a, 0xfbf8f1, 0xc9b9a3, 0x907e6d, 0x6d5d4f, 0x0f0b09, 0xff6b6b];
+/* Slots 8..15 fade Snow, then Holly, toward Espresso: 80, 60, 40, 20 %. An L8 pixel cannot be
+ * translucent, so a fading note steps through these slots instead. */
+const FADE_RGB = [0xd1cdc6, 0xa7a29b, 0x7e7671, 0x544b46, 0xd45c5b, 0xaa4d4b, 0x7f3e3b, 0x552f2b];
 const ART_BASE = 16, PALETTE_SIZE = 32;
+
+/** The glow, note and fade constants of show.h, without the SHOW_ prefix; "showconsts" locks them. */
+export const SHOW_K = Object.freeze({
+  GLOW_X: 60, GLOW_W: 120, GLOW_Y: 276, GLOW_H: 10, NOTES: 3, NOTE_W: 8, NOTE_H: 11, NOTE_ZOOM: 2,
+  FADE_STEPS: 4, FADE_SNOW: 8, FADE_HOLLY: 12,
+});
+
+/** show_note_art: an eighth note, and the beamed pair a Downbeat sends up; MSB on the left. */
+export const NOTE_ART = [
+  [0x0c, 0x0e, 0x0b, 0x09, 0x09, 0x0a, 0x08, 0x78, 0xf8, 0xf8, 0x70],
+  [0x3f, 0x3f, 0x21, 0x21, 0x21, 0x21, 0x21, 0xe7, 0xe7, 0xc6, 0x00],
+];
 
 /* Roles on screen, as aliases of Theme slots (the enum at the top of show.c). */
 const BG = THEME.ESPRESSO, FLOOR = THEME.MOCHA, SHADOW = THEME.INK;
@@ -212,6 +227,77 @@ export function showShadow(rig) {
   const rx = Math.max(1, SHADOW_RX - Math.trunc(h / 2));
   const ry = Math.max(1, SHADOW_RY - Math.trunc(h / 8));
   return { cx, cy: GROUND_Y, rx, ry };
+}
+
+/* ---------------------------------------------------------------- glow and notes */
+
+const GLOW_BAND = 2, GLOW_STEP = 48, GLOW_END = 3;   // rows per step, units per step, steps dimmer at the ends
+const NOTE_RISE = 28, NOTE_HOP = 14, NOTE_SWING = 2; // px climbed per beat, hop over the first beat, swing
+const NOTE_PATH = [{ from: SHOW_K.GLOW_X, to: 8 }, { from: SHOW_K.GLOW_X + 10, to: 26 }]; // outer, inner
+
+/**
+ * Slot of a colour after `step` fade steps: 0 is the colour itself, 1..4 its ramp (faded).
+ * @param {number} full Theme slot
+ * @param {number} ramp first ramp slot
+ * @param {number} step 0..FADE_STEPS
+ * @returns {number} Palette slot
+ */
+const faded = (full, ramp, step) => (step === 0 ? full : ramp + step - 1);
+
+/**
+ * Palette slot of the glow line at screen (x, y), or -1 where it does not reach (show_glow):
+ * as long as the footer box, brightest on its edge at the centre, fading upward and outward.
+ * @param {number} x screen x
+ * @param {number} y screen y
+ * @returns {number} slot or -1
+ */
+export function showGlow(x, y) {
+  const K = SHOW_K;
+  // Outside its rows, or past the ends of the box, there is no glow
+  if (y < K.GLOW_Y || y >= K.GLOW_Y + K.GLOW_H || x < K.GLOW_X || x >= K.GLOW_X + K.GLOW_W) return -1;
+  // One step dimmer per band upward; sideways a parabola, GLOW_END steps dimmer at the ends
+  const side = x < SHOW_W / 2 ? SHOW_W / 2 - 1 - x : x - SHOW_W / 2;
+  const up = K.GLOW_Y + K.GLOW_H - 1 - y, end = K.GLOW_W / 2 - 1;
+  const step = Math.floor((Math.floor((up * GLOW_STEP) / GLOW_BAND) + Math.floor((side * side * GLOW_END * GLOW_STEP) / (end * end))) / GLOW_STEP);
+  return step > K.FADE_STEPS ? -1 : faded(THEME.HOLLY, K.FADE_HOLLY, step);
+}
+
+/**
+ * The music notes at beat position p (show_notes): one leaves the glow on every beat, hops,
+ * leaps away from the cat and fades out over 3 beats. The note of beat b sits in out[b % 3].
+ * @param {import('./beat.js').BeatPos | null} p beat position, null for no notes
+ * @param {number} meter M or 0
+ * @returns {{x: number, y: number, glyph: number, slot: number, on: boolean}[]} SHOW_K.NOTES notes
+ */
+export function showNotes(p, meter) {
+  const K = SHOW_K;
+  // Nothing flies until a launch below says so
+  const out = Array.from({ length: K.NOTES }, () => ({ x: 0, y: K.GLOW_Y, glyph: 0, slot: THEME.SNOW, on: false }));
+  if (!p) return out;
+  const phi = p.flips ? Math.floor((p.flip * 65536) / p.flips) : 0;
+  const life = K.NOTES * 65536, fadeFrom = life / 2;
+  for (let back = 0; back < K.NOTES && back <= p.beat; back++) {
+    // The note launched `back` beats ago, on beat b; its age is in Q16 beats, always >= 0
+    const b = p.beat - back, age = back * 65536 + phi, n = out[b % K.NOTES];
+    // A steady climb, plus one hop over the first beat; >> floors like C's arithmetic shift
+    let rise = (NOTE_RISE * age) >> 16;
+    if (age < 65536) rise += (NOTE_HOP * isin(age >> 1)) >> 14;
+    n.y = K.GLOW_Y - rise;
+    // Leap outward, then slow: 1 - (1 - age / life)^2 in Q14; swing and travel summed, then
+    // truncated toward zero once, as C's int division does on the mostly negative sum
+    const left = 256 - Math.floor(age / (life / 256)), gone = (65536 - left * left) >> 2;
+    const { from, to } = NOTE_PATH[(b >>> 1) & 1];
+    const x = from + (((NOTE_SWING * isin(age & 0xffff) + (to - from) * gone) / 16384) | 0);
+    n.x = b & 1 ? SHOW_W - K.NOTE_W * K.NOTE_ZOOM - x : x;
+    // A Downbeat sends a beamed pair in Holly; every other beat an eighth note in Snow
+    const down = !!meter && (p.barBeat + K.NOTES * meter - back) % meter === 0;
+    n.glyph = down ? 1 : 0;
+    // Full colour for half its life, then one ramp step at a time
+    const step = age < fadeFrom ? 0 : 1 + Math.floor(((age - fadeFrom) * K.FADE_STEPS) / (life - fadeFrom));
+    n.slot = down ? faded(THEME.HOLLY, K.FADE_HOLLY, step) : faded(THEME.SNOW, K.FADE_SNOW, step);
+    n.on = true;
+  }
+  return out;
 }
 
 /* ---------------------------------------------------------------- L8 raster */
@@ -323,12 +409,22 @@ function drawCat(fb, art, rig) {
 export function rasterize(fb, art, p, meter) {
   const a = compileArt(art);
   const rig = showRig(showDance(meter), p, meter);
-  // Background, the footer stage, the shadow, then the dancing cat
+  // Background, the glow line on the footer, the shadow, the notes over it, then the cat in front
   fillRect(fb, 0, 0, SHOW_W, SHOW_H, BG);
+  for (let y = SHOW_K.GLOW_Y; y < SHOW_K.GLOW_Y + SHOW_K.GLOW_H; y++)
+    for (let x = 0; x < SHOW_W; x++) {
+      const slot = showGlow(x, y);
+      if (slot >= 0) fb[y * SHOW_W + x] = slot;
+    }
   fillRect(fb, FOOT_X, FOOT_Y, FOOT_W, FOOT_H, FLOOR);
   // The raster shears the feet in place, so the shadow skips the rigid images' lean/2
   const s = showShadow(rig);
   ellipse(fb, s.cx - Math.trunc(rig.body.lean / 2), s.cy, s.rx, s.ry, SHADOW);
+  // Notes: one NOTE_ZOOM block per set bit, only for rows above the glow's top
+  const Z = SHOW_K.NOTE_ZOOM;
+  for (const n of showNotes(p, meter))
+    for (let r = 0; n.on && r < SHOW_K.NOTE_H * Z && n.y + r < SHOW_K.GLOW_Y; r++)
+      for (let c = 0; c < SHOW_K.NOTE_W; c++) if (NOTE_ART[n.glyph][(r / Z) | 0] & (0x80 >> c)) fillRect(fb, n.x + c * Z, n.y + r, Z, 1, n.slot);
   drawCat(fb, a, rig);
   // Bar dots (only with a known Meter): the lit dot is this beat, red on the Downbeat
   for (let b = 0; b < meter; b++) {
@@ -353,6 +449,7 @@ export function rasterize(fb, art, p, meter) {
 export function paletteOf(art) {
   const pal = new Uint32Array(PALETTE_SIZE);
   pal.set(THEME_RGB, 0);
+  pal.set(FADE_RGB, SHOW_K.FADE_SNOW);
   pal.set(art.palette, ART_BASE);
   return pal;
 }

@@ -3,9 +3,9 @@
  * @brief Mirror of Src/core/scene.{h,c}: the four Scenes' constants, the pose of Begin and
  *        Ready, and the Hole's ring arc, in the same integer maths (docs/scenes.md).
  *
- * Every C "/" here is Math.floor where the value cannot be negative and Math.trunc where it
- * can; parity.test.mjs checks the constants, sampled poses, whole-period digests and the ring
- * against App/tests/vectors.txt, which gen_vectors.c prints from the C core.
+ * Every C "/" here is Math.floor where the value cannot be negative and | 0 (truncation,
+ * never a -0) where it can; parity.test.mjs checks the constants, sampled poses, whole-period
+ * digests and the ring against App/tests/vectors.txt, which gen_vectors.c prints from the C core.
  */
 import { showRig, showDance, THEME } from './show.js';
 
@@ -15,24 +15,26 @@ export const SCENE_NAME = ['Begin', 'Ready', 'Hole', 'Dance'];
 
 /** The SCENE_* constants of scene.h, without the prefix; the "consts" vector line locks them. */
 export const SCENE_K = Object.freeze({
-  HOLE_MIN_MS: 3000, SPIRAL_MS: 600, RELEASE_MS: 400, Z_PERIOD_MS: 3000, Z_FLIGHT_MS: 1500,
+  HOLE_MIN_MS: 3000, SPIRAL_MS: 600, RELEASE_MS: 400,
+  Z_PERIOD_MS: 1000, Z_FLIGHT_MS: 2500, Z_COUNT: 3,
+  NOD_PERIOD_MS: 3000, NOD_DROOP_MS: 2000, NOD_UP: -2, NOD_DOWN: 4,
   IDLE_BPM: 54, IDLE_METER: 3, IDLE_ZOOM: 2, RIG_NUM: 2, RIG_DEN: 3, IDLE_PERIOD_MS: 30000,
   STAGE_W: 240, RING_R: 48, RING_W: 6, INK_R: 56, RIM_W: 24, RIM_EDGE: 2, SPIRAL_HALF_TURNS: 3,
-  CAT_X: 56, CAT_TOP: 20, CAT_FEET: 164, SHADOW_RX: 35, SHADOW_RY: 4, GOLD_Y: 198,
-  GLYPH_W: 7, GLYPH_H: 12, ZSLOT_X: 193, ZSLOT_Y: 180, ZSLOT_W: 21, ZSLOT_H: 36,
-  Z_FROM_X: 144, Z_FROM_Y: 22, Z_VIA_X: 232, Z_VIA_Y: 70,
+  TITLE_Y: 64, STATUS_Y: 90, CAT_X: 56, CAT_TOP: 122, CAT_FEET: 266, SHADOW_RX: 35, SHADOW_RY: 4,
+  GLYPH_W: 7, GLYPH_H: 12, ZSLOT_X: 193, ZSLOT_Y: 46, ZSLOT_W: 21, ZSLOT_H: 36,
+  Z_FROM_X: 146, Z_FROM_Y: 108, Z_VIA_X: 204, Z_VIA_Y: 96,
 });
 
 const K = SCENE_K;
 const MS_PER_MIN = 60000;
-const Z_ZOOM_TO = 3; // the flying z lands at the wordmark's zoom
+const Z_ZOOM_TO = 3; // a flying z lands at the wordmark's zoom
 
 /**
- * Du Dương at tMs (< IDLE_PERIOD_MS) on the synthetic 3/4 clock, in zoom-2 pixels (idle_rig).
+ * Ready's Du Dương at tMs (< IDLE_PERIOD_MS) on the synthetic 3/4 clock, in zoom-2 pixels (sway_rig).
  * @param {number} tMs milliseconds into the period
  * @returns {ReturnType<typeof showRig>} the rig
  */
-function idleRig(tMs) {
+function swayRig(tMs) {
   // Beats elapsed = t * BPM / 60,000 exactly: whole beats, and the remainder as the phase
   const q = tMs * K.IDLE_BPM;
   const beat = Math.floor(q / MS_PER_MIN), flip = q % MS_PER_MIN;
@@ -49,41 +51,72 @@ function idleRig(tMs) {
 }
 
 /**
- * The flying z at fMs (< Z_PERIOD_MS) into its cycle, on for the closed flight [0, 1500] (flying_z).
- * @param {number} fMs milliseconds into the z cycle
- * @returns {{x: number, y: number, zoomQ6: number, slot: number, on: boolean}} glyph top-left and size
+ * Begin's nod at fMs (< NOD_PERIOD_MS): the body rests, the head sinks slowly, then lifts (nod_rig).
+ * @param {number} fMs milliseconds into the nod
+ * @returns {ReturnType<typeof showRig>} the rig, only head.y set
  */
-function flyingZ(fMs) {
-  // Off between landing and the next take-off
-  const z = { x: 0, y: 0, zoomQ6: 0, slot: THEME.HOLLY, on: false };
-  if (fMs > K.Z_FLIGHT_MS) return z;
-  // Smoothstep ease in Q8: e = 3u^2 - 2u^3, 0 at take-off and 256 on landing; all terms >= 0
-  const u = Math.floor((fMs * 256) / K.Z_FLIGHT_MS);
+function nodRig(fMs) {
+  // Progress through the droop, or through the lift after it, in Q8; all terms >= 0
+  const droop = fMs < K.NOD_DROOP_MS;
+  const part = droop ? fMs : fMs - K.NOD_DROOP_MS, len = droop ? K.NOD_DROOP_MS : K.NOD_PERIOD_MS - K.NOD_DROOP_MS;
+  const u = Math.floor((part * 256) / len);
+  // Smoothstep 3u^2 - 2u^3 slows the head at both ends; the lift runs it backwards
   const e = Math.floor((3 * u * u - Math.floor((2 * u * u * u) / 256)) / 256);
-  // Quadratic Bezier in Q16 weights (a + b + c = 65536): head top, out right, down to the slot
+  const down = droop ? e : 256 - e;
+  const r = showRig(0, null, 0);
+  r.head.y = K.NOD_UP + Math.floor(((K.NOD_DOWN - K.NOD_UP) * down) / 256);
+  return r;
+}
+
+/** @returns {{x: number, y: number, zoomQ6: number, slot: number, on: boolean}} a z not in flight */
+const restingZ = () => ({ x: 0, y: 0, zoomQ6: 0, slot: THEME.HOLLY, on: false });
+
+/**
+ * One flying z, ageMs (0..Z_FLIGHT_MS) after it left the head (flying_z).
+ * @param {number} ageMs milliseconds in flight
+ * @returns {ReturnType<typeof restingZ>} glyph top-left and size
+ */
+function flyingZ(ageMs) {
+  // Ease in, e = u^2 in Q8: it lingers at the head, then slips quickly into the title
+  const u = Math.floor((ageMs * 256) / K.Z_FLIGHT_MS), e = Math.floor((u * u) / 256);
+  // Quadratic Bezier in Q16 weights (a + b + c = 65536): head top, out right, up to the slot
   const a = (256 - e) * (256 - e), b = 2 * (256 - e) * e, c = e * e;
-  z.x = Math.floor((a * K.Z_FROM_X + b * K.Z_VIA_X + c * K.ZSLOT_X) / 65536);
-  z.y = Math.floor((a * K.Z_FROM_Y + b * K.Z_VIA_Y + c * K.ZSLOT_Y) / 65536);
-  // It grows from x1 to the wordmark's x3 along the same ease
-  z.zoomQ6 = 64 + Math.floor(((Z_ZOOM_TO - 1) * 64 * e) / 256);
-  z.on = true;
-  return z;
+  return {
+    x: Math.floor((a * K.Z_FROM_X + b * K.Z_VIA_X + c * K.ZSLOT_X) / 65536),
+    y: Math.floor((a * K.Z_FROM_Y + b * K.Z_VIA_Y + c * K.ZSLOT_Y) / 65536),
+    // It grows from x1 to the wordmark's x3 along the same ease
+    zoomQ6: 64 + Math.floor(((Z_ZOOM_TO - 1) * 64 * e) / 256),
+    slot: THEME.HOLLY,
+    on: true,
+  };
 }
 
 /**
  * Where the Begin and Ready elements are, tMs after scene s began (scene_pose).
  * @param {number} s a SCENE value
  * @param {number} tMs milliseconds, a uint32
- * @returns {{rig: ReturnType<typeof showRig>, z: ReturnType<typeof flyingZ>, wordZ: boolean}} the pose
+ * @returns {{rig: ReturnType<typeof showRig>, z: ReturnType<typeof restingZ>[], wordZ: boolean}} the pose;
+ *          the k-th z since Begin sits in z[k % Z_COUNT]
  */
 export function scenePose(s, tMs) {
   // Hole and Dance: rest rig, no z, no wordmark
-  const pose = { rig: showRig(0, null, 0), z: { x: 0, y: 0, zoomQ6: 0, slot: THEME.HOLLY, on: false }, wordZ: false };
-  if (s !== SCENE.BEGIN && s !== SCENE.READY) return pose;
-  // Both idle scenes sway; only Begin flies the z, and its wordmark waits for the first landing
-  pose.rig = idleRig(tMs % K.IDLE_PERIOD_MS);
-  pose.wordZ = s === SCENE.READY || tMs >= K.Z_FLIGHT_MS;
-  if (s === SCENE.BEGIN) pose.z = flyingZ(tMs % K.Z_PERIOD_MS);
+  const pose = { rig: showRig(0, null, 0), z: Array.from({ length: K.Z_COUNT }, restingZ), wordZ: false };
+  // Ready is awake: the sway, and the whole wordmark
+  if (s === SCENE.READY) {
+    pose.rig = swayRig(tMs % K.IDLE_PERIOD_MS);
+    pose.wordZ = true;
+  }
+  // Begin is asleep: the nod, and the wordmark's z waits for the first landing
+  if (s === SCENE.BEGIN) {
+    pose.rig = nodRig(tMs % K.NOD_PERIOD_MS);
+    pose.wordZ = tMs >= K.Z_FLIGHT_MS;
+    // The latest launches, newest first; z number k left the head at k * Z_PERIOD_MS
+    const newest = Math.floor(tMs / K.Z_PERIOD_MS);
+    for (let back = 0; back < K.Z_COUNT && back <= newest; back++) {
+      const k = newest - back, age = tMs - k * K.Z_PERIOD_MS;
+      if (age <= K.Z_FLIGHT_MS) pose.z[k % K.Z_COUNT] = flyingZ(age);
+    }
+  }
   return pose;
 }
 

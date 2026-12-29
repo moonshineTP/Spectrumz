@@ -11,7 +11,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { BeatLocator } from '../js/beat.js';
-import { showRig, showDance, showShadow, parseArt, rasterize, frameHash, paletteOf, THEME, SHOW_W, SHOW_H } from '../js/show.js';
+import { showRig, showDance, showShadow, showGlow, showNotes, parseArt, rasterize, frameHash, paletteOf, THEME, SHOW_K, NOTE_ART, SHOW_W, SHOW_H } from '../js/show.js';
 import { scenePose, sceneRingQ16, SCENE_K } from '../js/scene.js';
 import { HOLD_SAMPLES } from '../js/ring.js';
 import { SAMPLE_RATE } from '../js/spz.js';
@@ -99,7 +99,7 @@ const fnvI32 = (h, v) => {
 };
 
 /** The scene_pose fields in gen_vectors.c's print order. */
-const poseFields = (p) => [p.rig.body.x, p.rig.body.y, p.rig.body.lean, p.rig.head.x, p.rig.head.y, p.z.x, p.z.y, p.z.zoomQ6, p.z.slot, +p.z.on, +p.wordZ];
+const poseFields = (p) => [p.rig.body.x, p.rig.body.y, p.rig.body.lean, p.rig.head.x, p.rig.head.y, ...p.z.flatMap((z) => [z.x, z.y, z.zoomQ6, z.slot, +z.on]), +p.wordZ];
 
 test('SCENE_K carries every scene.h constant, and HOLD_SAMPLES follows SCENE_HOLE_MIN_MS', () => {
   const c = Object.fromEntries(tagged.consts[0].map((kv) => kv.split('=')).map(([k, v]) => [k, Number(v)]));
@@ -127,4 +127,24 @@ test('scene_ring_q16 matches at the edges and over a dense grid', () => {
   let h = 0x811c9dc5;
   for (const cap of [65536, 40000, 1]) for (let t = 0; t < 3100; t += 13) for (let b = 0; b < 70000; b += 997) h = fnvI32(h, sceneRingQ16(t, b, cap));
   assert.equal(h, Number(tagged.ringsum[0][0]));
+});
+
+test('SHOW_K, the note art and the glow line match show.h and show.c', () => {
+  const c = Object.fromEntries(tagged.showconsts[0].map((kv) => kv.split('=')).map(([k, v]) => [k, Number(v)]));
+  assert.deepEqual({ ...SHOW_K }, c);
+  assert.deepEqual(NOTE_ART.flat(), tagged.noteart[0].map((h) => parseInt(h, 16)));
+  // The glow digest walks the band with 4 rows and 2 columns of margin, as gen_vectors.c does
+  let h = 0x811c9dc5;
+  for (let y = SHOW_K.GLOW_Y - 4; y < SHOW_K.GLOW_Y + SHOW_K.GLOW_H + 4; y++) for (let x = -2; x < SHOW_W + 2; x++) h = fnvI32(h, showGlow(x, y));
+  assert.equal(h, Number(tagged.glowsum[0][0]));
+});
+
+test('show_notes matches field by field at sampled beat positions', () => {
+  // A fresh locator per line: each notes line names its own (Meter, Downbeat, n)
+  for (const [meter, fd, n, ...want] of tagged.notes.map((f) => f.map(Number))) {
+    const p = new BeatLocator({ marks, sampleRate: 22050, meter, firstDownbeat: fd }).locate(n);
+    const got = showNotes(p, meter).flatMap((x) => [x.x, x.y, x.glyph, x.slot, +x.on]);
+    assert.deepEqual(got, want, `notes at M=${meter} fd=${fd} n=${n}`);
+  }
+  assert.ok(tagged.notes.length > 100);
 });

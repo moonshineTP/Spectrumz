@@ -16,14 +16,18 @@ enum {
     SEG_OFF = THEME_ASH,
 };
 
-/* Slots 0..7 are the Theme by rank; the App's style.css mirrors them. 8..15 stay free. */
+/* Slots 0..7 are the Theme by rank; the App's style.css mirrors them. 8..15 are the fade ramps. */
 const uint32_t show_palette[SHOW_PALETTE_SIZE] = {
     [THEME_ESPRESSO] = 0x2A201B, [THEME_MOCHA] = 0x3D312A, [THEME_SNOW] = 0xFBF8F1,
     [THEME_SAND] = 0xC9B9A3,     [THEME_STONE] = 0x907E6D, [THEME_ASH] = 0x6D5D4F,
     [THEME_INK] = 0x0F0B09,      [THEME_HOLLY] = 0xFF6B6B,
+    [SHOW_FADE_SNOW] = 0xD1CDC6, 0xA7A29B, 0x7E7671, 0x544B46,
+    [SHOW_FADE_HOLLY] = 0xD45C5B, 0xAA4D4B, 0x7F3E3B, 0x552F2B,
     [SHOW_ART_BASE] = ART_PALETTE_LIST,
 };
-_Static_assert(THEME_COUNT <= SHOW_ART_BASE, "Theme overflows the UI slots");
+_Static_assert(THEME_COUNT <= SHOW_FADE_SNOW, "Theme overflows into the fade ramps");
+_Static_assert(SHOW_FADE_SNOW + SHOW_FADE_STEPS <= SHOW_FADE_HOLLY, "fade ramps overlap");
+_Static_assert(SHOW_FADE_HOLLY + SHOW_FADE_STEPS <= SHOW_ART_BASE, "fade ramps overflow the UI slots");
 _Static_assert(SHOW_ART_BASE + ART_COLORS <= SHOW_PALETTE_SIZE, "cat tones overflow the Palette");
 
 /* Screen layout: a compact footer (half the screen wide, 34 px tall) sits at the bottom
@@ -48,6 +52,15 @@ _Static_assert(SHOW_ART_BASE + ART_COLORS <= SHOW_PALETTE_SIZE, "cat tones overf
 #define SEG_W_TOTAL 100
 #define SEG_GAP 2
 #define SEG_MAX 20
+#define GLOW_BAND 2     /* rows per brightness step of the glow line */
+#define GLOW_STEP 48    /* glow units per brightness step */
+#define GLOW_END 3      /* steps dimmer at the glow's two ends: still visible, so its length reads as the box's */
+#define NOTE_RISE 28    /* px a note climbs per beat */
+#define NOTE_HOP 14     /* px of the hop on top of the climb, over its first beat */
+#define NOTE_SWING 2    /* px it swings left and right, once per beat */
+_Static_assert(SHOW_GLOW_Y + SHOW_GLOW_H == FOOT_Y, "the glow ends on the footer");
+_Static_assert(SHOW_GLOW_X == FOOT_X && SHOW_GLOW_W == FOOT_W, "the glow is as long as the footer");
+_Static_assert(SHOW_GLOW_H == GLOW_BAND * (SHOW_FADE_STEPS + 1), "one band per brightness step");
 #define HEAD_LAST (ART_HEAD_H - 1) /* the head's ruff row; the head hangs on the body here */
 
 /* ------------------------------------------------------------------ choreography */
@@ -201,6 +214,75 @@ void show_shadow(const show_rig_t *rig, int16_t *cx, int16_t *cy, int16_t *rx, i
     *ry = (int16_t)(SHADOW_RY - h / 8 > 1 ? SHADOW_RY - h / 8 : 1);
 }
 
+/* ------------------------------------------------------------------ glow and notes */
+
+/* An eighth note, and the beamed pair a Downbeat sends up. */
+const uint8_t show_note_art[2][SHOW_NOTE_H] = {
+    {0x0C, 0x0E, 0x0B, 0x09, 0x09, 0x0A, 0x08, 0x78, 0xF8, 0xF8, 0x70},
+    {0x3F, 0x3F, 0x21, 0x21, 0x21, 0x21, 0x21, 0xE7, 0xE7, 0xC6, 0x00},
+};
+
+/* Left-side flights in screen px: from the glow's end out beside the cat. Right ones mirror them. */
+static const struct { int16_t from, to; } NOTE_PATH[2] = {{SHOW_GLOW_X, 8}, {SHOW_GLOW_X + 10, 26}};
+
+/** @brief Slot of a colour after `step` fade steps: 0 = full, 1..SHOW_FADE_STEPS = its ramp. */
+static int faded(int full, int ramp, int step)
+{
+    return step == 0 ? full : ramp + step - 1;
+}
+
+/** @brief Glow line: brightest on the footer's edge at the centre, fading upward and outward (see show.h). */
+int show_glow(int x, int y)
+{
+    /* Outside its rows, or past the ends of the box, there is no glow. */
+    if (y < SHOW_GLOW_Y || y >= SHOW_GLOW_Y + SHOW_GLOW_H || x < SHOW_GLOW_X || x >= SHOW_GLOW_X + SHOW_GLOW_W)
+        return -1;
+    /* One step dimmer per band upward; sideways it falls off as a parabola, so each step's
+     * edge is a flat dome instead of a staircase. */
+    int side = x < SHOW_W / 2 ? SHOW_W / 2 - 1 - x : x - SHOW_W / 2;
+    int up = SHOW_GLOW_Y + SHOW_GLOW_H - 1 - y;
+    const int end = SHOW_GLOW_W / 2 - 1; /* side at the outermost column */
+    int step = (up * GLOW_STEP / GLOW_BAND + side * side * GLOW_END * GLOW_STEP / (end * end)) / GLOW_STEP;
+    return step > SHOW_FADE_STEPS ? -1 : faded(THEME_HOLLY, SHOW_FADE_HOLLY, step);
+}
+
+/** @brief Notes in the air at p, one launched per beat (see show.h). */
+void show_notes(const beat_pos_t *p, uint8_t meter, show_note_t out[SHOW_NOTES])
+{
+    /* Nothing flies until a launch below says so. */
+    for (int i = 0; i < SHOW_NOTES; ++i)
+        out[i] = (show_note_t){0, SHOW_GLOW_Y, 0, THEME_SNOW, false};
+    if (p == NULL)
+        return;
+    const int32_t phi = p->flips ? (int32_t)(((uint64_t)p->flip << 16) / p->flips) : 0;
+    const int32_t life = SHOW_NOTES << 16, fade_from = life / 2;
+    for (uint32_t back = 0; back < SHOW_NOTES && back <= p->beat; ++back) {
+        /* The note launched `back` beats ago, on beat b; its age is in Q16 beats. */
+        const uint32_t b = p->beat - back;
+        const int32_t age = (int32_t)(back << 16) + phi;
+        show_note_t *n = &out[b % SHOW_NOTES];
+        /* A steady climb, plus one hop over the first beat. */
+        int32_t rise = NOTE_RISE * age >> 16;
+        if (age < 1 << 16)
+            rise += NOTE_HOP * isin((uint32_t)age >> 1) >> 14;
+        n->y = (int16_t)(SHOW_GLOW_Y - rise);
+        /* Beats alternate left and right, outer and inner path. The note leaps outward, then
+         * slows: 1 - (1 - age / life)^2, in Q14 after the shift. Swing and travel are summed
+         * and rounded once, so they never step together. */
+        const int32_t left = 256 - age / (life / 256), gone = (65536 - left * left) >> 2;
+        const int32_t from = NOTE_PATH[b >> 1 & 1u].from, to = NOTE_PATH[b >> 1 & 1u].to;
+        const int32_t x = from + (NOTE_SWING * isin((uint32_t)age & 0xFFFFu) + (to - from) * gone) / (1 << 14);
+        n->x = (int16_t)((b & 1u) ? SHOW_W - SHOW_NOTE_W * SHOW_NOTE_ZOOM - x : x);
+        /* A Downbeat sends a beamed pair in Holly; every other beat an eighth note in Snow. */
+        const bool down = meter && (p->bar_beat + SHOW_NOTES * meter - back) % meter == 0;
+        n->glyph = down;
+        /* Full colour for half its life, then one ramp step at a time. */
+        const int step = age < fade_from ? 0 : 1 + (int)((int64_t)(age - fade_from) * SHOW_FADE_STEPS / (life - fade_from));
+        n->slot = (uint8_t)(down ? faded(THEME_HOLLY, SHOW_FADE_HOLLY, step) : faded(THEME_SNOW, SHOW_FADE_SNOW, step));
+        n->on = true;
+    }
+}
+
 /* ------------------------------------------------------------------ L8 drawing */
 
 /** @brief Fills a clipped rectangle with one Palette index. */
@@ -284,6 +366,29 @@ static void draw_cat(show_fb_t fb, const show_rig_t *rig)
         draw_art_row(fb, ART_HEAD[r], hx - half + rig->body.lean, hy + r * ZOOM);
 }
 
+/** @brief Draws the glow line above the footer. */
+static void draw_glow(show_fb_t fb)
+{
+    /* Every pixel of the band asks show_glow for its slot. */
+    for (int y = SHOW_GLOW_Y; y < SHOW_GLOW_Y + SHOW_GLOW_H; ++y)
+        for (int x = 0; x < SHOW_W; ++x) {
+            int slot = show_glow(x, y);
+            if (slot >= 0)
+                fb[y][x] = (uint8_t)slot;
+        }
+}
+
+/** @brief Draws the notes in the air, cut off where they are still inside the glow. */
+static void draw_notes(show_fb_t fb, const show_note_t notes[SHOW_NOTES])
+{
+    /* One SHOW_NOTE_ZOOM block per set bit, only above the glow's top row. */
+    for (int i = 0; i < SHOW_NOTES; ++i)
+        for (int r = 0; notes[i].on && r < SHOW_NOTE_H * SHOW_NOTE_ZOOM && notes[i].y + r < SHOW_GLOW_Y; ++r)
+            for (int c = 0; c < SHOW_NOTE_W; ++c)
+                if (show_note_art[notes[i].glyph][r / SHOW_NOTE_ZOOM] & (0x80u >> c))
+                    fill_rect(fb, notes[i].x + c * SHOW_NOTE_ZOOM, notes[i].y + r, SHOW_NOTE_ZOOM, 1, notes[i].slot);
+}
+
 /** @brief Draws one dot per beat of the bar; the lit dot is the current beat, red on the Downbeat. */
 static void draw_bar(show_fb_t fb, int lit, uint8_t meter)
 {
@@ -322,16 +427,20 @@ bool show_update(show_t *s, show_fb_t fb, const beat_pos_t *p, uint8_t meter)
         s->flip = p->flip;
     }
 
-    /* Background, the footer stage, the shadow, the dancing cat, then the bar dots (only with
-     * a known Meter) and the Flips inside the footer. */
+    /* Background, the glow line on the footer, the shadow, the notes over it, the dancing cat
+     * in front of them, then the bar dots (only with a known Meter) and the Flips. */
     show_rig_t rig = show_rig(show_dance(meter), p, meter);
+    show_note_t notes[SHOW_NOTES];
+    show_notes(p, meter, notes);
     fill_rect(fb, 0, 0, SHOW_W, SHOW_H, BG);
+    draw_glow(fb);
     fill_rect(fb, FOOT_X, FOOT_Y, FOOT_W, FOOT_H, FLOOR);
     /* The raster shears the body in place, so its feet, and the shadow, skip the lean/2
      * that the Board's rigid body image slides by. */
     int16_t sx, sy, srx, sry;
     show_shadow(&rig, &sx, &sy, &srx, &sry);
     ellipse(fb, sx - rig.body.lean / 2, sy, srx, sry, SHADOW);
+    draw_notes(fb, notes);
     draw_cat(fb, &rig);
     if (meter)
         draw_bar(fb, valid ? p->bar_beat : -1, meter);

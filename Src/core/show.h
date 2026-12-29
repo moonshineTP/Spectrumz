@@ -33,7 +33,7 @@
 /**
  * The Theme (CONTEXT.md "Theme"): the eight UI colours ranked by screen share, in Palette
  * slots 0..7 (slot = rank - 1). The App's style.css mirrors these slots as CSS variables,
- * so change both together. Slots 8..15 are free; the cat's tones sit at 16 and up.
+ * so change both together. Slots 8..15 fade Snow and Holly out; the cat's tones sit at 16 and up.
  */
 typedef enum {
     THEME_ESPRESSO, /* background */
@@ -46,6 +46,22 @@ typedef enum {
     THEME_HOLLY,    /* Downbeat dot, accents */
     THEME_COUNT
 } show_theme_t;
+
+/* Fade ramps: step i of 0..3 mixes (4 - i) / 5 of the colour with Espresso (80, 60, 40, 20 %).
+ * An L8 pixel cannot be translucent, so a fading note steps through these slots instead. */
+#define SHOW_FADE_STEPS 4
+#define SHOW_FADE_SNOW 8
+#define SHOW_FADE_HOLLY 12
+
+/* Dance: the glow line above the footer and the notes that rise out of it. */
+#define SHOW_GLOW_Y 276 /* top of the glow; it is SHOW_GLOW_H rows tall and ends on the footer */
+#define SHOW_GLOW_H 10
+#define SHOW_GLOW_X 60  /* exactly as long as the footer box under it (user, 29-12-2026) */
+#define SHOW_GLOW_W 120
+#define SHOW_NOTES 3    /* one note per beat, each alive for 3 beats, so at most 3 at once */
+#define SHOW_NOTE_W 8   /* note art, in art pixels */
+#define SHOW_NOTE_H 11
+#define SHOW_NOTE_ZOOM 2
 
 /** The Palette, RGB888. Slot 0 (Espresso) is the background. */
 extern const uint32_t show_palette[SHOW_PALETTE_SIZE];
@@ -68,6 +84,17 @@ typedef struct {
 /** Head-minus-body offset limits in screen pixels: |head.x| <= slack_x,
  *  -slack_up <= head.y <= slack_down. show_rig clamps to them. */
 extern const int16_t show_slack_x, show_slack_up, show_slack_down;
+
+/** One music note. Rows of its box at or below SHOW_GLOW_Y are hidden: it rises out of the glow. */
+typedef struct {
+    int16_t x, y;  /* top-left of the SHOW_NOTE_W x SHOW_NOTE_H art at SHOW_NOTE_ZOOM */
+    uint8_t glyph; /* index into show_note_art: 0 = eighth note, 1 = beamed pair on a Downbeat */
+    uint8_t slot;  /* Palette slot: Snow, or Holly on a Downbeat, then its fade ramp */
+    bool on;
+} show_note_t;
+
+/** Note art: one row per byte, most significant bit on the left. */
+extern const uint8_t show_note_art[2][SHOW_NOTE_H];
 
 typedef struct {
     bool drawn, valid;
@@ -108,6 +135,22 @@ void show_place(const show_rig_t *rig, int16_t *body_x, int16_t *body_y, int16_t
  * footer and before the cat.
  */
 void show_shadow(const show_rig_t *rig, int16_t *cx, int16_t *cy, int16_t *rx, int16_t *ry);
+
+/**
+ * @brief The music notes at beat position p: one leaves the glow on every beat, hops, drifts
+ *        away from the cat and fades out over 3 beats.
+ *
+ * Pure integer math on (beat, flip / flips, bar_beat), like show_rig: a port that draws more
+ * often than the Flips may pass a finer flip / flips for a smoother flight. The note of beat b
+ * always sits in out[b % SHOW_NOTES], so each index can own one image. A note starts within the
+ * glow's length, near one of its ends, and swings out into the free strip beside the cat; draw
+ * the notes after the shadow and before the cat.
+ * @param p beat position, or NULL outside the Beat map (no notes).
+ */
+void show_notes(const beat_pos_t *p, uint8_t meter, show_note_t out[SHOW_NOTES]);
+
+/** @brief Palette slot of the glow line at screen (x, y), or -1 where it does not reach. */
+int show_glow(int x, int y);
 
 /**
  * @brief Redraws fb on a Flip: the beat or flip index changed, or Play entered or left the

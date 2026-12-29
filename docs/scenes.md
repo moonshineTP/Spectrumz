@@ -11,12 +11,14 @@ The Board's LCD and the App walk the same four **Scenes**. Each of the first thr
 
 | # | Scene | VN | Board LCD shows | App task that leaves it |
 |---|---|---|---|---|
-| 1 | **Begin** | Chờ | Dam Dam seen from behind, small, swaying in Du Dương; a Holly "z" leaves its head, grows, and lands as the "z" of the wordmark on the golden line | **Kết nối** (Connect) |
+| 1 | **Begin** | Chờ | Dam Dam seen from behind, small and dozing: the body is still and only the head nods; Holly "z"s stream up from its head, grow, and land as the "z" of the wordmark | **Kết nối** (Connect) |
 | 2 | **Ready** | Sẵn sàng | same layout; only the face and neck turn to the front, so the cat looks over its shoulder; "● Đã kết nối" | **Chọn bài** (Convert), then **Nạp Spectrumz** (Play) |
 | 3 | **Hole** | Hố | the screen spirals into a black hole that becomes a loading ring; it lasts at least 3 s, longer if the Playout buffer needs it | none: the Board leaves it at max(START + 3 s, buffer full or stream ended) |
-| 4 | **Dance** | Nhảy | the hole opens like an iris onto Dam Dam dancing (today's show) | **Dừng** (Stop), or the song ends |
+| 4 | **Dance** | Nhảy | the hole opens like an iris onto Dam Dam dancing; notes rise from a glow line on the footer and fade | **Dừng** (Stop), or the song ends |
 
 User decisions of 29-12-2026 (verbatim, relayed by the Frontend session): "cho nó quay ngược người ngả lưng lên screen, nhảy kiểu du dương ấy, cho nó bí hiểm"; "kích thước nhỏ lại xíu, để title nằm xuống dưới tầm tỉ lệ vàng 1:1.61"; "cứ để chữ z to dần lên đến chữ z ở Spectrumz"; on Ready "chỉ quay mặt và cổ lại nhé, xong đến cảnh vòng xoáy và cho chờ nạp tầm 3 giây bắt buộc và đệm thêm nếu cần".
+
+Second round, the same day (verbatim, relayed by the simulator session), which replaces the layout and motion of the first: the title is in the upper part, "thế thì chữ z sẽ đi một đoạn ngắn và liền mạch hơn"; "2-3 chữ z hiện lên liên tục"; "cảnh mèo ngủ không nên lắc thân. Chỉ gật gù đầu lên xuống nhẹ nhàng"; in Dance "những nốt nhạc trồi lên từ một đường gradient ở trên cái hộp đếm nhịp", "cái đường gradient chỉ nên dài ngang cái hộp thôi"; and finally "chốt. Spectrumz chia màn hình thành 1 phần nửa trên và 4 phần nửa dưới".
 
 ## Renders
 
@@ -50,7 +52,7 @@ Rules, from measured WCAG 2 contrast on Espresso: Snow 15.0, Sand 8.3, Holly 5.7
 - Holly stays under about 5 % of the screen. A Holly button carries an **Ink** label (7.1:1); Snow on Holly is only 2.6:1.
 - Ink is the darkest colour on screen, so the hole reads as a hole. Ink on Espresso is 1.23:1, about today's shadow on navy.
 - The cat never stands on Mocha: there the tabby shade drops to 1.99:1 and the stripe to 1.19:1. On Espresso every cat tone keeps the contrast it had on navy (outline 1.09, tabby shade 2.52, tabby 4.08).
-- The cat's tones stay in Palette slots 16–29 as now. The Theme replaces today's navy UI slots (BG, FLOOR, DOT_*, SHADOW).
+- The cat's tones stay in Palette slots 16–29 as now. Slots 8–11 are Snow and 12–15 Holly, each mixed with Espresso at 80, 60, 40 and 20 %, for the fading notes and the glow; no UI slot is left free.
 
 ## Use cases
 
@@ -84,7 +86,7 @@ sequenceDiagram
   actor U as User
   participant A as App
   participant B as Board
-  Note over A,B: App Begin / Board Begin (z drifts)
+  Note over A,B: App Begin / Board Begin (z's rise)
   U->>A: Kết nối Board
   A->>B: HELLO
   B-->>A: HELLO_ACK
@@ -125,14 +127,16 @@ Liveness (docs/protocol.md, 10ff629): the App sends HELLO after 1 s without any 
 
 | Element | Scene | Where | Colour |
 |---|---|---|---|
-| Dam Dam | Begin, Ready | ZOOM 2 (128 × 144), x 56–184, top y 20, feet y 164. Begin: back head + back body. Ready: front head + back body, so it looks over its shoulder. Both sway in Du Dương on a synthetic 3/4 clock at 54 BPM with no music; rig amplitudes × 2/3 for zoom 2, head slack 8 / 8 / 4 px | art tones: `ART_HEAD_BACK` / `ART_BODY_BACK` (1e6a179), same silhouettes as the front, ringed tail curling up the right side as a "?"; PNGs at zoom 2: `damdam_head_back_x2.png`, `damdam_body_back_x2.png`, and `damdam_head_x2.png` for Ready |
-| Shadow | Begin, Ready | ground y 164, rx 35 − h/2, ry 4 (zoom-3 values × 2/3) | Ink |
-| Wordmark "Spectrum" + "z" | Begin, Ready | Font12 at ×3 (189 × 36), centred on the golden line y = 198 (0.618 × 320): y 180–216; the "z" slot is x 193–214 | Snow, "z" in Holly |
-| Flying "z" | Begin | every 3 s a "z" leaves the head top at ×1, arcs out right and down to the wordmark's "z" slot and grows to ×3, 1.5 s ease-in-out. The wordmark's own "z" first appears when the first one lands (1.5 s into Begin); later ones merge into it | Holly |
-| Status line | Begin, Ready | centred under the wordmark, y 224–239: dot, 5 px gap, text | Begin "○ Chưa kết nối": hollow Stone dot; Ready "● Đã kết nối": Holly dot; text Sand |
+| Dam Dam | Begin, Ready | ZOOM 2 (128 × 144), x 56–184, head top y 122 (0.382 × 320, the upper golden line), feet y 266. Begin: back head + back body; the body is still and the head nods, head.y −2 to +4 px over 3 s: a 2 s droop, a 1 s lift, eased both ways. Ready: front head + back body, so it looks over its shoulder, swaying in Du Dương on a synthetic 3/4 clock at 54 BPM; rig amplitudes × 2/3 for zoom 2, head slack 8 / 8 / 4 px | art tones: `ART_HEAD_BACK` / `ART_BODY_BACK`, same silhouettes as the front, ringed tail curling up the right side as a "?"; PNGs at zoom 2: `damdam_head_back_x2.png`, `damdam_body_back_x2.png`, and `damdam_head_x2.png` for Ready |
+| Shadow | Begin, Ready | ground y 266, rx 35 − h/2, ry 4 (zoom-3 values × 2/3) | Ink |
+| Wordmark "Spectrum" + "z" | Begin, Ready | Font12 at ×3 (189 × 36), centred on y 64, which splits the screen 1 : 4: y 46–82; the "z" slot is x 193–214 | Snow, "z" in Holly |
+| Flying "z"s | Begin | one leaves the head top, (146, 108), at ×1 every second and flies 2.5 s, so 2 or 3 are in the air; each arcs out right and up into the wordmark's "z" slot, growing to ×3. The wordmark's own "z" first appears when the first one lands, 2.5 s into Begin; later ones merge into it | Holly |
+| Status line | Begin, Ready | centred under the wordmark, top at y 90: dot, 5 px gap, text | Begin "○ Chưa kết nối": hollow Stone dot; Ready "● Đã kết nối": Holly dot; text Sand |
 | Footer with hint line | Begin, Ready | full-width Mocha band, y 286–320, one 15 px line centred: "Mở App, bấm Kết nối" / "Chọn bài, bấm Nạp Spectrumz" | Sand on Mocha |
 | Ring | Hole | centre (120, 160), radius 48, 6 px wide; arc = min(t / 3 s, buffered / buffer bytes) | Stone track, Holly arc, Snow percent |
-| Footer, beat dots, Flips | Dance | today's half-width footer (FOOT_W 120) | Mocha, Snow / Holly / Stone, Sand / Ash |
+| Footer, beat dots, Flips | Dance | half-width footer (FOOT_W 120) | Mocha, Snow / Holly / Stone, Sand / Ash |
+| Glow line | Dance | x 60–179, y 276–285, exactly as long as the footer box and resting on it; brightest at the centre, 3 steps dimmer at both ends, fading upward | Holly and its fade ramp |
+| Notes | Dance | one per beat, out of the glow near one end, alternating left and right, over the shadow and behind the cat. Each hops during its first beat, leaps outward beside the cat, then slows; it lives 3 beats and starts fading halfway | a beamed pair in Holly on a Downbeat, an eighth note in Snow on other beats, all Snow when the Meter is unknown |
 
 The footer changes width on purpose. Begin and Ready need the full 240 px for a hint line (192 px at most). Dance needs only the beat dots and Flips, and a half-width stage under the cat frames the dance. The jump is never seen: the Hole covers the whole screen between Ready and Dance, and STOP or done goes back through the Ready scene, which redraws everything. Text uses Snow or Sand only. Stone appears as dots and tracks, never as text below 18 px.
 

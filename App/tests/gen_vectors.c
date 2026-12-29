@@ -13,10 +13,15 @@
  *   marks    the Beat marks
  *   palette  show_palette[0..31] in hex
  *   consts   NAME=value for every SCENE_* constant in scene.h
- *   pose     scene t bx by bl hx hy zx zy zoom_q6 slot on word_z: scene_pose at sampled t
+ *   pose     scene t bx by bl hx hy, then zx zy zoom_q6 slot on per z index, then word_z
  *   posesum  scene fnv: the same fields for t = 0..29999, 30000, 31499 and 2^32 - 1
  *   ring     t buffered cap q16: scene_ring_q16 at edge cases
  *   ringsum  fnv: scene_ring_q16 over a dense grid of t, buffered and cap
+ *   showconsts NAME=value for the glow, note and fade constants of show.h
+ *   noteart  show_note_art, both glyphs, one byte per row
+ *   glowsum  fnv: show_glow over the band, 4 rows and 2 columns around it included
+ *   notes    meter first_downbeat n, then x y glyph slot on per note index: show_notes at
+ *            every 4th show case, interleaved with the case lines
  * Then one untagged line per show case:
  *   meter first_downbeat n valid beat count flip flips bar_beat phase bx by bl hx hy
  *   cx cy rx ry fnv
@@ -53,52 +58,69 @@ static uint32_t fnv_i32(uint32_t h, int32_t v)
     return h;
 }
 
-/** @brief The scene_pose fields in print order: rig, flying z, wordmark z. */
-static void pose_fields(scene_pose_t p, int32_t out[12])
+/** Fields of one scene_pose: rig (5), then x, y, zoom_q6, slot, on of each z, then word_z. */
+#define POSE_FIELDS (5 + 5 * SCENE_Z_COUNT + 1)
+
+/** @brief The scene_pose fields in print order: rig, the flying z's by index, wordmark z. */
+static void pose_fields(scene_pose_t p, int32_t out[POSE_FIELDS])
 {
-    /* Rig in zoom-2 pixels, then the z, then the wordmark's z */
-    int32_t v[12] = {p.rig.body.x, p.rig.body.y, p.rig.body.lean, p.rig.head.x, p.rig.head.y,
-                     p.z.x, p.z.y, p.z.zoom_q6, (int32_t)p.z.slot, p.z.on, p.word_z, 0};
-    for (int k = 0; k < 12; ++k) out[k] = v[k];
+    /* Rig in zoom-2 pixels */
+    int n = 0;
+    out[n++] = p.rig.body.x, out[n++] = p.rig.body.y, out[n++] = p.rig.body.lean;
+    out[n++] = p.rig.head.x, out[n++] = p.rig.head.y;
+    /* Each z slot: the k-th z since Begin sits in z[k % SCENE_Z_COUNT] */
+    for (int i = 0; i < SCENE_Z_COUNT; ++i) {
+        out[n++] = p.z[i].x, out[n++] = p.z[i].y, out[n++] = p.z[i].zoom_q6;
+        out[n++] = (int32_t)p.z[i].slot, out[n++] = p.z[i].on;
+    }
+    out[n++] = p.word_z;
 }
 
-/** @brief Prints the consts, pose, posesum, ring and ringsum lines (see the file comment). */
+/** @brief Prints the scene lines: consts, pose, posesum, ring and ringsum (see the file comment). */
 static void print_scenes(void)
 {
     /* Every constant of scene.h, by name, so the App's table is locked to it */
-    printf("consts HOLE_MIN_MS=%u SPIRAL_MS=%u RELEASE_MS=%u Z_PERIOD_MS=%u Z_FLIGHT_MS=%u"
+    printf("consts HOLE_MIN_MS=%u SPIRAL_MS=%u RELEASE_MS=%u Z_PERIOD_MS=%u Z_FLIGHT_MS=%u Z_COUNT=%d"
+           " NOD_PERIOD_MS=%u NOD_DROOP_MS=%u NOD_UP=%d NOD_DOWN=%d"
            " IDLE_BPM=%u IDLE_METER=%u IDLE_ZOOM=%d RIG_NUM=%d RIG_DEN=%d IDLE_PERIOD_MS=%u"
            " STAGE_W=%d RING_R=%d RING_W=%d INK_R=%d RIM_W=%d RIM_EDGE=%d SPIRAL_HALF_TURNS=%d"
-           " CAT_X=%d CAT_TOP=%d CAT_FEET=%d SHADOW_RX=%d SHADOW_RY=%d GOLD_Y=%d GLYPH_W=%d GLYPH_H=%d"
-           " ZSLOT_X=%d ZSLOT_Y=%d ZSLOT_W=%d ZSLOT_H=%d Z_FROM_X=%d Z_FROM_Y=%d Z_VIA_X=%d Z_VIA_Y=%d\n",
+           " TITLE_Y=%d STATUS_Y=%d CAT_X=%d CAT_TOP=%d CAT_FEET=%d SHADOW_RX=%d SHADOW_RY=%d"
+           " GLYPH_W=%d GLYPH_H=%d ZSLOT_X=%d ZSLOT_Y=%d ZSLOT_W=%d ZSLOT_H=%d"
+           " Z_FROM_X=%d Z_FROM_Y=%d Z_VIA_X=%d Z_VIA_Y=%d\n",
            SCENE_HOLE_MIN_MS, SCENE_SPIRAL_MS, SCENE_RELEASE_MS, SCENE_Z_PERIOD_MS, SCENE_Z_FLIGHT_MS,
+           SCENE_Z_COUNT, SCENE_NOD_PERIOD_MS, SCENE_NOD_DROOP_MS, SCENE_NOD_UP, SCENE_NOD_DOWN,
            SCENE_IDLE_BPM, SCENE_IDLE_METER, SCENE_IDLE_ZOOM, SCENE_RIG_NUM, SCENE_RIG_DEN, SCENE_IDLE_PERIOD_MS,
            SCENE_STAGE_W, SCENE_RING_R, SCENE_RING_W, SCENE_INK_R, SCENE_RIM_W, SCENE_RIM_EDGE,
-           SCENE_SPIRAL_HALF_TURNS, SCENE_CAT_X, SCENE_CAT_TOP, SCENE_CAT_FEET, SCENE_SHADOW_RX,
-           SCENE_SHADOW_RY, SCENE_GOLD_Y, SCENE_GLYPH_W, SCENE_GLYPH_H, SCENE_ZSLOT_X, SCENE_ZSLOT_Y,
+           SCENE_SPIRAL_HALF_TURNS, SCENE_TITLE_Y, SCENE_STATUS_Y, SCENE_CAT_X, SCENE_CAT_TOP, SCENE_CAT_FEET,
+           SCENE_SHADOW_RX, SCENE_SHADOW_RY, SCENE_GLYPH_W, SCENE_GLYPH_H, SCENE_ZSLOT_X, SCENE_ZSLOT_Y,
            SCENE_ZSLOT_W, SCENE_ZSLOT_H, SCENE_Z_FROM_X, SCENE_Z_FROM_Y, SCENE_Z_VIA_X, SCENE_Z_VIA_Y);
-    /* Sampled poses of every scene: a prime step through two periods, then the edges */
-    static const uint32_t edges[] = {1499, 1500, 1501, 2999, 3000, 3001, 29999, 30000, 31499, 4294967295u};
+    /* Sampled poses of every scene: a prime step through two periods, then the edges of the
+     * nod, the z launches and landings, the period and the uint32 wrap */
+    static const uint32_t edges[] = {999, 1000, 1001, 1999, 2000, 2001, 2499, 2500, 2501, 2999, 3000, 3001,
+                                     29999, 30000, 31499, 4294967295u};
+    static const uint32_t wrap[] = {30000, 31499, 4294967295u};
+    const uint32_t n_edges = sizeof edges / sizeof edges[0];
     for (int s = SCENE_BEGIN; s <= SCENE_DANCE; ++s) {
         uint32_t step = s <= SCENE_READY ? 241u : 12347u;
-        for (uint32_t i = 0, t = 0; i < 260 + sizeof edges / sizeof edges[0]; ++i) {
-            /* Steps first, the edges after them */
+        for (uint32_t i = 0, t = 0; i < 260 + n_edges; ++i) {
+            /* Steps first, the edges after them; Hole and Dance only every 10th step */
             if (i < 260) t = i * step; else t = edges[i - 260];
             if (s > SCENE_READY && i % 10 != 0 && i < 260) continue;
-            int32_t f[12];
+            int32_t f[POSE_FIELDS];
             pose_fields(scene_pose((scene_t)s, t), f);
-            printf("pose %d %u %d %d %d %d %d %d %d %d %d %d %d\n", s, t, f[0], f[1], f[2], f[3], f[4],
-                   f[5], f[6], f[7], f[8], f[9], f[10]);
+            printf("pose %d %u", s, t);
+            for (int k = 0; k < POSE_FIELDS; ++k) printf(" %d", f[k]);
+            printf("\n");
         }
     }
     /* Whole-period digests: every t of one period, plus the wrap edges */
     for (int s = SCENE_BEGIN; s <= SCENE_DANCE; ++s) {
         uint32_t h = FNV_BASIS;
         for (uint32_t i = 0; i < SCENE_IDLE_PERIOD_MS + 3; ++i) {
-            uint32_t t = i < SCENE_IDLE_PERIOD_MS ? i : edges[i - SCENE_IDLE_PERIOD_MS + 7];
-            int32_t f[12];
+            uint32_t t = i < SCENE_IDLE_PERIOD_MS ? i : wrap[i - SCENE_IDLE_PERIOD_MS];
+            int32_t f[POSE_FIELDS];
             pose_fields(scene_pose((scene_t)s, t), f);
-            for (int k = 0; k < 11; ++k) h = fnv_i32(h, f[k]);
+            for (int k = 0; k < POSE_FIELDS; ++k) h = fnv_i32(h, f[k]);
         }
         printf("posesum %d %u\n", s, h);
     }
@@ -140,6 +162,7 @@ int main(int argc, char **argv)
     static show_fb_t fb;
     make_marks(marks);
     static const uint8_t meters[] = {0, 2, 3, 4};
+    uint32_t cases = 0;
     /* First line: the Beat marks themselves, so the JS side needs no copy of make_marks */
     printf("marks");
     for (int i = 0; i < N_MARKS; ++i) printf(" %u", marks[i]);
@@ -148,6 +171,19 @@ int main(int argc, char **argv)
     printf("palette");
     for (int i = 0; i < SHOW_PALETTE_SIZE; ++i) printf(" %06x", (unsigned)show_palette[i]);
     printf("\n");
+    /* The show's glow, note and fade constants, the note art, and a digest of the glow line */
+    printf("showconsts GLOW_X=%d GLOW_W=%d GLOW_Y=%d GLOW_H=%d NOTES=%d NOTE_W=%d NOTE_H=%d NOTE_ZOOM=%d"
+           " FADE_STEPS=%d FADE_SNOW=%d FADE_HOLLY=%d\n",
+           SHOW_GLOW_X, SHOW_GLOW_W, SHOW_GLOW_Y, SHOW_GLOW_H, SHOW_NOTES, SHOW_NOTE_W, SHOW_NOTE_H,
+           SHOW_NOTE_ZOOM, SHOW_FADE_STEPS, SHOW_FADE_SNOW, SHOW_FADE_HOLLY);
+    printf("noteart");
+    for (int g = 0; g < 2; ++g)
+        for (int r = 0; r < SHOW_NOTE_H; ++r) printf(" %02x", show_note_art[g][r]);
+    printf("\n");
+    uint32_t glow = FNV_BASIS;
+    for (int y = SHOW_GLOW_Y - 4; y < SHOW_GLOW_Y + SHOW_GLOW_H + 4; ++y)
+        for (int x = -2; x < SHOW_W + 2; ++x) glow = fnv_i32(glow, show_glow(x, y));
+    printf("glowsum %u\n", glow);
     /* Then the Scenes: constants, poses, ring arcs */
     print_scenes();
     /* Every Meter, two first Downbeats, positions from before the first mark to past the last */
@@ -164,6 +200,15 @@ int main(int argc, char **argv)
                 /* A fresh show_t forces a full redraw of this frame */
                 show_t s = {0};
                 show_update(&s, fb, ok ? &p : NULL, map.meter);
+                /* Every 4th case also names its notes field by field: x y glyph slot on, per index */
+                if (++cases % 4 == 0) {
+                    show_note_t notes[SHOW_NOTES];
+                    show_notes(ok ? &p : NULL, map.meter, notes);
+                    printf("notes %u %u %u", map.meter, map.first_downbeat, n);
+                    for (int i = 0; i < SHOW_NOTES; ++i)
+                        printf(" %d %d %u %u %d", notes[i].x, notes[i].y, notes[i].glyph, notes[i].slot, notes[i].on);
+                    printf("\n");
+                }
                 printf("%u %u %u %d %u %d %u %u %u %u %d %d %d %d %d %d %d %d %d %u\n", map.meter, map.first_downbeat,
                        n, ok, p.beat, p.count, p.flip, p.flips, p.bar_beat, p.phase_q16, r.body.x, r.body.y,
                        r.body.lean, r.head.x, r.head.y, cx, cy, rx, ry, fnv1a(fb));

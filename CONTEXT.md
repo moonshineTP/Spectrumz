@@ -100,7 +100,7 @@ The pixel-art cat the Board draws on its LCD.
 _Avoid_: mascot, pet, sprite, mèo
 
 **Palette**:
-The fixed set of colors, baked into the firmware, that every Dam Dam frame uses. It holds the Theme plus Dam Dam's own tones.
+The fixed set of colors, baked into the firmware, that every Dam Dam frame uses. It holds the Theme, a fade ramp for Snow and one for Holly, and Dam Dam's own tones.
 _Avoid_: dải màu, color range
 
 **Theme**:
@@ -108,7 +108,7 @@ The eight UI colours, ranked by screen share, that the Board's screens and the A
 _Avoid_: colour scheme, skin, bảng màu
 
 **Scene** (cảnh):
-One of the four screens that the Board and the App walk through together. **Begin**: Dam Dam turned away, waiting for Connect. **Ready**: connected, Dam Dam looking over its shoulder, waiting for a song and Play. **Hole**: the screen spirals into a loading ring for at least 3 s while the Playout buffer fills. **Dance**: the show, until Stop or the song ends.
+One of the four screens that the Board and the App walk through together. **Begin**: Dam Dam turned away and dozing, waiting for Connect. **Ready**: connected, Dam Dam looking over its shoulder, waiting for a song and Play. **Hole**: the screen spirals into a loading ring for at least 3 s while the Playout buffer fills. **Dance**: the show, until Stop or the song ends.
 _Avoid_: page, view, mode, màn hình
 
 **Flip** (lật khung):

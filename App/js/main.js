@@ -116,6 +116,8 @@ function checkSupport() {
  * @param {File} file what the user dropped
  */
 async function loadFile(file) {
+  // The Board plays the song it got in START: a new one waits until this Play ends
+  if (app.play) { say('convertMsg', 'Đang phát: bấm Dừng trước khi đổi bài.', 'err'); return; }
   const drop = $('drop');
   drop.classList.add('busy');
   try {
@@ -127,7 +129,9 @@ async function loadFile(file) {
     say('convertMsg', isSpz ? 'Đã nạp file Spectrumz.' : `Đã Convert: ${num(song.marks.length - 1)} Beat mark, file Spectrumz ${size(currentSpz().length)}.`, 'ok');
   } catch (e) {
     console.error(e);
-    say('convertMsg', `Không Convert được: ${e.message}`, 'err');
+    // decodeAudioData rejects with EncodingError on a format Chrome cannot read
+    const unreadable = e.name === 'EncodingError' || /decode audio/i.test(e.message);
+    say('convertMsg', unreadable ? 'Chrome không đọc được file này. Hãy dùng mp3, wav, flac, ogg hoặc m4a, hoặc một file .spz đã lưu.' : `Không Convert được: ${e.message}`, 'err');
   } finally {
     drop.classList.remove('busy');
   }
@@ -201,7 +205,7 @@ function showMeter() {
   $('facts').textContent = `${clock(dur)} · ${s.tempo.toFixed(1)} BPM · ${num(s.marks.length - 1)} Beat mark · ${size(bytes)}`;
   // Downbeat shifting only means something with a known Meter
   $('dbVal').textContent = s.meter ? `${s.firstDownbeat + 1}/${s.meter}` : '–';
-  $('dbPrev').disabled = $('dbNext').disabled = !s.meter;
+  $('dbPrev').disabled = $('dbNext').disabled = !s.meter || !!app.play;
   const auto = s.auto.meter ? `ước lượng: ${s.auto.meter}/4, Downbeat ${s.auto.firstDownbeat + 1}` : 'ước lượng: không rõ Meter';
   $('meterHint').textContent = s.choice === 'auto' ? auto : `${auto} (đang chọn tay)`;
   $('danceName').textContent = `Dance: ${DANCE_NAME[showDance(s.meter)]}${s.meter ? '' : ' (không nhấn Downbeat)'}`;
@@ -311,16 +315,15 @@ function drawWave(pos, sentSamples) {
 async function connect(kind) {
   // The live Link's own button does nothing; the other one switches Links
   if (app.session && app.kind === kind) return;
-  await disconnect(true);
   $('connectBoard').disabled = $('connectMock').disabled = true;
   let transport = null;
   try {
-    // Open the pipe: a granted ST port opens without the picker
+    // Open the new pipe first: a closed picker or a silent Board leaves the live Link, and its
+    // song, alone. A granted ST port opens without the picker.
     if (kind === 'board') {
       const granted = (await navigator.serial.getPorts()).filter((p) => p.getInfo().usbVendorId === 0x0483);
       say('linkMsg', 'Đang mở cổng COM ảo của ST-LINK…');
       transport = await SerialTransport.open(granted.length === 1 ? granted[0] : undefined);
-      app.serialPort = transport.port;
     } else {
       transport = new MockTransport(new MockBoard(await WorkletDac.create(MOCK_CAP)));
     }
@@ -331,7 +334,10 @@ async function connect(kind) {
     session.onLost = () => { if (app.session === session) lostLink('Mất kết nối Board: 3 s không nhận được HELLO_ACK hay STATUS.'); };
     say('linkMsg', `Đang bắt tay với ${transport.label}…`);
     const info = await session.hello();
+    // The new Link answers: only now let the old one go, then adopt the new
+    await disconnect(true);
     app.session = session;
+    app.serialPort = transport.port ?? null;
     showBoardInfo(info);
     log(`Connect: ${transport.label}, firmware v${info.version}, Playout buffer ${size(info.bufferBytes)}`);
     if (info.sampleRate !== SAMPLE_RATE) say('linkMsg', `Board báo ${info.sampleRate} Hz, App gửi ${SAMPLE_RATE} Hz: nhạc sẽ sai tốc độ.`, 'err');
@@ -340,10 +346,15 @@ async function connect(kind) {
   } catch (e) {
     // The user closing the picker is not an error worth red text
     const cancelled = e.name === 'NotFoundError';
-    say('linkMsg', cancelled ? 'Chưa chọn cổng nào.' : `Không Connect được: ${e.message}`, cancelled ? '' : 'err');
+    // A Board that opens but stays silent runs a program without the Link (firmware not yet flashed)
+    const silent = e.code === 'NO_HELLO_ACK' && kind === 'board';
+    const kept = app.session ? ' Link đang dùng vẫn giữ nguyên.' : '';
+    const why = cancelled ? 'Chưa chọn cổng nào.'
+      : silent ? 'Board đã cắm và mở được cổng, nhưng không trả lời HELLO: chương trình đang chạy trên Board chưa hỗ trợ Link Spectrumz.'
+      : `Không Connect được: ${e.message}.`;
+    say('linkMsg', why + kept, cancelled ? '' : 'err');
     if (!cancelled) log(`Connect lỗi: ${e.message}`, 'err');
     await transport?.close();
-    app.serialPort = null;
   } finally {
     $('connectBoard').disabled = !SerialTransport.supported();
     $('connectMock').disabled = false;
@@ -408,6 +419,7 @@ async function disconnect(quiet = false) {
   }
   showLink(null);
   $('boardInfo').hidden = true;
+  resetStats();
   if (!quiet) say('linkMsg', 'Đã ngắt Link.');
   updatePlayButtons();
 }
@@ -425,6 +437,7 @@ function lostLink(why) {
   s?.close().catch(() => {});
   showLink(null);
   $('boardInfo').hidden = true;
+  resetStats();
   say('linkMsg', why, 'err');
   log(why, 'err');
   updatePlayButtons();
@@ -436,6 +449,17 @@ function lostLink(why) {
 function updatePlayButtons() {
   $('playBtn').disabled = !(app.song && app.session) || !!app.play;
   $('stopBtn').disabled = !app.play;
+  // The Board dances the Meter and Downbeat it got in START, so both wait for the next Play
+  const playing = !!app.play;
+  $('meter').disabled = playing;
+  $('dbPrev').disabled = $('dbNext').disabled = playing || !app.song?.meter;
+  $('meter').title = playing ? 'Đổi được sau khi dừng: Board đang nhảy theo Meter đã gửi.' : '';
+}
+
+/** Clears the Play stats, so a closed Link leaves nothing stale on screen. */
+function resetStats() {
+  for (const id of ['stState', 'stPos', 'stBuf', 'stCredit', 'stSent', 'stUnder', 'stCrc']) $(id).textContent = '–';
+  $('stBufBar').style.width = '0%';
 }
 
 /** Play: streams the current Spectrumz file and waits until the Board is done. */
@@ -534,6 +558,8 @@ async function checkBeats(file) {
 
 /** Hooks every control, loads the art, and starts the frame loop. */
 function init() {
+  // Chrome reports plugging only for ports already granted, so a first-time user needs the picker
+  if (SerialTransport.supported()) say('linkMsg', 'Lần đầu: bấm Kết nối Board, rồi chọn “STM32 STLink” trong hộp chọn cổng của Chrome.');
   checkSupport();
   // Source file: picker and drag and drop
   $('file').addEventListener('change', (e) => e.target.files[0] && loadFile(e.target.files[0]));
