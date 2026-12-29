@@ -20,7 +20,7 @@ Kịch bản dưới đây dùng đúng nhãn trên giao diện của App. Tới
 \begin{enumerate}
 \item Mở App trên Chrome, thả một file mp3 vào ô ``Thả file nhạc vào đây''. App tự Convert rồi báo số Beat mark và cỡ file Spectrumz; chọn Meter nếu cần, ví dụ ``3/4 $\cdot$ Du Dương''.
 \item Bấm ``Kết nối Board'' và chọn cổng ST-LINK. Board trả HELLO\_ACK, và Nhật ký Link ghi phiên bản firmware cùng độ sâu Playout buffer.
-\item Bấm ``$\blacktriangleright$ Phát'' (Play). Khung phát hiện Trạng thái, Play position, thanh Playout buffer, Credit, Đã gửi, Underrun và Khung lỗi CRC theo STATUS, còn Dam Dam nhảy; ``$\blacksquare$ Dừng'' gửi STOP.
+\item Bấm ``$\blacktriangleright$ Phát'' (Play). Sau 3~s chờ nạp, tiếng ra loa; khung phát hiện Trạng thái, Play position, thanh Playout buffer, Credit, Đã gửi, Underrun và Khung lỗi CRC theo STATUS, còn Dam Dam nhảy; ``$\blacksquare$ Dừng'' gửi STOP.
 \item Mở mục ``Kiểm bám nhịp'' và chọn File đáp án để chấm F-measure trong $\pm 70$~ms.
 \item Nếu Board gặp sự cố, bấm ``Ngắt Link'' rồi ``Dùng Board ảo'': cùng giao thức, cùng điệu nhảy, phát qua loa máy tính.
 \end{enumerate}

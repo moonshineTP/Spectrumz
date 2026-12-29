@@ -44,7 +44,7 @@ Nguồn sự thật & \texttt{CONTEXT.md} thuật ngữ; \texttt{docs/adr/} quy�
 \begin{tabularx}{\textwidth}{@{}L{4.1cm}L{4.3cm}L{4.0cm}Y@{}}
 \toprule
 PCM 22.05~kHz mono & 44{,}100 B/s & Link 921{,}600 baud 8N1 & 92{,}160 B/s, dư 2.08 lần\\
-Playout buffer & 64~KB, 1.49~s & đầy sau & 0.72~s\\
+Playout buffer & 64~KB, 1.49~s & đầy sau; tiếng ra & 0.72~s; 3~s (chờ nạp)\\
 Nửa đệm DAC $H = 256$ & hạn chót 11.6~ms & Flip & 6 tới dưới 9 lần/s khi $B \le 180$\\
 Kiểm thử C & 7 nhóm test, qua & App & 24 test qua; CI 3 job xanh\\
 \bottomrule

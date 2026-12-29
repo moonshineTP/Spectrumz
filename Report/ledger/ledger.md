@@ -41,7 +41,7 @@ Nhóm Hug, IT4210 Hệ nhúng. Vấn đáp **31-12-2026 14:00 +07, phòng 803-B1
 | Đại lượng | Giá trị | Đại lượng | Giá trị |
 |---|---|---|---|
 | PCM 22.05 kHz mono | 44,100 B/s | Link 921,600 baud 8N1 | 92,160 B/s, dư 2.08 lần |
-| Playout buffer | 64 KB, 1.49 s | đầy sau | 0.72 s |
+| Playout buffer | 64 KB, 1.49 s | đầy sau; tiếng ra | 0.72 s; 3 s (chờ nạp) |
 | Nửa đệm DAC H = 256 | hạn chót 11.6 ms | Flip | 6 tới dưới 9 lần/s khi B ≤ 180 |
 | Kiểm thử C | 7 nhóm test, qua | App | 24 test qua; CI 3 job xanh |
 

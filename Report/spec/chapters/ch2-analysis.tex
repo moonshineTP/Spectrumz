@@ -65,7 +65,7 @@ SDRAM & 8~MB & bộ nhớ khung RGB565 $240 \times 320 \times 2$~B = 150~KB củ
 \end{tabularx}
 \end{table}
 
-Từ ngân sách này rút ra hai con số thời gian. Board phát khi đầy đệm, và đệm 64~KB đầy sau $65{,}536/91{,}600 \approx 0.72$~s, nên tiếng ra chưa tới 1~s sau khi bấm Play. Khi đã đầy, tab Chrome khựng tới $C/f_s = 1.49$~s vẫn không gây Underrun. Ngược lại, gửi trọn file rồi mới phát sẽ chờ khoảng 29~s cho mỗi phút nhạc qua Link, và giới hạn bài trong khoảng 3 phút vì SDRAM \cite{spz:adr}.
+Từ ngân sách này rút ra hai con số thời gian. Đệm 64~KB đầy sau $65{,}536/91{,}600 \approx 0.72$~s, nhưng Board chủ ý chờ tới mốc 3~s sau START mới phát, để màn hình chờ nạp hiện đủ lâu cho người xem thấy. Khi đã đầy, tab Chrome khựng tới $C/f_s = 1.49$~s vẫn không gây Underrun. Ngược lại, gửi trọn file rồi mới phát sẽ chờ khoảng 29~s cho mỗi phút nhạc qua Link, và giới hạn bài trong khoảng 3 phút vì SDRAM \cite{spz:adr}.
 
 Bảng~\ref{tab:goal} thay hai tiêu chí đã mất hiệu lực bằng sáu tiêu chí đo được. Cột cuối ghi tình trạng ngày \docdate: \okmark{} đã có bằng chứng, \pendmark{} đo trên Board trước buổi vấn đáp.
 
@@ -77,7 +77,7 @@ N1 & Bám nhịp & F-measure $\ge 0.80$ trong $\pm 70$~ms & F6 trên bộ bài c
 N3 & Khớp hình, tiếng & Flip $j = 0$ lệch tiếng trống trong $\pm 40$~ms & quay phim 240 khung/s & \pendmark{} Board\\
 \srow N4 & Mượt & $\ge 6$ Flip/s ở mọi tempo & theo luật lật, kiểm bằng unit test & \okmark{} lõi; \pendmark{} Board\\
 N5 & Một cáp & một cáp USB cấp nguồn, nạp và chở nhạc & kiểm khi ghép & \okmark{} theo thiết kế\\
-\srow N6 & Khởi phát & tiếng ra $\le 2$~s sau Play & đồng hồ của App & \okmark{} tính được 0.72~s; \pendmark{} đo\\
+\srow N6 & Khởi phát & tiếng ra 3~s sau Play (chờ tối thiểu có chủ đích), không quá 3.5~s & đồng hồ của App & \okmark{} đệm đầy sau 0.72~s, sớm hơn mốc 3~s; \pendmark{} đo\\
 \bottomrule
 \end{tabularx}
 \end{table}

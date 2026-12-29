@@ -42,7 +42,7 @@ Bản tiền khả thi Dam Dam v1.7 biến Board thành loa USB tự bám nhịp
 \section{Ba cơ chế cốt lõi}
 \textbf{Băng thông và Credit.} UART 8N1 ở 921{,}600 baud chở $R_L = 92{,}160$ B/s, còn PCM cần $2f_s = 44{,}100$ B/s, nên Link dư khoảng 2.08 lần sau khi trừ đầu khung. UART không có điều khiển luồng, nên Board tự cấp phép. Với $r$ mẫu đã phát, $w$ mẫu đã nhận, $s$ byte PCM đã gửi, Playout buffer $C$ mẫu và bài dài $T$ mẫu, Board báo
 \[ K = \min\bigl(2(r + C),\, 2T\bigr), \qquad \text{App gửi khi } s + \text{len} \le K \;\Rightarrow\; w - r \le C. \]
-Đệm không bao giờ tràn. STATUS mất cũng không sao, vì STATUS sau mang $K$ mới hơn. Đồng hồ DAC quyết định $r$, nên Board là đồng hồ chủ và độ lệch giữa hai đồng hồ không dồn vào đệm. Với $C = 32{,}768$ mẫu (64~KB), đệm đầy sau 0.72~s và chịu được tab Chrome khựng tới 1.49~s.
+Đệm không bao giờ tràn. STATUS mất cũng không sao, vì STATUS sau mang $K$ mới hơn. Đồng hồ DAC quyết định $r$, nên Board là đồng hồ chủ và độ lệch giữa hai đồng hồ không dồn vào đệm. Với $C = 32{,}768$ mẫu (64~KB), đệm đầy sau 0.72~s và chịu được tab Chrome khựng tới 1.49~s. Board vẫn chờ tới mốc 3~s sau START mới phát, để màn hình chờ nạp hiện rõ.
 
 \textbf{Pha nhịp và luật lật khung.} Board tra Play position $n$ trong Beat map, với $\text{span} = b_{i+1} - b_i$ và $\text{into} = n - b_i$:
 \[ k = \left\lceil \frac{f\cdot\text{span}}{f_s} \right\rceil, \qquad j = \left\lfloor \frac{\text{into}\cdot k}{\text{span}} \right\rfloor, \qquad f = 6~\text{Hz}. \]
@@ -99,7 +99,7 @@ N1 Bám nhịp & F-measure $\ge 0.80$ trong $\pm 70$~ms & \pendmark{} công cụ
 N3 Khớp hình, tiếng & lệch trong $\pm 40$~ms, quay 240 khung/s & \pendmark{}\\
 \srow N4 Mượt & $\ge 6$ Flip/s ở mọi tempo & \okmark{} lõi; \pendmark{} Board\\
 N5 Một cáp & một cáp USB cấp nguồn, nạp, chở nhạc & \okmark{} theo thiết kế\\
-\srow N6 Khởi phát & tiếng ra $\le 2$~s sau Play & \okmark{} tính được 0.72~s; \pendmark{} đo\\
+\srow N6 Khởi phát & tiếng ra 3~s sau Play (chờ có chủ đích), không quá 3.5~s & \okmark{} đệm đầy sau 0.72~s; \pendmark{} đo\\
 \bottomrule
 \end{tabularx}
 \end{table}
