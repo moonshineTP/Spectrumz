@@ -5,10 +5,10 @@
 <p align="center">
   <a href="https://github.com/moonshineTP/Spectrumz/actions/workflows/build.yml"><img src="https://github.com/moonshineTP/Spectrumz/actions/workflows/build.yml/badge.svg" alt="Build and test"/></a>
   <a href="https://moonshinetp.github.io/Spectrumz/App/"><img src="https://img.shields.io/badge/App-GitHub%20Pages-ff6b6b?logo=googlechrome&logoColor=white" alt="Open Spectrumz App"/></a>
-  <a href="Report/spec/spec.pdf"><img src="https://img.shields.io/badge/Spec-12%20trang-0072b2" alt="Báo cáo đặc tả"/></a>
-  <a href="Report/report/report.pdf"><img src="https://img.shields.io/badge/Report-4%20trang-0072b2" alt="Báo cáo kỹ thuật"/></a>
-  <a href="Report/work-package/work-package.pdf"><img src="https://img.shields.io/badge/Work%20Packages-2%20trang-0072b2" alt="Phân chia công việc"/></a>
-  <a href="Report/ledger/ledger.pdf"><img src="https://img.shields.io/badge/Ledger-1%20trang-2a201b" alt="Sổ tra cứu vấn đáp"/></a>
+  <img src="https://img.shields.io/badge/MCU-STM32F429I--DISC1-03234b?logo=stmicroelectronics&logoColor=white" alt="STM32F429I-DISC1"/>
+  <img src="https://img.shields.io/badge/Clock-RTC-2a201b" alt="RTC"/>
+  <img src="https://img.shields.io/badge/Audio-PAM8403-3d312a" alt="PAM8403"/>
+  <img src="https://img.shields.io/badge/LCD-ILI9341-0072b2" alt="ILI9341"/>
 </p>
 
 > **Spectrumz** là hệ thống phát nhạc nhúng tích hợp hoạt họa chú mèo **Dam Dam** đồng bộ theo nhịp qua một cáp USB duy nhất.

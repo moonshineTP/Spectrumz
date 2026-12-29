@@ -41,10 +41,10 @@
     .sub { font: 600 17px/1.35 system-ui, "Segoe UI", Roboto, sans-serif; fill: #fbf8f1; }
     .dd-word { font: 700 18px/1.35 ui-monospace, "Cascadia Mono", Consolas, monospace; fill: #fbf8f1; }
     .dd-accent { fill: #ff6b6b; }
-    .meta { font: 400 13px/1.4 system-ui, "Segoe UI", Roboto, sans-serif; fill: #c9b9a3; }
-    .pill-num { font: 700 12.5px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; fill: #fbf8f1; }
-    .pill-hot { font: 700 12.5px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; fill: #ff6b6b; }
-    .pill-lbl { font: 500 12px/1 system-ui, "Segoe UI", Roboto, sans-serif; fill: #c9b9a3; }
+    .meta { font: 400 13.5px/1.4 system-ui, "Segoe UI", Roboto, sans-serif; fill: #c9b9a3; }
+    .pill-main { font: 600 11.5px/1 system-ui, "Segoe UI", Roboto, sans-serif; fill: #fbf8f1; }
+    .pill-hot { font: 700 11.5px/1 system-ui, "Segoe UI", Roboto, sans-serif; fill: #ff6b6b; }
+    .pill-lbl { font: 500 11.5px/1 system-ui, "Segoe UI", Roboto, sans-serif; fill: #c9b9a3; }
     .wm-word { fill: #fbf8f1; }
     .wm-z { fill: #ff6b6b; }
   </style>
@@ -791,25 +791,25 @@
     <rect class="b3" x="20" y="10" width="6" height="18" rx="2" fill="#ff6b6b"/>
   </g>
 
-  <text x="222" y="114" class="sub">
+  <text x="220" y="114" class="sub">
     Máy phát nhạc nhúng có chú mèo <tspan class="dd-word"><tspan class="dd-accent">D</tspan>am&#x2009;<tspan class="dd-accent">D</tspan>am</tspan> nhảy theo nhịp
   </text>
-  <text x="222" y="139" class="meta">
-    IT4210 Hệ nhúng · Nhóm Hug · STM32F429I-DISC1 · 28/28 test · 3/3 CI xanh
+  <text x="220" y="139" class="meta">
+    Cắm một sợi cáp, thả một bài hát, mèo nhảy.
   </text>
 
-  <!-- Winning keyword & outcome pills -->
-  <g transform="translate(222, 158)">
-    <rect x="0" y="0" width="136" height="28" rx="7" fill="#3d312a" stroke="#6d5d4f"/>
-    <text x="68" y="18" text-anchor="middle"><tspan class="pill-hot">1 cáp</tspan><tspan class="pill-lbl"> · dư 2.08×</tspan></text>
+  <!-- Product keyword pills -->
+  <g transform="translate(220, 158)">
+    <rect x="0" y="0" width="96" height="28" rx="7" fill="#3d312a" stroke="#6d5d4f"/>
+    <text x="48" y="18" text-anchor="middle" class="pill-hot">Cắm là phát</text>
 
-    <rect x="146" y="0" width="144" height="28" rx="7" fill="#3d312a" stroke="#6d5d4f"/>
-    <text x="218" y="18" text-anchor="middle"><tspan class="pill-num">0 tràn</tspan><tspan class="pill-lbl"> · đệm 1.49 s</tspan></text>
+    <rect x="104" y="0" width="132" height="28" rx="7" fill="#3d312a" stroke="#6d5d4f"/>
+    <text x="170" y="18" text-anchor="middle" class="pill-main">Không cần cài đặt</text>
 
-    <rect x="300" y="0" width="152" height="28" rx="7" fill="#3d312a" stroke="#6d5d4f"/>
-    <text x="376" y="18" text-anchor="middle"><tspan class="pill-num">100% khớp</tspan><tspan class="pill-lbl"> · C11⇄JS</tspan></text>
+    <rect x="244" y="0" width="218" height="28" rx="7" fill="#3d312a" stroke="#6d5d4f"/>
+    <text x="353" y="18" text-anchor="middle"><tspan class="pill-hot">3 điệu nhảy</tspan><tspan class="pill-lbl"> theo nhịp âm hưởng</tspan></text>
 
-    <rect x="462" y="0" width="134" height="28" rx="7" fill="#3d312a" stroke="#6d5d4f"/>
-    <text x="529" y="18" text-anchor="middle"><tspan class="pill-hot">3 Dance</tspan><tspan class="pill-lbl"> · 6–9/s</tspan></text>
+    <rect x="470" y="0" width="134" height="28" rx="7" fill="#3d312a" stroke="#6d5d4f"/>
+    <text x="537" y="18" text-anchor="middle" class="pill-main">Pixel Art tương tác</text>
   </g>
 </svg>
