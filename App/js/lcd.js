@@ -6,11 +6,12 @@
  *
  * Begin draws the back head over the back body; Ready turns only the head. The Hole swallows
  * the Ready frame in a polar warp, then holds the loading ring for at least HOLE_MIN_MS; Dance
- * is today's show frame (show.js rasterize), which first shows through the opening iris.
+ * is today's show frame (show.js showUpdateIn, with its memory of the last frame drawn),
+ * which first shows through the opening iris.
  * Everything lands in one 240 x 320 frame of Palette indices, so the spiral warps text too.
  */
 import { SCENE, SCENE_K as K, scenePose } from './scene.js';
-import { rasterize, compileArt, fillRect, paletteOf, THEME, SHOW_W, SHOW_H, ART_W, ART_HEAD_H, ART_BODY_Y, ART_BODY_H } from './show.js';
+import { showUpdateIn, createShow, showIn, compileArt, fillRect, paletteOf, THEME, SHOW_W, SHOW_H, ART_W, ART_HEAD_H, ART_BODY_Y, ART_BODY_H } from './show.js';
 import { FONT12, FONT12_W, FONT12_H } from './font12.js';
 import { TEXT_VI } from './text_vi.js';
 
@@ -199,6 +200,8 @@ export class SceneDrawer {
     this.txt = text;
     this.src = new Uint8Array(SHOW_W * SHOW_H); // the Ready frame the spiral swallows
     this.aux = new Uint8Array(SHOW_W * SHOW_H); // the loading frame the iris opens over
+    this.show = createShow();                    // what showFb holds: show_update_in's show_t
+    this.showFb = new Uint8Array(SHOW_W * SHOW_H); // the Dance frame, kept between redraws
   }
 
   /**
@@ -301,9 +304,12 @@ export class SceneDrawer {
    * @param {number} t ms since the release began
    * @param {import('./beat.js').BeatPos | null} p beat position
    * @param {number} meter M or 0
+   * @param {{lean: number, panic: boolean, stall: boolean} | null} [input] the kit's inputs, null for none
    */
-  dance(fb, t, p, meter) {
-    rasterize(fb, this.art, p, meter);
+  dance(fb, t, p, meter, input = null) {
+    // The show frame redraws only on a Flip or a new input, as on the Board; a stall keeps it stiff
+    showUpdateIn(this.show, this.showFb, this.art, p, meter, input);
+    fb.set(this.showFb);
     if (t >= K.RELEASE_MS) return;
     // Ease out: fast start, soft landing
     this.loading(this.aux, 65535);
@@ -348,19 +354,27 @@ export class LcdMirror {
    * Draws the scene the clock is in; a frame equal to the last one costs nothing.
    * @param {SceneClock} clock scene and its start
    * @param {number} now free-running ms
-   * @param {{p: import('./beat.js').BeatPos | null, meter: number, arcQ16: number}} live Dance position and Hole arc
+   * @param {{p: import('./beat.js').BeatPos | null, meter: number, arcQ16: number, input?: object | null}} live Dance
+   *        position, Hole arc, and the inputs: tilt from the Board ảo, stall from the Play position
    */
   draw(clock, now, live) {
     const d = this.drawer;
     if (!d) return;
     const t = Math.max(0, Math.floor(now - clock.since)), n = Math.floor(now);
+    // Each Dance starts from a fresh show_t: nothing drawn yet
+    if (clock.scene !== SCENE.DANCE && d.show.drawn) d.show = createShow();
     // A key per visible state, so unchanged frames skip the raster
     let key;
     switch (clock.scene) {
       case SCENE.BEGIN: key = `B${JSON.stringify(scenePose(SCENE.BEGIN, t))}`; break;
       case SCENE.READY: key = `R${JSON.stringify(scenePose(SCENE.READY, n).rig)}`; break;
       case SCENE.HOLE: key = t < K.SPIRAL_MS ? `S${t}` : `L${live.arcQ16}`; break;
-      default: key = t < K.RELEASE_MS ? `I${t}` : live.p ? `D${live.p.beat}:${live.p.flip}:${live.meter}` : `D:${live.meter}`;
+      default: {
+        // Same Flip and same inputs as the last frame: nothing to draw; showUpdateIn applies the
+        // stall's stiffness itself, so the key may only redraw more often, never less
+        const i = showIn(live.input);
+        key = t < K.RELEASE_MS ? `I${t}` : `D${live.p ? `${live.p.beat}:${live.p.flip}` : ''}:${live.meter}:${i.lean}:${+i.panic}:${+i.stall}`;
+      }
     }
     if (key === this.last) return;
     this.last = key;
@@ -368,7 +382,7 @@ export class LcdMirror {
     if (clock.scene === SCENE.BEGIN) d.begin(this.fb, t);
     else if (clock.scene === SCENE.READY) d.ready(this.fb, n);
     else if (clock.scene === SCENE.HOLE) d.hole(this.fb, t, n, live.arcQ16);
-    else d.dance(this.fb, t, live.p, live.meter);
+    else d.dance(this.fb, t, live.p, live.meter, live.input ?? null);
     for (let i = 0; i < this.fb.length; i++) this.px[i] = this.lut[this.fb[i]];
     this.ctx.putImageData(this.img, 0, 0);
   }

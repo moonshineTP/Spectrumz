@@ -8,16 +8,21 @@
  * code is tested against the protocol before any Board runs it. Liveness follows
  * protocol.md §Liveness: HELLO takes the screen from Begin to Ready, and 3 s without a
  * valid frame sends it back to Begin.
+ *
+ * It also has the kit's hardware: the USER button (F7: pause and resume), the gyroscope (F8),
+ * the black RESET button and the one USB cable, which carries both power and the Link.
  */
 
 import { FrameParser, encodeFrame, MSG, STATE, helloAckPayload, statusPayload } from './link.js';
 import { creditOf, Dac, HOLD_SAMPLES } from './ring.js';
 import { SAMPLE_RATE } from './spz.js';
+import * as input from './input.js';
 
 export const MOCK_CAP = 32768;   // Playout buffer, samples: 1.49 s at 22,050 Hz, a power of two
 export const MOCK_VERSION = 1;   // firmware version the Board ảo reports
 export const STATUS_MS = 20;     // STATUS period (protocol.md)
 export const SILENT_MS = 3000;   // no valid frame for this long: back to Begin
+export const BOOT_MS = 600;      // after RESET or power-on the firmware says nothing this long
 
 /** DAC in an AudioWorklet: audible, runs on the audio thread. */
 export class WorkletDac {
@@ -58,6 +63,9 @@ export class WorkletDac {
   /** @param {Int16Array} samples PCM to append; ownership moves to the audio thread */
   push(samples) { this.node.port.postMessage({ type: 'pcm', samples }, [samples.buffer]); }
 
+  /** @param {boolean} paused true stops reading the Playout buffer */
+  pause(paused) { this.node.port.postMessage({ type: 'pause', paused }); }
+
   /** Releases the audio device. */
   close() { this.ctx.close(); }
 }
@@ -84,6 +92,9 @@ export class ManualDac {
 
   /** @param {Int16Array} samples PCM to append */
   push(samples) { this.dac.ring.write(samples); }
+
+  /** @param {boolean} paused true stops reading the Playout buffer */
+  pause(paused) { this.dac.paused = paused; }
 
   /** @param {number} n samples of time to play, in 128-sample blocks */
   advance(n) { for (let i = 0; i < n; i += 128) this.dac.render(this.block); }
@@ -112,6 +123,15 @@ export class MockBoard {
     this.received = 0;
     this.marks = [];
     this.doneLogged = false;
+    this.meter = 0;
+    this.plugged = true;   // the USB cable: power and Link
+    this.bootUntil = 0;    // the firmware runs from this time on
+    this.buttonRaw = false; // USER, as the pin reads it
+    this.turned = 0;       // mdeg the kit turned since the last tick
+    this.tilt = null;
+    this.button = null;
+    this.lastTickAt = performance.now();
+    this.onReset = null;   // the App's hook: the Board just restarted
     this.timer = statusMs > 0 ? setInterval(() => this.tick(), statusMs) : null;
   }
 
@@ -120,13 +140,91 @@ export class MockBoard {
    * @param {number} type message type
    * @param {Uint8Array} [payload] payload
    */
-  send(type, payload) { this.onBytes?.(encodeFrame(type, payload)); }
+  send(type, payload) { if (this.running) this.onBytes?.(encodeFrame(type, payload)); }
 
   /** @param {string} text LOG message, ASCII */
   log(text) { this.send(MSG.LOG, new TextEncoder().encode(text)); }
 
   /** @param {Uint8Array} bytes App → Board bytes off the Link */
-  receive(bytes) { this.parser.feed(bytes); }
+  receive(bytes) { if (this.running) this.parser.feed(bytes); }
+
+  /** @returns {boolean} true while the kit has power and its firmware has booted */
+  get running() { return this.plugged && performance.now() >= this.bootUntil; }
+
+  /** @returns {boolean} true while the DAC really drives the speaker */
+  get sounding() {
+    const r = this.dac.report;
+    return this.running && this.state === STATE.PLAYING && r.sounding && !r.done;
+  }
+
+  /**
+   * While paused, what holds the App back: a Credit that stands still.
+   * @returns {?{credit: number, received: number, all: boolean}} both counts in bytes; all is true
+   *          once the whole song has arrived, so the App has nothing left to wait for
+   */
+  get pauseFlow() {
+    if (!this.running || this.state !== STATE.PAUSED) return null;
+    const credit = creditOf(this.dac.report.rd, this.cap, this.total);
+    return { credit, received: this.received * 2, all: this.received >= this.total };
+  }
+
+  /** @param {boolean} down raw level of the USER button, bounce and all */
+  setButton(down) { this.buttonRaw = down; }
+
+  /** @param {number} mdeg how far the kit just turned, thousandths of a degree, clockwise + */
+  turn(mdeg) { this.turned += mdeg; }
+
+  /**
+   * What the kit's inputs do to the Dance, as show_in_t; null outside Dance, where they are
+   * ignored. A paused song is still in Dance, so the lean stays.
+   * @returns {?{lean: number, panic: boolean}}
+   */
+  showIn() {
+    if (!this.running || (this.state !== STATE.PLAYING && this.state !== STATE.PAUSED)) return null;
+    const lean = this.tilt ? input.tiltLean(this.tilt) : 0;
+    return { lean, panic: this.tilt?.panic ?? false };
+  }
+
+  /**
+   * F7: stops or restarts the sound of a song, as only the Board may (protocol.md §Pause).
+   * @param {boolean} paused true pauses a playing song, false resumes a paused one
+   */
+  setPaused(paused) {
+    // Any other state has nothing to pause or resume
+    if (!this.running || this.state !== (paused ? STATE.PLAYING : STATE.PAUSED)) return;
+    this.state = paused ? STATE.PAUSED : STATE.PLAYING;
+    this.dac.pause(paused);
+    this.log(paused ? 'USER: paused' : 'USER: resumed');
+  }
+
+  /** Forgets everything a restarted firmware forgets, and shows Begin. */
+  restart() {
+    this.dac.arm(0);
+    this.state = STATE.IDLE;
+    this.scene = 'begin';
+    this.total = this.received = this.meter = this.turned = 0;
+    this.marks = [];
+    this.doneLogged = false;
+    this.tilt = this.button = null;
+    // A half-received frame is lost with the rest
+    this.parser = new FrameParser((type, p) => this.handle(type, p));
+  }
+
+  /** The black RESET button (NRST): the song is gone and the firmware boots again. */
+  reset() {
+    if (!this.plugged) return;
+    this.restart();
+    this.bootUntil = performance.now() + BOOT_MS;
+    this.onReset?.();
+  }
+
+  /** @param {boolean} plugged the USB cable: pulling it powers the kit off, plugging it boots */
+  setPlugged(plugged) {
+    if (plugged === this.plugged) return;
+    this.plugged = plugged;
+    this.restart();
+    this.bootUntil = plugged ? performance.now() + BOOT_MS : 0;
+  }
 
   /**
    * Acts on one frame, like the Link thread on the Board.
@@ -162,7 +260,8 @@ export class MockBoard {
         return;
       // PCM into the Playout buffer; an odd last byte is ignored, as in link_pcm_write
       case MSG.PCM: {
-        if (this.state !== STATE.LOADING && this.state !== STATE.PLAYING) return;
+        // Paused included: PCM within the Credit already granted still has its place
+        if (this.state === STATE.IDLE || this.state === STATE.DONE) return;
         const n = p.length >> 1;
         const s = new Int16Array(n);
         for (let i = 0; i < n; i++) s[i] = v.getInt16(2 * i, true);
@@ -185,6 +284,12 @@ export class MockBoard {
 
   /** Every STATUS_MS: update the state from the DAC and send STATUS. */
   tick() {
+    const now = performance.now();
+    const dt = now - this.lastTickAt;
+    this.lastTickAt = now;
+    // Off or booting: no firmware, so no inputs and no STATUS
+    if (!this.running) { this.turned = 0; return; }
+    this.stepInputs(dt);
     const r = this.dac.report;
     // The DAC decides when sound starts and when the song has sounded out
     if (this.state === STATE.LOADING && r.sounding) this.state = STATE.PLAYING;
@@ -211,6 +316,21 @@ export class MockBoard {
       credit: live ? creditOf(r.rd, this.cap, this.total) : 0,
       buffered: live ? Math.max(0, this.received - r.rd) * 2 : 0,
     }));
+  }
+
+  /**
+   * The kit's inputs for dt milliseconds, as the firmware reads them.
+   * @param {number} dt time since the previous step, ms
+   */
+  stepInputs(dt) {
+    if (dt <= 0) return;
+    this.tilt ??= input.createTilt();
+    this.button ??= input.createButton();
+    // A gyroscope reports the mean turn rate since its last sample: mdeg over ms, in mdps
+    input.tiltStep(this.tilt, Math.round((this.turned * 1000) / dt), Math.round(dt));
+    this.turned = 0;
+    // F7: one debounced press toggles pause and resume
+    if (input.buttonStep(this.button, this.buttonRaw, Math.round(dt))) this.setPaused(this.state === STATE.PLAYING);
   }
 
   /** Stops the STATUS timer and releases the DAC. */

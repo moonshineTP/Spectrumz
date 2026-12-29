@@ -124,15 +124,15 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 button.primary { background: var(--holly); border-color: var(--holly); color: var(--ink); font-weight: 600; }
 button.primary:hover:not(:disabled) { border-color: var(--snow); box-shadow: 0 0 0 1px var(--snow); }
 
-/* Connect: the live Link's button turns Holly, and "Ngắt Link" is fused to it behind a
-   thin Ink divider, so the pair reads as one control */
+/* Connect: the live Link's button turns Holly, and "Ngắt Link" is fused to it in grey (Ash),
+   so the pair reads as one control and the way out stands apart */
 .seg { display: inline-flex; }
 .seg.live > button { background: var(--holly); border-color: var(--holly); color: var(--ink); font-weight: 600; }
 .seg.live > button:first-child { border-radius: 10px 0 0 10px; cursor: default; }
 .seg.live > button:first-child:hover { border-color: var(--holly); }
 .seg.live > button:first-child:active { transform: none; }
-.seg .cut { position: relative; border-radius: 0 10px 10px 0; border-left: 0; }
-.seg .cut::before { content: ""; position: absolute; left: 0; top: 25%; bottom: 25%; width: 1px; background: var(--ink); }
+.seg .cut { border-radius: 0 10px 10px 0; border-left: 0; }
+.seg.live > .cut { background: var(--ash); border-color: var(--ash); color: var(--snow); }
 .seg .cut:hover:not(:disabled) { background: var(--ink); color: var(--holly); border-color: var(--holly); }
 button.icon { padding: 2px 8px; font-size: 12px; border-radius: 8px; }
 
@@ -163,6 +163,9 @@ select, input[type="file"] {
 .drop span { color: var(--sand); font-size: 13px; }
 .drop:hover, .drop.over { border-color: var(--sand); }
 .drop.busy { opacity: 0.6; pointer-events: none; }
+/* Built-in songs: one small button per Meter under the drop zone */
+.builtin { gap: 6px; margin-top: 8px; }
+.builtin button { padding: 4px 10px; font-size: 13px; }
 
 .msg { min-height: 1.5em; margin: 10px 0 0; color: var(--sand); font-size: 14px; }
 .msg.err { color: var(--holly); }
@@ -238,6 +241,10 @@ select, input[type="file"] {
 
 /* ------------------------------------------------------------ Board screen */
 
+/* Virtual Board box: the App sizes it and kit-panel.js fills it, so its size never comes from
+   the panel's content: the plain bezel's box, 336 x 448 LCD plus 30 x 34 of bezel */
+.kit { display: flex; justify-content: center; align-items: center; width: 366px; height: 482px; max-width: 100%; margin-inline: auto; }
+
 .bezel {
   display: inline-block;
   padding: 14px 14px 18px;
@@ -255,6 +262,7 @@ select, input[type="file"] {
 }
 @media (max-width: 420px) {
   #lcd { width: 240px; height: 320px; }
+  .kit { width: 270px; height: 354px; }
 }
 /* The character's name, stylized: both D's in Holly, like the z of the wordmark (4.5:1 on Mocha) */
 .screen h2 { justify-content: center; }
@@ -310,8 +318,14 @@ select, input[type="file"] {
 
   /* LCD: as tall as the viewport leaves after the header and the card's other rows, and no
      wider than 100vw - 1000 px, so each step column keeps about 430 px at 1280 px */
-  .screen { position: static; display: flex; flex-direction: column; align-items: center; min-height: 0; overflow: hidden; }
-  #lcd { height: clamp(320px, min(100dvh - var(--head) - 186px, (100vw - 1000px) * 4 / 3), 640px); width: auto; }
+  .screen {
+    position: static; display: flex; flex-direction: column; align-items: center; min-height: 0; overflow: hidden;
+    --lcd-h: clamp(320px, min(100dvh - var(--head) - 186px, (100vw - 1000px) * 4 / 3), 640px);
+  }
+  /* The kit box takes the card's spare height, and the bezel's width at that LCD height sets the
+     column's width (the panel's stage has none of its own) */
+  .kit { flex: 1 1 0; min-height: 0; height: auto; width: calc(var(--lcd-h) * 3 / 4 + 30px); max-width: none; }
+  #lcd { height: var(--lcd-h); width: auto; }
 }
 
 /* A short window: the wordmark drops to 3x and the header to 60 px */

@@ -1,12 +1,12 @@
 /**
  * @file gen_vectors.c
  * @brief Prints beat_locate, show_rig and show_shadow results, a hash of the whole frame
- *        show_update draws, and the Scenes' constants, poses and ring arcs, so the App's JS
- *        mirror (js/beat.js, js/show.js, js/scene.js) can be checked against the firmware
- *        core bit for bit.
+ *        show_update draws, the Scenes' constants, poses and ring arcs, and the kit's inputs
+ *        (tilt, USER, show_update_in), so the App's JS mirror (js/beat.js, js/show.js,
+ *        js/scene.js, js/input.js) can be checked against the firmware core bit for bit.
  *
  * Build and run from the repo root (MSYS2 mingw64 gcc):
- *   gcc -std=c11 -O2 -ISrc/core App/tests/gen_vectors.c Src/core/beat.c Src/core/show.c Src/core/scene.c -o gen_vectors
+ *   gcc -std=c11 -O2 -ISrc/core App/tests/gen_vectors.c Src/core/beat.c Src/core/show.c Src/core/scene.c Src/core/input.c -o gen_vectors
  *   ./gen_vectors 4001 > App/tests/vectors.txt
  * The argument is the step between sampled Play positions; smaller is denser.
  * Tagged lines first, one tag each:
@@ -26,11 +26,25 @@
  *   meter first_downbeat n valid beat count flip flips bar_beat phase bx by bl hx hy
  *   cx cy rx ry fnv
  * where cx..ry is the shadow ellipse and fnv the FNV-1a hash of the 240 x 320 L8 frame.
+ * Last, the kit's inputs, so every line above keeps its place:
+ *   inputconsts NAME=value for every constant of input.h
+ *   tilt     seq rate dt udeg panic mdeg lean: one tilt_step each, a new seq starts level
+ *   tiltwalk seed steps fnv udeg: random readings around and past the dead zone and dt cap
+ *   lean     udeg mdeg lean: tilt_mdeg and tilt_lean at the edges and the table's nodes
+ *   leansum  fnv: tilt_mdeg and tilt_lean over the whole range, udeg step 333
+ *   button   seq raw dt ret down held: one button_step each, a new seq starts released
+ *   buttonwalk seed steps presses fnv: random bouncing levels and poll gaps
+ *   stall    seq stalled dt ret ms: one stall_step each, a new seq starts with a running song
+ *   stallwalk seed steps glares fnv: random runs and stops of the song, random gaps
+ *   showin   meter n lean panic stall ret fnv: show_update_in from a fresh show_t
+ *   showseq  seq meter n lean panic stall ret fnv: show_update_in on one show_t that keeps
+ *            what it drew, so the no-redraw rule and a stall's stiffness show
  */
 #include <stdio.h>
 #include <stdlib.h>
 
 #include "beat.h"
+#include "input.h"
 #include "scene.h"
 #include "show.h"
 
@@ -154,6 +168,242 @@ static void make_marks(uint32_t *marks)
     }
 }
 
+/** @brief One step of a 32-bit LCG (Numerical Recipes); the parity test steps the same one. */
+static uint32_t lcg(uint32_t *x)
+{
+    *x = *x * 1664525u + 1013904223u;
+    return *x;
+}
+
+/** @brief Feeds one gyroscope reading and prints it with the state it leaves. */
+static void print_tilt(int seq, tilt_t *t, int32_t rate, uint32_t dt)
+{
+    tilt_step(t, rate, dt);
+    printf("tilt %d %d %u %d %d %d %d\n", seq, rate, dt, t->udeg, t->panic, tilt_mdeg(t), tilt_lean(t));
+}
+
+/** @brief Feeds one raw button level and prints it with what button_step returned. */
+static void print_button(int seq, button_t *b, bool raw, uint32_t dt)
+{
+    bool r = button_step(b, raw, dt);
+    printf("button %d %d %u %d %d %u\n", seq, raw, dt, r, b->down, b->held);
+}
+
+/** @brief Feeds one stalled-or-not reading and prints it with what stall_step returned. */
+static void print_stall(int seq, stall_t *st, bool stalled, uint32_t dt)
+{
+    bool r = stall_step(st, stalled, dt);
+    printf("stall %d %d %u %d %u\n", seq, stalled, dt, r, st->ms);
+}
+
+/** @brief Prints the input.c and show_update_in vectors (the tags after the show cases). */
+static void print_inputs(const uint32_t *marks, show_fb_t fb)
+{
+    printf("inputconsts TILT_MAX_MDEG=%d TILT_DEAD_MDPS=%d TILT_TAU_MS=%d TILT_PANIC_ON_MDEG=%d"
+           " TILT_PANIC_OFF_MDEG=%d BUTTON_STABLE_MS=%d STALL_MS=%d\n",
+           TILT_MAX_MDEG, TILT_DEAD_MDPS, TILT_TAU_MS, TILT_PANIC_ON_MDEG, TILT_PANIC_OFF_MDEG, BUTTON_STABLE_MS,
+           STALL_MS);
+
+    /* Tilt: every dead-zone edge and extreme rate at every dt edge, each from a level kit */
+    static const int32_t rates[] = {2000, -2000, 1999, -1999, 0, 100000, -100000, INT32_MAX, INT32_MIN};
+    static const uint32_t dts[] = {0, 1, 99, 100, 101, 4294967295u};
+    int seq = 0;
+    for (size_t i = 0; i < sizeof rates / sizeof rates[0]; ++i)
+        for (size_t j = 0; j < sizeof dts / sizeof dts[0]; ++j) {
+            tilt_t t = {0};
+            print_tilt(seq++, &t, rates[i], dts[j]);
+        }
+    /* A swing: right past 20 degrees to the stop, left through both panic edges, then let it leak */
+    tilt_t t = {0};
+    for (int k = 0; k < 40; ++k) print_tilt(seq, &t, 100000, 10);
+    for (int k = 0; k < 70; ++k) print_tilt(seq, &t, -100000, 10);
+    for (int k = 0; k < 40; ++k) print_tilt(seq, &t, 0, 100);
+    ++seq;
+    /* Slow turns right at the dead zone's edge: 2000 counts, 1999 only leaks */
+    t = (tilt_t){0};
+    for (int k = 0; k < 30; ++k) print_tilt(seq, &t, k < 15 ? 2000 : 1999, 100);
+    ++seq;
+
+    /* Long random walks: a quarter near the dead zone, half wide turns, a quarter still */
+    for (uint32_t seed = 1; seed <= 3; ++seed) {
+        uint32_t x = seed, h = FNV_BASIS;
+        const uint32_t steps = 100000;
+        t = (tilt_t){0};
+        for (uint32_t i = 0; i < steps; ++i) {
+            uint32_t a = lcg(&x), b = lcg(&x);
+            int32_t rate = (a & 3) == 0 ? (int32_t)((a >> 8) % 5001u) - 2500
+                         : (a & 3) == 3 ? 0 : (int32_t)((a >> 8) % 1000001u) - 500000;
+            tilt_step(&t, rate, b % 121u);
+            h = fnv_i32(fnv_i32(fnv_i32(h, t.udeg), t.panic), tilt_lean(&t));
+        }
+        printf("tiltwalk %u %u %u %d\n", seed, steps, h, t.udeg);
+    }
+
+    /* tilt_lean at the table's nodes, just around them, and at both stops */
+    static const int32_t udegs[] = {0, 999, -999, 1000, -1000, 1999, 255999, 256000, 4999999, 5000000,
+                                    -5000000, 5000999, 10000000, 12345678, -12345678, 15000000, 20000000,
+                                    25000000, 29999999, -29999999, 30000000, -30000000};
+    for (size_t i = 0; i < sizeof udegs / sizeof udegs[0]; ++i) {
+        tilt_t u = {udegs[i], false};
+        printf("lean %d %d %d\n", udegs[i], tilt_mdeg(&u), tilt_lean(&u));
+    }
+    uint32_t h = FNV_BASIS;
+    for (int32_t v = -30000000; v <= 30000000; v += 333) {
+        tilt_t u = {v, false};
+        h = fnv_i32(fnv_i32(h, tilt_mdeg(&u)), tilt_lean(&u));
+    }
+    printf("leansum %u\n", h);
+
+    /* Button runs, each from released: clean 1 ms polling, bounces, slow polling, the 20 ms
+     * edge, no time passing, and a held count that wraps */
+    button_t b = {0};
+    for (int k = 0; k < 25; ++k) print_button(seq, &b, true, 1);
+    for (int k = 0; k < 25; ++k) print_button(seq, &b, false, 1);
+    ++seq;
+    b = (button_t){0};
+    static const bool bounce[] = {1, 0, 1, 0, 1, 1, 0, 1};
+    for (size_t k = 0; k < sizeof bounce / sizeof bounce[0]; ++k) print_button(seq, &b, bounce[k], 1);
+    for (int k = 0; k < 25; ++k) print_button(seq, &b, true, 1);
+    static const bool unbounce[] = {0, 1, 0};
+    for (size_t k = 0; k < sizeof unbounce / sizeof unbounce[0]; ++k) print_button(seq, &b, unbounce[k], 1);
+    for (int k = 0; k < 25; ++k) print_button(seq, &b, false, 1);
+    ++seq;
+    b = (button_t){0};
+    print_button(seq, &b, true, 1000);
+    print_button(seq, &b, true, 1000);
+    print_button(seq, &b, false, 1000);
+    print_button(seq, &b, false, 1000);
+    ++seq;
+    b = (button_t){0};
+    print_button(seq, &b, true, 5);
+    print_button(seq, &b, true, 19);
+    print_button(seq, &b, true, 1);
+    print_button(seq, &b, false, 0);
+    print_button(seq, &b, false, 20);
+    ++seq;
+    b = (button_t){0};
+    for (int k = 0; k < 5; ++k) print_button(seq, &b, true, 0);
+    ++seq;
+    b = (button_t){0};
+    print_button(seq, &b, true, 7);
+    print_button(seq, &b, true, 4294967295u);
+    print_button(seq, &b, true, 3);
+    print_button(seq, &b, true, 25);
+    ++seq;
+
+    /* Random levels that flip about every 16 readings, polled every 0..6 ms, now and then 50 ms */
+    for (uint32_t seed = 1; seed <= 3; ++seed) {
+        uint32_t x = seed, presses = 0;
+        const uint32_t steps = 100000;
+        bool level = false;
+        h = FNV_BASIS;
+        b = (button_t){0};
+        for (uint32_t i = 0; i < steps; ++i) {
+            uint32_t a = lcg(&x);
+            if ((a >> 4) % 16u == 0) level = !level;
+            uint32_t dt = (a >> 20) % 97u == 0 ? 50u : (a >> 12) % 7u;
+            bool r = button_step(&b, level, dt);
+            presses += r;
+            h = fnv_i32(fnv_i32(fnv_i32(h, r), b.down), (int32_t)b.held);
+        }
+        printf("buttonwalk %u %u %u %u\n", seed, steps, presses, h);
+    }
+
+    /* stall_step runs, each from a running song: the 1,200 ms edge at 1 ms, a gap that runs
+     * past the limit, a restart of the count, 33 ms polling, and no time passing */
+    stall_t st = {0};
+    print_stall(seq, &st, true, 1);
+    print_stall(seq, &st, true, 1);
+    print_stall(seq, &st, true, 1198);
+    print_stall(seq, &st, true, 1);
+    print_stall(seq, &st, true, 4294967295u);
+    print_stall(seq, &st, false, 5);
+    print_stall(seq, &st, true, 1000);
+    print_stall(seq, &st, true, 1199);
+    print_stall(seq, &st, true, 1);
+    print_stall(seq, &st, false, 0);
+    print_stall(seq, &st, false, 7);
+    ++seq;
+    st = (stall_t){0};
+    for (int k = 0; k < 40; ++k) print_stall(seq, &st, true, 33);
+    ++seq;
+    st = (stall_t){0};
+    for (int k = 0; k < 4; ++k) print_stall(seq, &st, true, 0);
+    ++seq;
+    /* Random runs and stops: the song stops about one reading in 8 and stays stopped a while */
+    for (uint32_t seed = 1; seed <= 3; ++seed) {
+        uint32_t x = seed, glares = 0;
+        const uint32_t steps = 100000;
+        bool stalled = false;
+        h = FNV_BASIS;
+        st = (stall_t){0};
+        for (uint32_t i = 0; i < steps; ++i) {
+            uint32_t a = lcg(&x);
+            if ((a >> 4) % 8u == 0) stalled = !stalled;
+            uint32_t dt = (a >> 20) % 61u == 0 ? 2000u : (a >> 12) % 41u;
+            bool r = stall_step(&st, stalled, dt);
+            glares += r;
+            h = fnv_i32(fnv_i32(h, r), (int32_t)st.ms);
+        }
+        printf("stallwalk %u %u %u %u\n", seed, steps, glares, h);
+    }
+
+    /* show_update_in from a fresh show_t: every Meter, outside and inside the Beat map, leans
+     * that the clamp bites, the startled face, and a stall (which a fresh show_t draws as asked) */
+    static const show_in_t ins[] = {{0, false, false},  {41, false, false}, {-41, true, false},
+                                    {32767, false, false}, {-32768, true, false}, {12, true, false},
+                                    {0, false, true},   {41, true, true},   {-41, false, true}};
+    static const uint8_t meters[] = {0, 2, 3, 4};
+    const uint32_t ns[] = {0, marks[20] + 777, marks[31] + 5000, marks[N_MARKS - 1] + 2000};
+    for (int mi = 0; mi < 4; ++mi)
+        for (int ni = 0; ni < 4; ++ni)
+            for (size_t k = 0; k < sizeof ins / sizeof ins[0]; ++k) {
+                beat_map_t map = {marks, N_MARKS, 22050, meters[mi], 0};
+                uint32_t cursor = 0;
+                beat_pos_t p = {0};
+                bool ok = beat_locate(&map, ns[ni], &cursor, &p);
+                show_t sh = {0};
+                bool r = show_update_in(&sh, fb, ok ? &p : NULL, map.meter, &ins[k]);
+                printf("showin %u %u %d %d %d %d %u\n", map.meter, ns[ni], ins[k].lean, ins[k].panic, ins[k].stall,
+                       r, fnv1a(fb));
+            }
+
+    /* show_update_in on one show_t per run: same frame twice (no redraw), a new lean, a stall
+     * that keeps the drawn lean and face whatever the kit does, the next Flip while stalled,
+     * the song running again; then a run whose very first frame is a stall */
+    static const struct {
+        int pos;
+        show_in_t in;
+    } script[] = {{0, {0, false, false}},  {0, {0, false, false}},   {0, {20, false, false}},
+                  {0, {20, false, true}},  {0, {-30, true, true}},   {1, {-30, true, true}},
+                  {1, {-30, true, false}}, {1, {-30, true, false}},  {2, {-30, true, true}},
+                  {2, {41, false, true}},  {3, {5, false, false}}};
+    for (int mi = 0; mi < 4; ++mi) {
+        beat_map_t map = {marks, N_MARKS, 22050, meters[mi], 0};
+        const uint32_t at[] = {marks[20] + 777, marks[21] + 100, marks[22] + 100, marks[N_MARKS - 1] + 2000};
+        show_t sh = {0};
+        for (size_t k = 0; k < sizeof script / sizeof script[0]; ++k) {
+            uint32_t cursor = 0;
+            beat_pos_t p = {0};
+            bool ok = beat_locate(&map, at[script[k].pos], &cursor, &p);
+            bool r = show_update_in(&sh, fb, ok ? &p : NULL, map.meter, &script[k].in);
+            printf("showseq %d %u %u %d %d %d %d %u\n", seq, map.meter, at[script[k].pos], script[k].in.lean,
+                   script[k].in.panic, script[k].in.stall, r, fnv1a(fb));
+        }
+        ++seq;
+        /* A stall on a show_t that has drawn nothing takes the call's lean and face */
+        show_t fresh = {0};
+        const show_in_t first = {33, true, true};
+        uint32_t cursor = 0;
+        beat_pos_t p = {0};
+        bool ok = beat_locate(&map, at[0], &cursor, &p);
+        bool r = show_update_in(&fresh, fb, ok ? &p : NULL, map.meter, &first);
+        printf("showseq %d %u %u %d %d %d %d %u\n", seq, map.meter, at[0], first.lean, first.panic, first.stall, r,
+               fnv1a(fb));
+        ++seq;
+    }
+}
+
 /** @brief Prints one vector line per sampled Play position for every Meter and Downbeat. */
 int main(int argc, char **argv)
 {
@@ -215,5 +465,7 @@ int main(int argc, char **argv)
             }
         }
     }
+    /* The kit's inputs last, so every line above keeps its place */
+    print_inputs(marks, fb);
     return 0;
 }

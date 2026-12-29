@@ -12,7 +12,7 @@ import { MockBoard, ManualDac } from '../js/board-mock.js';
 import { MockTransport } from '../js/transport.js';
 import { LinkSession } from '../js/session.js';
 import { buildSpz } from '../js/spz.js';
-import { STATE } from '../js/link.js';
+import { STATE, MSG, FrameParser, encodeFrame, helloAckPayload, statusPayload } from '../js/link.js';
 
 const CAP = 4096;
 
@@ -157,14 +157,42 @@ test('liveness: a silent App sends a loading Board ảo back to Begin, stream dr
   const { session, board } = rig(t, 0, FAST); // the DAC never drains, so the Board stays loading
   await session.hello();
   const ac = new AbortController();
-  const run = session.play(buildSpz(song()), ac.signal).catch((e) => e.name);
+  const run = session.play(buildSpz(song()), ac.signal).catch((e) => e.code ?? e.name);
   assert.ok(await until(() => board.state === STATE.LOADING && board.received > 0, 1000));
   silenceApp(session);
   assert.ok(await until(() => board.scene === 'begin', 1000), 'Board never went to Begin');
   assert.equal(board.state, STATE.IDLE);
   assert.equal(board.total, 0);
-  ac.abort();
-  assert.equal(await run, 'AbortError');
+  // The App still hears STATUS: an idle Board under its Play ends the Play, no abort needed
+  assert.equal(await run, 'BOARD_RESTART');
+});
+
+test('a Board that restarts mid-Play ends Play as BOARD_RESTART, and one HELLO brings it back', async (t) => {
+  const { session, board } = rig(t, 0); // never drains: the Board stays loading until it restarts
+  await session.hello();
+  const run = session.play(buildSpz(song()), new AbortController().signal).catch((e) => e.code ?? e.name);
+  assert.ok(await until(() => board.state === STATE.LOADING && board.received > 0, 1000));
+  // What RESET does to the Board ảo: song gone, silent DAC, Begin until a HELLO
+  board.dac.arm(0);
+  Object.assign(board, { state: STATE.IDLE, total: 0, received: 0, scene: 'begin' });
+  assert.equal(await run, 'BOARD_RESTART');
+  // The App says HELLO at once instead of waiting for liveness, and the Board is Ready again
+  await session.rehello();
+  assert.equal(board.scene, 'ready');
+});
+
+test('an IDLE STATUS still in flight when START leaves is not a restart', async (t) => {
+  const { session, board, heard } = rig(t, 2048);
+  await session.hello();
+  // The Board sends one more IDLE STATUS just before it handles START, as the wire may deliver it
+  const handle = board.handle.bind(board);
+  let stale = 0;
+  board.handle = (type, p) => { if (type === MSG.START) { board.tick(); stale++; } handle(type, p); };
+  const s = song();
+  const fin = await session.play(buildSpz(s), new AbortController().signal);
+  assert.equal(stale, 1);
+  assert.equal(fin.state, STATE.DONE);
+  assert.equal(heard.length, s.pcm.length);
 });
 
 test('liveness: a silent App lets a playing Board ảo play out its buffer, then Begin', async (t) => {
@@ -229,4 +257,120 @@ test('Stop aborts Play and leaves the Board idle', async (t) => {
   await assert.rejects(run, { name: 'AbortError' });
   await new Promise((r) => setTimeout(r, 10));
   assert.equal(board.state, STATE.IDLE);
+});
+
+/* ---------------------------------------------------------------- scripted Board: exact STATUS order */
+
+/**
+ * A Board whose STATUS frames the test writes by hand, so the order of states is exact. It
+ * answers HELLO, notes START and counts PCM bytes; `status()` sends one STATUS. `pcm` is the
+ * byte count received so far; `stopped` and `started` flip at STOP and START.
+ */
+class ScriptBoard {
+  constructor() {
+    this.onBytes = null;
+    this.stopped = false;
+    this.started = false;
+    this.pcm = 0;
+    this.parser = new FrameParser((type, p) => {
+      // HELLO is answered at once; START and PCM only change what the test can read
+      if (type === MSG.HELLO) this.onBytes?.(encodeFrame(MSG.HELLO_ACK, helloAckPayload({ version: 1, bufferBytes: 1 << 20, sampleRate: 22050 })));
+      else if (type === MSG.STOP) this.stopped = true;
+      else if (type === MSG.START) this.started = true;
+      else if (type === MSG.PCM) this.pcm += p.length;
+    });
+  }
+
+  /** @param {Uint8Array} bytes App → Board bytes */
+  receive(bytes) { this.parser.feed(bytes); }
+
+  /** @param {object} s STATUS fields; the rest default to 0 */
+  status(s) { this.onBytes?.(encodeFrame(MSG.STATUS, statusPayload({ underruns: 0, playPos: 0, credit: 0, buffered: 0, ...s }))); }
+
+  /** Nothing to release. */
+  close() {}
+}
+
+/**
+ * A session over a ScriptBoard, closed when the test ends.
+ * @param {import('node:test').TestContext} t the test
+ * @returns {{session: LinkSession, board: ScriptBoard}}
+ */
+function scripted(t) {
+  const board = new ScriptBoard();
+  const session = new LinkSession(new MockTransport(board, 1e9), { helloEveryMs: 1000, silentMs: 3000, stallMs: 100 });
+  t.after(() => session.close());
+  return { session, board };
+}
+
+/** @returns {Promise<void>} one macrotask, so frames sent since are handled */
+const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
+
+/** @returns {Uint8Array} a Spectrumz file of 2,000 samples: all of it fits one Credit */
+const shortSpz = () => buildSpz({ sampleRate: 22050, meter: 4, firstDownbeat: 0, marks: Uint32Array.of(0, 1000, 2000), pcm: new Int16Array(2000) });
+
+/** Answers the STOP that opens every Play with IDLE, once the App waits for it. */
+async function answerStop(board) {
+  assert.ok(await until(() => board.stopped, 1000), 'no STOP');
+  await tick(5);
+  board.status({ state: STATE.IDLE });
+}
+
+/**
+ * Gets a scripted Play past STOP and START with all PCM sent: IDLE for the STOP, then one
+ * LOADING STATUS whose Credit covers the whole song.
+ */
+async function sendAll(board, bytes) {
+  await answerStop(board);
+  assert.ok(await until(() => board.started, 1000), 'no START');
+  // START and BEATS are out; give the App a moment to start waiting for Credit
+  await tick(5);
+  board.status({ state: STATE.LOADING, credit: bytes });
+  assert.ok(await until(() => board.pcm >= bytes, 1000), 'PCM not all sent');
+}
+
+test('an IDLE still in flight after START, seen by the Credit wait, is not a restart', async (t) => {
+  const { session, board } = scripted(t);
+  await session.hello();
+  const run = session.play(shortSpz(), new AbortController().signal).then((s) => s.state, (e) => e.code ?? e.name);
+  await answerStop(board);
+  assert.ok(await until(() => board.started, 1000));
+  // The App now waits for Credit: a late IDLE from before START reaches that wait
+  await tick(5);
+  board.status({ state: STATE.IDLE });
+  await tick();
+  board.status({ state: STATE.LOADING, credit: 4000 });
+  assert.ok(await until(() => board.pcm >= 4000, 1000));
+  board.status({ state: STATE.PLAYING, credit: 4000, playPos: 1000, buffered: 2000 });
+  board.status({ state: STATE.DONE, credit: 4000, playPos: 2000 });
+  assert.equal(await run, STATE.DONE);
+});
+
+test('a Board that goes idle after the last PCM ends Play as BOARD_RESTART', async (t) => {
+  const { session, board } = scripted(t);
+  await session.hello();
+  const run = session.play(shortSpz(), new AbortController().signal).then((s) => s.state, (e) => e.code ?? e.name);
+  await sendAll(board, 4000);
+  // Everything is sent; the App waits for done when the Board restarts
+  await tick();
+  board.status({ state: STATE.PLAYING, credit: 4000, playPos: 500, buffered: 3000 });
+  await tick();
+  board.status({ state: STATE.IDLE });
+  assert.equal(await run, 'BOARD_RESTART');
+});
+
+test('a pause with an empty buffer does not end Play, however long it lasts', async (t) => {
+  const { session, board } = scripted(t);
+  await session.hello();
+  const run = session.play(shortSpz(), new AbortController().signal).then((s) => s.state, (e) => e.code ?? e.name);
+  await sendAll(board, 4000);
+  await tick();
+  // Paused with nothing left in the buffer, for 3x the 100 ms stall window
+  for (let i = 0; i < 15; i++) {
+    board.status({ state: STATE.PAUSED, credit: 4000, playPos: 1500, buffered: 0 });
+    await tick(20);
+  }
+  board.status({ state: STATE.PLAYING, credit: 4000, playPos: 1600, buffered: 0 });
+  board.status({ state: STATE.DONE, credit: 4000, playPos: 2000 });
+  assert.equal(await run, STATE.DONE);
 });

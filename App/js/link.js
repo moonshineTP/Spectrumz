@@ -20,7 +20,7 @@ export const MSG = Object.freeze({
 });
 
 /** Board states carried by STATUS. */
-export const STATE = Object.freeze({ IDLE: 0, LOADING: 1, PLAYING: 2, DONE: 3 });
+export const STATE = Object.freeze({ IDLE: 0, LOADING: 1, PLAYING: 2, DONE: 3, PAUSED: 4 });
 
 /* CRC-16/CCITT-FALSE table: one entry per byte value, poly 0x1021, MSB first. */
 const CRC_TABLE = (() => {

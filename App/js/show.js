@@ -126,9 +126,11 @@ export const ART_URLS = [
 
 /**
  * Reads ART_PALETTE_LIST and the layers out of damdam.h's text: ART_HEAD and ART_BODY seen
- * from the front, ART_HEAD_BACK and ART_BODY_BACK from behind (null in older headers).
+ * from the front, ART_HEAD_BACK and ART_BODY_BACK from behind, ART_HEAD_PANIC the startled
+ * face of a kit tilted past 20 degrees, ART_HEAD_SULK the glare of a stalled song (each
+ * optional layer null in older headers).
  * @param {string} text the header
- * @returns {{palette: number[], head: string[], body: string[], headBack: string[] | null, bodyBack: string[] | null}}
+ * @returns {{palette: number[], head: string[], body: string[], headBack: string[] | null, bodyBack: string[] | null, headPanic: string[] | null, headSulk: string[] | null}}
  */
 export function parseArt(text) {
   // Palette: the hex list after the macro name
@@ -143,6 +145,8 @@ export function parseArt(text) {
     palette,
     head: rows('ART_HEAD'), body: rows('ART_BODY'),             // seen from the front: Dance
     headBack: rows('ART_HEAD_BACK'), bodyBack: rows('ART_BODY_BACK'), // from behind: Begin, Ready's body
+    headPanic: rows('ART_HEAD_PANIC'),                                // startled: tilt past 20 degrees
+    headSulk: rows('ART_HEAD_SULK'),                                  // glaring: the song stalled
   };
   // A header that does not match the expected geometry is unusable
   const fits = (layer, h) => layer.length === h && layer.every((r) => r.length === ART_W);
@@ -153,6 +157,11 @@ export function parseArt(text) {
   if (back && (!fits(art.headBack, ART_HEAD_H) || !fits(art.bodyBack, ART_BODY_H)))
     throw new Error('damdam.h: lớp nhìn từ sau không đúng định dạng');
   if (!back) art.headBack = art.bodyBack = null;
+  // The startled face is optional too (headers before af80eab lack it) but must fit when present
+  if (art.headPanic.length && !fits(art.headPanic, ART_HEAD_H)) throw new Error('damdam.h: mặt giật mình không đúng định dạng');
+  if (!art.headPanic.length) art.headPanic = null;
+  if (art.headSulk.length && !fits(art.headSulk, ART_HEAD_H)) throw new Error('damdam.h: mặt cau có không đúng định dạng');
+  if (!art.headSulk.length) art.headSulk = null;
   return art;
 }
 
@@ -202,27 +211,60 @@ const BG = THEME.ESPRESSO, FLOOR = THEME.MOCHA, SHADOW = THEME.INK;
 const DOT_ON = THEME.SNOW, DOT_OFF = THEME.STONE, DOT_DOWN = THEME.HOLLY;
 const SEG_ON = THEME.SAND, SEG_OFF = THEME.ASH;
 
-/* Screen layout from show.c: a footer stage at the bottom, the 3x cat standing CAT_LIFT px
- * above it, with its shadow on the ground line in between. */
+/* Screen layout from show.c: a footer stage at the bottom; the dancing cat, drawn at 2.7 screen
+ * pixels per art pixel (90 % of ZOOM, user 29-12-2026), stands on the ground line above it,
+ * with its shadow on that line. Rigs still count in pixels at ZOOM. */
 const FOOT_W = SHOW_W / 2, FOOT_H = 34, FOOT_X = (SHOW_W - FOOT_W) / 2, FOOT_Y = SHOW_H - FOOT_H;
-const CAT_LIFT = 20;
-const CAT_X = (SHOW_W - ART_W * ZOOM) / 2, CAT_Y = FOOT_Y - (ART_H - 1) * ZOOM - CAT_LIFT;
-const GROUND_Y = CAT_Y + ART_H * ZOOM; // feet bottom at rest; the shadow stays on it
-const SHADOW_RX = 52, SHADOW_RY = 6;  // shadow half-axes at rest
+export const CAT_NUM = 27, CAT_DEN = 10; // SHOW_CAT_NUM / SHOW_CAT_DEN
+const GROUND_Y = FOOT_Y - 17;           // feet bottom at rest; the shadow stays on it
+const SHADOW_RX = 47, SHADOW_RY = 5;    // shadow half-axes at rest
+const HEAD_FIRST = 9;                   // the head art's leftmost column; 54 mirrors it
 const DOTS_Y = FOOT_Y + 12, DOT_R = 4, DOT_PITCH = 20;
 const SEG_Y = FOOT_Y + 24, SEG_H = 4, SEG_W_TOTAL = 100, SEG_GAP = 2, SEG_MAX = 20;
 const HEAD_LAST = ART_HEAD_H - 1;
 
 /**
+ * n / d to the nearest integer, halves away from zero (round_div), so -n gives exactly minus it.
+ * @param {number} n numerator, int32
+ * @param {number} d denominator, > 0
+ * @returns {number} the rounded quotient, never -0
+ */
+export function roundDiv(n, d) {
+  // C truncating division on both sides; | 0 also turns -0 into 0
+  return ((n < 0 ? n - ((d / 2) | 0) : n + ((d / 2) | 0)) / d) | 0;
+}
+
+/** Screen x where canvas column c of the cat begins at rest (cat_x), c = 0..ART_W; 32 +- k mirror. */
+const COL_X = Array.from({ length: ART_W + 1 }, (_, c) => SHOW_W / 2 + roundDiv((c - ART_W / 2) * CAT_NUM, CAT_DEN));
+/** Screen y where canvas row r of the cat begins at rest (cat_y), r = 0..ART_H; the feet end on the ground. */
+const ROW_Y = Array.from({ length: ART_H + 1 }, (_, r) => GROUND_Y + roundDiv((r - ART_H) * CAT_NUM, CAT_DEN));
+export const CAT_GRID = Object.freeze({ COL_X, ROW_Y });
+
+/**
+ * A rig in screen pixels of the drawn cat, from pixels at ZOOM (on_screen): the body rounds to
+ * the nearest pixel, the head's own offset cuts towards 0 so rounding never uses up the slack.
+ * @param {ReturnType<typeof showRig>} rig pose at ZOOM
+ * @returns {ReturnType<typeof showRig>} pose in screen pixels
+ */
+export function onScreen(rig) {
+  const num = CAT_NUM, den = CAT_DEN * ZOOM;
+  return {
+    body: { x: roundDiv(rig.body.x * num, den), y: roundDiv(rig.body.y * num, den), lean: roundDiv(rig.body.lean * num, den) },
+    head: { x: ((rig.head.x * num) / den) | 0, y: ((rig.head.y * num) / den) | 0, lean: 0 },
+  };
+}
+
+/**
  * The cat's shadow for a pose (show_shadow): centre on the ground, shrinking as the cat rises.
- * @param {ReturnType<typeof showRig>} rig pose
+ * @param {ReturnType<typeof showRig>} rig pose at ZOOM
  * @returns {{cx: number, cy: number, rx: number, ry: number}} ellipse in screen pixels
  */
 export function showShadow(rig) {
-  // Height above the ground; a dip keeps the full shadow
-  const h = rig.body.y < 0 ? -rig.body.y : 0;
+  // The pose as drawn; height above the ground, a dip keeps the full shadow
+  const r = onScreen(rig);
+  const h = r.body.y < 0 ? -r.body.y : 0;
   // Centre under the body as the Board's rigid images place it, lean/2 included
-  const cx = CAT_X + (ART_W * ZOOM) / 2 + rig.body.x + Math.trunc(rig.body.lean / 2);
+  const cx = SHOW_W / 2 + r.body.x + Math.trunc(r.body.lean / 2);
   // The higher the hop, the smaller the shadow, never below one pixel
   const rx = Math.max(1, SHADOW_RX - Math.trunc(h / 2));
   const ry = Math.max(1, SHADOW_RY - Math.trunc(h / 8));
@@ -314,7 +356,11 @@ export function compileArt(art) {
   if (!c) {
     // tone_of: hex digit to ART_BASE + tone, '.' to -1
     const row = (s) => Int8Array.from(s, (ch) => (ch === '.' ? -1 : ART_BASE + parseInt(ch, 16)));
-    c = { head: art.head.map(row), body: art.body.map(row), headBack: art.headBack?.map(row) ?? null, bodyBack: art.bodyBack?.map(row) ?? null };
+    c = {
+      head: art.head.map(row), body: art.body.map(row),
+      headBack: art.headBack?.map(row) ?? null, bodyBack: art.bodyBack?.map(row) ?? null,
+      headPanic: art.headPanic?.map(row) ?? null, headSulk: art.headSulk?.map(row) ?? null,
+    };
     compiled.set(art, c);
   }
   return c;
@@ -368,64 +414,126 @@ function ellipse(fb, cx, cy, rx, ry, ink) {
 }
 
 /**
- * Draws one art row at 3x; transparent pixels leave what is behind (draw_art_row).
+ * Draws canvas row r of one art layer, dx and dy screen pixels from its rest place
+ * (draw_art_row): one block of 2 or 3 px a side per opaque pixel; transparent leaves what is behind.
  * @param {Uint8Array} fb framebuffer
  * @param {Int8Array} row compiled art row
- * @param {number} x screen x of column 0
- * @param {number} y screen y
+ * @param {number} r canvas row, 0..ART_H - 1
+ * @param {number} dx screen shift right
+ * @param {number} dy screen shift down
  */
-function artRow(fb, row, x, y) {
-  for (let c = 0; c < ART_W; c++) if (row[c] >= 0) fillRect(fb, x + c * ZOOM, y, ZOOM, ZOOM, row[c]);
+function artRow(fb, row, r, dx, dy) {
+  const y = ROW_Y[r] + dy, h = ROW_Y[r + 1] - ROW_Y[r];
+  for (let c = 0; c < ART_W; c++) if (row[c] >= 0) fillRect(fb, COL_X[c] + dx, y, COL_X[c + 1] - COL_X[c], h, row[c]);
 }
 
 /**
  * Draws the rig: body sheared about the feet, then the head hung on the ruff (draw_cat).
  * @param {Uint8Array} fb framebuffer
  * @param {{head: Int8Array[], body: Int8Array[]}} art compiled art
- * @param {ReturnType<typeof showRig>} rig pose
+ * @param {ReturnType<typeof showRig>} px pose in screen pixels (onScreen), lean already clamped
+ * @param {Int8Array[]} [head] head rows to draw: the calm, the startled or the glaring face
  */
-function drawCat(fb, art, rig) {
+function drawCat(fb, art, px, head = art.head) {
   const span = ART_H - 1 - HEAD_LAST;
   // Body rows below the ruff shear about the feet; rows behind the head move with the ruff
   for (let r = 0; r < ART_BODY_H; r++) {
     const row = ART_BODY_Y + r;
     const dist = ART_H - 1 - (row < HEAD_LAST ? HEAD_LAST : row);
-    const lean = span ? Math.trunc((rig.body.lean * dist) / span) : 0;
-    artRow(fb, art.body[r], CAT_X + rig.body.x + lean, CAT_Y + rig.body.y + row * ZOOM);
+    const lean = span ? Math.trunc((px.body.lean * dist) / span) : 0;
+    artRow(fb, art.body[r], row, px.body.x + lean, px.body.y);
   }
-  // Head on top: the ruff row's full lean plus the clamped head offset
-  const hx = CAT_X + rig.body.x + rig.body.lean + rig.head.x;
-  const hy = CAT_Y + rig.body.y + rig.head.y;
-  for (let r = 0; r < ART_HEAD_H; r++) artRow(fb, art.head[r], hx, hy + r * ZOOM);
+  // Head on top: the ruff row's full lean plus the head's own offset
+  const hx = px.body.x + px.body.lean + px.head.x;
+  const hy = px.body.y + px.head.y;
+  for (let r = 0; r < ART_HEAD_H; r++) artRow(fb, head[r], r, hx, hy);
 }
 
 /**
- * Draws one whole frame, exactly as show_update draws it into the Board's L8 buffer.
+ * The kit's inputs as show_update_in reads them (show_in_t): none, or all zeros, is
+ * show_update's frame; lean wraps like an int16_t.
+ * @param {{lean?: number, panic?: boolean, stall?: boolean} | null} [input] the kit's inputs
+ * @returns {{lean: number, panic: boolean, stall: boolean}} normalised inputs
+ */
+export function showIn(input) {
+  if (!input) return { lean: 0, panic: false, stall: false };
+  return { lean: (input.lean << 16) >> 16, panic: !!input.panic, stall: !!input.stall };
+}
+
+/**
+ * What the framebuffer shows now (show_t), from all zeros: nothing drawn yet.
+ * @returns {{drawn: boolean, valid: boolean, beat: number, flip: number, in: {lean: number, panic: boolean, stall: boolean}}}
+ */
+export function createShow() {
+  return { drawn: false, valid: false, beat: 0, flip: 0, in: showIn(null) };
+}
+
+/**
+ * Redraws fb on a Flip or when an input changed (show_update_in). A stalled cat is stiff: once
+ * something is drawn, it keeps the lean and face of the last frame, whatever the kit does.
+ * @param {ReturnType<typeof createShow>} s what fb shows, updated in place
+ * @param {Uint8Array} fb 240 x 320 Palette indices
+ * @param {{head: string[], body: string[]}} art parsed damdam.h
+ * @param {import('./beat.js').BeatPos | null} p beat position, null outside the Beat map
+ * @param {number} meter M or 0
+ * @param {{lean?: number, panic?: boolean, stall?: boolean} | null} [input] the kit's inputs
+ * @returns {boolean} true when fb was drawn
+ */
+export function showUpdateIn(s, fb, art, p, meter, input = null) {
+  // A stall keeps what was last drawn, once something was
+  let now = showIn(input);
+  if (now.stall && s.drawn) now = { lean: s.in.lean, panic: s.in.panic, stall: true };
+  // Same Flip and same inputs as last time: nothing to draw
+  const valid = !!p;
+  const same = s.in.lean === now.lean && s.in.panic === now.panic && s.in.stall === now.stall;
+  if (s.drawn && same && s.valid === valid && (!valid || (s.beat === p.beat && s.flip === p.flip))) return false;
+  Object.assign(s, { drawn: true, valid, in: now });
+  if (valid) Object.assign(s, { beat: p.beat, flip: p.flip });
+  rasterize(fb, art, p, meter, now);
+  return true;
+}
+
+/**
+ * Draws one whole frame as show_update_in draws it from a fresh show_t, so with no memory of
+ * the last frame: the Board's L8 buffer, pixel for pixel.
  * @param {Uint8Array} fb 240 x 320 Palette indices, row-major
  * @param {{head: string[], body: string[]}} art parsed damdam.h
  * @param {import('./beat.js').BeatPos | null} p beat position, null outside the Beat map
  * @param {number} meter M or 0
+ * @param {{lean?: number, panic?: boolean, stall?: boolean} | null} [input] the kit's inputs; none draws show_update's frame
  */
-export function rasterize(fb, art, p, meter) {
+export function rasterize(fb, art, p, meter, input = null) {
   const a = compileArt(art);
+  const now = showIn(input);
   const rig = showRig(showDance(meter), p, meter);
+  // A stalled cat hangs its head as low as the neck allows
+  if (now.stall) rig.head.y = SLACK_DOWN;
+  // The tilt adds to the Dance's lean (an int16_t sum); then the pose goes to screen pixels and
+  // the lean stops where the head would leave the screen
+  rig.body.lean = clamp(rig.body.lean + now.lean, -32768, 32767);
+  const px = onScreen(rig);
+  const room = COL_X[HEAD_FIRST], off = px.body.x + px.head.x;
+  px.body.lean = clamp(px.body.lean, -room - off, room - off);
   // Background, the glow line on the footer, the shadow, the notes over it, then the cat in front
   fillRect(fb, 0, 0, SHOW_W, SHOW_H, BG);
-  for (let y = SHOW_K.GLOW_Y; y < SHOW_K.GLOW_Y + SHOW_K.GLOW_H; y++)
+  // A stall takes the glow and the notes away
+  for (let y = SHOW_K.GLOW_Y; !now.stall && y < SHOW_K.GLOW_Y + SHOW_K.GLOW_H; y++)
     for (let x = 0; x < SHOW_W; x++) {
       const slot = showGlow(x, y);
       if (slot >= 0) fb[y * SHOW_W + x] = slot;
     }
   fillRect(fb, FOOT_X, FOOT_Y, FOOT_W, FOOT_H, FLOOR);
-  // The raster shears the feet in place, so the shadow skips the rigid images' lean/2
-  const s = showShadow(rig);
-  ellipse(fb, s.cx - Math.trunc(rig.body.lean / 2), s.cy, s.rx, s.ry, SHADOW);
+  // The raster shears the feet in place, so the shadow is the upright pose's: lean taken as 0
+  const s = showShadow({ body: { ...rig.body, lean: 0 }, head: rig.head });
+  ellipse(fb, s.cx, s.cy, s.rx, s.ry, SHADOW);
   // Notes: one NOTE_ZOOM block per set bit, only for rows above the glow's top
   const Z = SHOW_K.NOTE_ZOOM;
-  for (const n of showNotes(p, meter))
+  for (const n of now.stall ? [] : showNotes(p, meter))
     for (let r = 0; n.on && r < SHOW_K.NOTE_H * Z && n.y + r < SHOW_K.GLOW_Y; r++)
       for (let c = 0; c < SHOW_K.NOTE_W; c++) if (NOTE_ART[n.glyph][(r / Z) | 0] & (0x80 >> c)) fillRect(fb, n.x + c * Z, n.y + r, Z, 1, n.slot);
-  drawCat(fb, a, rig);
+  // The glaring face of a stall, else the startled one, replaces the calm one in the same rows;
+  // an older header without them keeps the calm one
+  drawCat(fb, a, px, now.stall && a.headSulk ? a.headSulk : now.panic && a.headPanic ? a.headPanic : a.head);
   // Bar dots (only with a known Meter): the lit dot is this beat, red on the Downbeat
   for (let b = 0; b < meter; b++) {
     const lit = p ? p.barBeat : -1;
