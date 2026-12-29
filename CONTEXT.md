@@ -82,7 +82,7 @@ The user pressing play in the App, which starts streaming one Spectrumz file to 
 ### Delivery
 
 **Playout buffer** (đệm phát):
-The on-chip RAM ring on the Board holding PCM that has arrived but not yet sounded, about 2 s deep.
+The on-chip RAM ring on the Board holding PCM that has arrived but not yet sounded, about 1.5 s deep.
 _Avoid_: cache, FIFO
 
 **Underrun** (cạn đệm):
@@ -137,7 +137,7 @@ _Avoid_: role, animation, mode
 ## Flagged ambiguities
 
 - **Spectrumz file** content: resolved 28-12-2026, PCM plus a **Beat map** ([ADR 0002](docs/adr/0002-beat-analysis-in-the-app.md)).
-- "gửi file" on **Play**: resolved 28-12-2026, the file streams through a ~2 s **Playout buffer** ([ADR 0003](docs/adr/0003-stream-through-playout-buffer.md)).
+- "gửi file" on **Play**: resolved 28-12-2026, the file streams through a ~1.5 s **Playout buffer** ([ADR 0003](docs/adr/0003-stream-through-playout-buffer.md)).
 - Animation rate: resolved 28-12-2026, 6 Hz is the floor f of the v1.7 rule. Each beat holds k = ⌈60f/B⌉ **Flips** at **Beat phase** j/k, so Dam Dam changes frame 6 to under 9 times a second for tempos up to 180 BPM.
 - **Connect**: resolved 28-12-2026, Chrome opens the ST-LINK virtual COM port and the **Board** proves itself by handshake ([ADR 0004](docs/adr/0004-link-over-st-link-vcp.md)).
 - Dam Dam v1.7 criteria "Tương thích" (any host, no install) and "Tự chủ" (zero host triggers) lapse, because the **App** now starts **Play**.
