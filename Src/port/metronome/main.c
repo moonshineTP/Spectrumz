@@ -152,8 +152,10 @@ static void add_dance(uint32_t song, const tempo_stats_t *run)
 /** @brief Brings up the Board, then plays the demo for ever. */
 int main(void)
 {
-    /* HAL, 180 MHz clock, LEDs. */
+    /* HAL, 180 MHz clock, LEDs. The main loop sleeps between frames; without the debug bit, SWD
+     * could then read demo_stats only when it happens to catch the core awake. */
     HAL_Init();
+    HAL_DBGMCU_EnableDBGSleepMode();
     SystemClock_Config();
     BSP_LED_Init(LED3);
     BSP_LED_Init(LED4);

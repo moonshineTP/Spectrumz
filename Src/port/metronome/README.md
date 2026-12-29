@@ -49,6 +49,16 @@ STM32_Programmer_CLI -c port=SWD -w Src/port/metronome/build/metronome.bin 0x080
 
 ## Measured Flips
 
+On the Board, 29-12-2026, `--measure` build, seven Dances in a row:
+
+| Tempo | Dances | Flips | Time | Flips per second | Missed | Longest Flip |
+|---|---|---|---|---|---|---|
+| 60 BPM | 2 | 144 | 24 s | 6.000 | 0 | 169 ms |
+| 120 BPM | 3 | 216 | 36 s | 6.000 | 0 | 183 ms |
+| 180 BPM | 2 | 144 | 24 s | 6.000 | 0 | 184 ms |
+
+Criterion N4, at least 6 a second, holds at all three. The slowest drawings are the Hole's spiral, 58 ms, and the first frames of a Dance, while the hole opens, 71 ms; Begin and Ready take 12 ms.
+
 `demo_stats` in `main.c` counts, for each tempo, the Flips that reached the panel. `build.py` prints its address. Build with `--measure`, flash `build/metronome_measure.bin`, let one round pass, then read:
 
 ```
