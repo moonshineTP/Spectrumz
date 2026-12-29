@@ -14,7 +14,7 @@ Bảng~\ref{tab:tests} xếp các tầng từ nhanh nhất tới gần phần c�
 \srow Đối chiếu & \texttt{parity}, \texttt{lcd.test.mjs}: 13 test & mã băm của từng khung $240 \times 320$ do lõi C vẽ trùng với bản JS của \texttt{beat.c} và \texttt{show.c}; Palette và màu CSS của App trùng lõi; hình học các lớp art giữ đúng & \okmark{} qua\\
 Tích hợp & \texttt{stream.test.mjs}: 10 test & LinkSession phát một bài vào Board ảo, mọi byte qua \texttt{encodeFrame} và \texttt{FrameParser}; dừng giữa bài không treo; 4 ca kiểm nhịp sống của Link; luật đứng yên không cắt Play trong lúc chờ phát; đồng hồ DAC chạy nhanh hơn thật & \okmark{} qua\\
 \srow Bản PC & xem trước SDL2 & lõi vẽ mèo theo bài nhịp gõ có Beat map chính xác; xuất dải Flip của mỗi Dance thành ảnh (Hình~\ref{fig:cat}) & \okmark{} chạy\\
-CI & \texttt{windows-msys2}, \texttt{arm-core}, \texttt{app} & dựng sạch và 40 ca test C trên Windows; \texttt{damdam.h} khớp bộ sinh; từng file lõi biên dịch Cortex-M4F với \texttt{-Werror}; 39 test Node của App & \okmark{} 3/3 xanh\\
+CI & \texttt{windows-msys2}, \texttt{arm-core}, \texttt{app} & dựng sạch và 43 ca test C trên Windows; \texttt{damdam.h} khớp bộ sinh; từng file lõi biên dịch Cortex-M4F với \texttt{-Werror}; 39 test Node của App & \okmark{} 3/3 xanh\\
 \srow Board, demo UC1 & \texttt{Src/port/\allowbreak metronome/} & bốn Scene và các Dance với bài nhịp gõ không tiếng: ít nhất 6.000 Flip/s ở Meter 2 tới 7 (N4), sót 0/452 & \okmark{} đạt\\
 \bottomrule
 \end{tabularx}
@@ -34,7 +34,7 @@ Khớp hình, tiếng (N3) & quay 240 khung/s cả loa lẫn LCD với bài nh�
 \srow Đồng hồ mẫu & so số mẫu Board báo với đồng hồ của App sau 60~s & lệch $< 200$ ppm\\
 Khởi phát (N6) & từ lúc bấm Play tới tiếng đầu tiên & 3~s, không quá 3.5~s\\
 \srow Thời gian một khung & đo tick TouchGFX và tải CPU bằng bộ đếm chu kỳ & dưới một khung màn hình\\
-Nút \texttt{PA0} (F7) & bấm 20 lần khi đang phát, đo thời gian phản hồi & 10 dừng, 10 phát tiếp, $\le 100$~ms\\
+Nút \texttt{PA0} (F7) & giữ 1~s 10 lần, nhấn 10 lần, đo thời gian đáp lại & 10 dừng, 10 phát tiếp, $\le 100$~ms\\
 \srow Gyro \texttt{SPI5} (F8) & nghiêng trái/phải khi đang nhảy; đặt yên 69~s đã đạt, không trôi & phản hồi $\le 100$~ms\\
 \bottomrule
 \end{tabularx}

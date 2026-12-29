@@ -74,7 +74,7 @@ Giải mã mp3, flac, ogg, wav về 22.05~kHz mono & App & Web Audio API của C
 Chọn hoặc ước lượng Meter & App & người dùng chọn Meter từ 2 tới 7; bộ ước lượng bass $<200$~Hz đang hoàn thiện\\
 \srow Cấp Credit và phát mẫu DAC đúng $1/f_s$ & Board & chỉ Board biết đệm còn trống và nắm hạn chót 11.6~ms mỗi nửa đệm\\
 Tính Beat phase, chọn Flip và dời ảnh mèo & Board & phải khóa theo mẫu đang ra loa, không theo mẫu vừa gửi\\
-\srow Nút nhấn \texttt{USER} (\texttt{PA0}) và Gyro \texttt{SPI5} & Board & F7 tạm dừng/phát tiếp (20 lần bấm: 10 dừng, 10 phát tiếp, $\le 100$~ms); F8 tích phân suy giảm + deadzone nghiêng mèo theo kit ($\le 100$~ms, 0 trôi trong 60~s yên)\\
+\srow Nút nhấn \texttt{USER} (\texttt{PA0}) và Gyro \texttt{SPI5} & Board & F7 giữ 1~s để dừng, nhấn để phát tiếp (10 lần giữ: 10 dừng; 10 lần nhấn: 10 phát tiếp; đáp lại $\le 100$~ms); F8 tích phân suy giảm + deadzone nghiêng mèo theo kit ($\le 100$~ms, 0 trôi trong 60~s yên)\\
 \bottomrule
 \end{tabularx}\end{dtab}\end{table}
 
@@ -172,7 +172,7 @@ Nhóm bốn thành viên chia bốn mũi việc độc lập nhờ hợp đồng
 \begin{table}[H]\centering\caption{Phân công bốn Use Case song song (đồng bộ với bảng phân rã công việc)}\label{tab:pf-plan}
 \begin{dtab}\begin{tabularx}{\textwidth}{L{3.2cm}YL{3.8cm}}
 \toprule\hrow \hd{Use Case / Chủ trì} & \hd{Phạm vi chính} & \hd{Điều kiện hoàn thành}\\\midrule
-UC1 · Hoạt họa \& App (Hưng) & Dam Dam 2 lớp, Dance theo Meter 2--7, 4 Scene, App, Board ảo, F7 nút \texttt{USER} \texttt{PA0} và F8 Gyro \texttt{SPI5} & N4 ($\ge 6$ Flip/s), 20 bấm: 10 dừng, 10 phát tiếp, 0 trôi Gyro 60~s\\
+UC1 · Hoạt họa \& App (Hưng) & Dam Dam 2 lớp, Dance theo Meter 2--7, 4 Scene, App, Board ảo, F7 nút \texttt{USER} \texttt{PA0} và F8 Gyro \texttt{SPI5} & N4 ($\ge 6$ Flip/s), 10 giữ: 10 dừng, 10 nhấn: 10 phát tiếp, 0 trôi Gyro 60~s\\
 \srow UC2 · File \texttt{.spz} (Duy) & giải mã 22.05~kHz mono, dò nhịp 44.1~kHz, ước lượng Meter, gói \texttt{SPZ1} & N1 ($F \ge 0.80$), đọc--ghi \texttt{.spz} toàn vẹn\\
 UC3 · Mạch \& Firmware (Minh) & mạch âm thanh PA5, USART1 DMA + Credit CCM, TIM7/DAC DMA, nền LCD/FreeRTOS & N5 một cáp, N6 3.0--3.5~s, đo dòng 5~V $< 100$~mA (UM1670 §7.4)\\
 \srow UC4 · Kiểm thử \& Đo (Tùng) & unit/parity tests C--JS, CI, đo VCP, trôi clock, 10 phút 0 Underrun, quay 240 fps & N2 (0 Underrun), N3 ($\pm 40$~ms), CI xanh\\
