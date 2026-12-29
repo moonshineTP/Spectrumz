@@ -1,0 +1,11 @@
+% Spectrumz: sổ tra cứu vấn đáp, một trang. Dựng từ thư mục này: latexmk -pdf -outdir=build ledger.tex
+% Nội dung nằm ở ledger-body.tex, dùng chung với trang cuối của báo cáo; bản Markdown là ledger.md.
+\documentclass[a4paper,10pt]{article}
+\input{../common/style}
+\input{../common/team}
+\hypersetup{pdftitle={Spectrumz: sổ tra cứu vấn đáp}, pdfauthor={Nhóm \teamname}}
+\usepackage[margin=1.25cm]{geometry}
+\pagestyle{empty}
+\begin{document}
+\input{ledger-body}
+\end{document}
