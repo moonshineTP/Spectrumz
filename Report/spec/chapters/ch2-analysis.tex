@@ -1,6 +1,6 @@
 % Chương 2: Phân tích. Cần: luật lấy mẫu, băng thông, Credit (chương 1). Cung cấp: yêu cầu, ngân sách, ranh giới.
 \chapter{Phân tích}
-Để xây dựng một máy phát nhạc nhúng gọn nhẹ trên kit STM32F429I-DISC1, bước phân tích đặt ranh giới rõ giữa tác vụ có hạn chót theo mẫu và tác vụ xử lý ngoại tuyến. Từ các giới hạn vật lý của Chương 1, phần dưới đây xác định phân công App--Board, khóa sáu yêu cầu chức năng cùng ngân sách tài nguyên và tiêu chí nghiệm thu đo được.
+Để xây dựng một máy phát nhạc nhúng gọn nhẹ trên kit STM32F429I-DISC1, bước phân tích đặt ranh giới rõ giữa tác vụ có hạn chót theo mẫu và tác vụ xử lý ngoại tuyến. Từ các giới hạn vật lý của Chương 1, phần dưới đây xác định phân công App--Board, khóa tám yêu cầu chức năng (gồm nút nhấn và cảm biến trên kit) cùng ngân sách tài nguyên và tiêu chí nghiệm thu đo được.
 
 \section{Ranh giới giữa App và Board}
 Ranh giới đi theo một câu hỏi: việc nào có hạn chót tính bằng mẫu? Việc nào có thì ở Board, việc nào không thì ở App, theo Bảng~\ref{tab:boundary}. Nhờ vậy Board chỉ cần số nguyên và không chạy phép biến đổi phổ nào.
@@ -19,9 +19,9 @@ Phát mẫu ra DAC đúng $1/f_s$ & Board & hạn chót 11.6~ms mỗi nửa đ�
 \end{table}
 
 \section{Yêu cầu chức năng}
-Sáu chức năng ở Bảng~\ref{tab:fr} phục vụ một chuỗi dùng duy nhất: thả bài, kết nối, bấm Play, xem mèo nhảy. Cột cuối nêu điều kiện hoàn thành mà người kiểm thử quan sát được.
+Tám chức năng ở Bảng~\ref{tab:fr} phục vụ chuỗi phát nhạc (F1--F6) cùng hai tương tác trực tiếp trên kit (F7 nút nhấn, F8 cảm biến). Cột cuối nêu điều kiện hoàn thành quan sát được.
 
-\begin{table}[!htbp]\centering\footnotesize\caption{Yêu cầu chức năng}\label{tab:fr}
+\begin{table}[!htbp]\centering\footnotesize\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{0.94}\caption{Yêu cầu chức năng}\label{tab:fr}
 \begin{tabularx}{\textwidth}{L{0.6cm}L{2.2cm}Y}
 \toprule\hrow \hd{Mã} & \hd{Chức năng} & \hd{Điều kiện hoàn thành}\\\midrule
 F1 & Convert & mọi file Chrome giải mã được thành một file Spectrumz: PCM 22{,}050~Hz một kênh 16 bit cùng Beat map; lưu được \texttt{.spz}, xuất được WAV và danh sách nhịp cho bản giả lập\\
@@ -30,6 +30,8 @@ F3 & Play & App gửi thông tin bài, Beat map rồi PCM trong giới hạn Cre
 \srow F4 & Dam Dam nhảy & Dance theo Meter; Flip $j$ rơi ở $\varphi = j/k$; ngoài Beat map mèo đứng nghỉ\\
 F5 & Board ảo & khi không cắm Board, App chạy nửa Board của giao thức và phát qua loa máy tính\\
 \srow F6 & Chấm nhịp & App chấm Beat map với một file nhịp chuẩn theo F-measure trong cửa sổ $\pm 70$~ms\\
+F7 & Nút \texttt{USER} (\texttt{PA0}) & nhấn nút \texttt{USER} trên kit đổi vòng tròn 3 Dance (Vô Tư $\to$ Du Dương $\to$ Hào Hứng) ngay trên Board, không đổi giao thức Link; 20/20 lần nhấn (chống rung) đổi đúng, LCD phản hồi $\le 100$~ms\\
+\srow F8 & Gyro \texttt{SPI5} & đọc vận tốc góc \texttt{L3GD20}/\texttt{I3G4250D} qua bộ tích phân suy giảm + deadzone để nghiêng thân mèo theo chiều nghiêng trái/phải của kit (kẹp trong vùng chồng cổ 14 hàng); phản hồi $\le 100$~ms, 0 trôi quá ngưỡng khi đặt yên 60~s\\
 \bottomrule
 \end{tabularx}
 \end{table}

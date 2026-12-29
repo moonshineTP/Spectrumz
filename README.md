@@ -37,6 +37,7 @@
 2. **Kết nối và phát qua một cáp:** Lọc cổng ST-LINK mã nhà cung cấp `0x0483` qua Web Serial, bắt tay bằng `HELLO` và `HELLO_ACK`, phát luồng theo Credit với thời gian chờ nạp `3 s` tương đương `66,150` mẫu im lặng trên đồng hồ DAC.
 3. **Ba điệu nhảy theo trường canh:** **Vô Tư** cho nhịp `2/4` với chuyển động lắc đầu hai bên; **Du Dương** cho nhịp `3/4` với chuyển động lượn sóng và đầu trễ nửa nhịp; **Hào Hứng** cho nhịp `4/4` với thân nảy mỗi nhịp và đầu ngẩng tại nhịp 2 và 4.
 4. **Board ảo và chấm bám nhịp:** Mô phỏng trọn giao thức ngay trên trình duyệt khi không có phần cứng, tích hợp công cụ tính F-measure trong cửa sổ `±70 ms`.
+5. **Tương tác trực tiếp trên kit:** Nút nhấn `USER` tại `PA0` (`F7`) đổi vòng tròn 3 điệu nhảy ngay trên Board với ngưỡng `20/20` lần nhấn và phản hồi không quá `100 ms`; cảm biến Gyroscope `L3GD20`/`I3G4250D` trên `SPI5` (`F8`) dùng bộ tích phân suy giảm kèm vùng chết để nghiêng thân mèo theo chiều nghiêng trái/phải của kit, phản hồi không quá `100 ms` và không trôi quá ngưỡng khi đặt yên `60 s`.
 
 Minh họa một ô nhịp **Hào Hứng** với `M = 4`, 3 Flip mỗi nhịp và chấm đỏ đánh dấu Downbeat:
 
@@ -51,9 +52,9 @@ Minh họa một ô nhịp **Hào Hứng** với `M = 4`, 3 Flip mỗi nhịp v�
 
 | STT | Họ tên | MSSV | Use Case chủ trì và phạm vi công việc |
 |---:|---|---|---|
-| 1 | Phạm Gia Hưng | `20230036` | **UC1: Hoạt họa Dam Dam và App**, `WP1.1–WP1.4`: thiết kế pixel-art 2 lớp và bảng màu Theme 8 sắc; biên đạo 3 Dance số nguyên với $f = 6\text{ Hz}$; máy trạng thái 4 Scene gồm `Begin`, `Ready`, `Hole`, `Dance`; giao diện App, Board ảo AudioWorklet và triển khai GitHub Pages |
+| 1 | Phạm Gia Hưng | `20230036` | **UC1: Hoạt họa Dam Dam, App và Tương tác kit**, `WP1.1–WP1.4`: thiết kế pixel-art 2 lớp và bảng màu Theme 8 sắc; biên đạo 3 Dance số nguyên với $f = 6\text{ Hz}$; máy trạng thái 4 Scene gồm `Begin`, `Ready`, `Hole`, `Dance`; giao diện App, Board ảo AudioWorklet, GitHub Pages; chức năng `F7` nút `USER` `PA0` đổi Dance và `F8` Gyro `SPI5` nghiêng mèo |
 | 2 | Nguyễn Khắc Duy | `202400100` | **UC2: Xử lý file Spectrumz**, `WP2.1–WP2.4`: giải mã âm thanh sang PCM `22.05 kHz` mono 16-bit; nhân đôi `44.1 kHz` để phân tích nhịp và tạo lưới Beat mark; lọc dải trầm dưới `200 Hz` ước lượng Meter và Downbeat; đóng gói nhị phân `SPZ1` sang `.spz` và xuất WAV |
-| 3 | Dương Thanh Minh | `20230047` | **UC3: Phần cứng và Firmware**, `WP3.1–WP3.4`: đấu nối mạch âm thanh sau chân `P2-21` `PA5`, dự kiến module `PAM8403` chưa xác nhận, chốt nối thẳng hay lọc RC sau đo bàn thử theo giới hạn `100 mA` chân `5V`; lập trình `USART1` DMA vòng và Credit `64 KB` CCM; `TIM7` kích `DAC` DMA vòng; khai thác LCD, nút bấm và cảm biến Gyro `SPI5` trên kit |
+| 3 | Dương Thanh Minh | `20230047` | **UC3: Phần cứng và Firmware**, `WP3.1–WP3.4`: đấu nối mạch âm thanh sau chân `P2-21` `PA5`, dự kiến module `PAM8403` chưa xác nhận, chốt nối thẳng hay lọc RC sau đo bàn thử theo giới hạn `100 mA` chân `5V`; lập trình `USART1` DMA vòng và Credit `64 KB` CCM; `TIM7` kích `DAC` DMA vòng; dựng nền LCD và FreeRTOS CMSIS-OS2 trên kit |
 | 4 | Phạm Lâm Tùng | `20235867` | **UC4: Kiểm thử, Đo thực và Phân tích tín hiệu**, `WP4.1–WP4.4`: xây dựng bộ 28 test Node, 14 ca test C và 3 job CI; phân tích phổ Nyquist, SNR `74 dB` và chấm F-measure `±70 ms` cho `N1`; đo thông lượng VCP, dòng chân 5 V, độ trôi đồng hồ mẫu và độ ổn định 10 phút `0 Underrun` cho `N2`; quay chậm `240 fps` kiểm định đồng bộ hình–tiếng `±40 ms` cho `N3` |
 
 ---
@@ -93,6 +94,8 @@ bash Report/build.sh
 
 ## SƠ ĐỒ SCHEMATIC
 
+![Sơ đồ đấu nối kit STM32F429I-DISC1, mạch khuếch đại và loa thụ động](docs/assets/spectrumz-schematic.svg)
+
 Tín hiệu âm thanh lấy ở chân `P2-21` (`PA5`). Chân `P2-22` ngay cạnh là `PA4`, đường VSYNC của LCD, nên phải đếm chân trước khi cắm. Nguồn `5 V` ở `P1-1` và `P1-2`; mass ở `P1-63`, `P1-64`, `P2-11`, `P2-29` và `P2-63` theo UM1670 Rev 6, Bảng 7.
 
 Mạch âm thanh chưa chốt: nối thẳng hay qua lọc RC sẽ quyết định sau khi nghe và đo ở bàn thử. Chân `5 V` của kit chỉ cấp dưới `100 mA` cho mạch ngoài theo UM1670, mục 7.4. Nếu vượt, nhóm giới hạn âm lượng hoặc cấp nguồn rời và phát biểu lại `N5`.
@@ -103,7 +106,7 @@ Mạch âm thanh chưa chốt: nối thẳng hay qua lọc RC sẽ quyết đị
 | `P1-63`, `P1-64`, `P2-11`, `P2-29`, `P2-63` | `GND` mạch khuếch đại | Nối chung mass một điểm để giảm nhiễu nền |
 | `P1-1`, `P1-2`, nguồn `5V` | `5V` / `VCC` mạch khuếch đại | Giới hạn dưới `100 mA` theo UM1670 mục 7.4; đo dòng ở bàn thử trước khi chốt cấp nguồn trực tiếp hay nguồn rời |
 | `OUT+`, `OUT−` mạch khuếch đại | Hai cực loa thụ động `4–8 Ω` | Ngõ ra kéo loa |
-| `P2-18` `PA0` và `SPI5` gồm `PF7/8/9`, `PC1` | Nút bấm ngoài và cảm biến Gyro `L3GD20`/`I3G4250D` | Chức năng `F7` cho nút bấm và `F8` cho cảm biến đang chờ chủ dự án chốt để bổ sung vào đặc tả và firmware |
+| `PA0` và `SPI5` gồm `PF7/8/9`, `PC1` | Nút `USER` và cảm biến Gyro `L3GD20`/`I3G4250D` trên kit | `F7`: nút `USER` đổi vòng tròn 3 Dance (`20/20` lần nhấn, `≤ 100 ms`); `F8`: Gyro tích phân suy giảm kèm vùng chết nghiêng thân mèo (`≤ 100 ms`, `0` trôi trong `60 s` yên) |
 | `PA9`, `PA10` của `USART1` | Cổng COM ảo ST-LINK | Nối sẵn trên bo qua cầu hàn `SB11`, `SB15`, cấu hình `921,600` baud 8N1 |
 | `LTDC`, `SPI5` | Màn hình ILI9341 `240 × 320` | Nối sẵn trên bo, DMA2D quét khung từ SDRAM |
 | `FMC` | SDRAM `8 MB` | Nối sẵn trên bo, lưu đệm đôi khung hình cho TouchGFX |
