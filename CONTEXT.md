@@ -123,7 +123,7 @@ _Avoid_: role, animation, mode
 - The **Meter** picks the **Dance**; an unknown **Meter** falls back to **Hào Hứng** without a **Downbeat** accent.
 - The **Board** derives **Beat phase** from the **Play position** and the two **Beat marks** around it.
 - A **Play** streams one **Spectrumz file** to the **Board**, **Beat map** first, then PCM.
-- The **Board** starts sounding once its **Playout buffer** is full, so the **Play position** trails the stream by up to the buffer depth.
+- The **Board** starts sounding once its **Playout buffer** is full or the stream has ended, and never sooner than 3 s after START, so the **Play position** trails the stream by up to the buffer depth and the wait before the music is at least 3 s.
 - The **App** sends PCM only within the last **Credit** the **Board** granted, and the **Board** reports its **Play position** back over the same **Link**.
 - Every **Dam Dam** frame draws only from the **Palette**.
 

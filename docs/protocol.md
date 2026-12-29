@@ -70,11 +70,13 @@ sequenceDiagram
     B-->>A: STATUS (Credit) every 20 ms
     A->>B: PCM, only while bytes sent < Credit
   end
-  Note over B: sounds once the Playout buffer is full or the stream has ended
+  Note over B: sounds once the Playout buffer is full or the stream has ended,<br/>and no sooner than 3 s (66,150 DAC samples) after START
   B-->>A: STATUS (state done)
 ```
 
 **Credit** is cumulative: the total PCM bytes, counted from START, that the Board can hold right now. A lost STATUS costs nothing, because the next one carries a newer Credit. The **Play position** counts only samples actually sounded, so an Underrun pauses it and Beat phase stays locked to the sound.
+
+**When sound starts.** The Board sounds at the later of two moments: the Playout buffer is full or the whole song has arrived, and 3 s after START. It counts that 3 s in DAC samples (66,150 at 22,050 Hz), which it outputs as silence meanwhile, so the wait runs on the same clock as the music. During the wait the state is loading (1), the Play position stays 0, and Credit stops growing once the buffer is full. The screen shows the wait on both sides, and the 3 s minimum lives in the shared scene constants.
 
 ## Liveness
 
