@@ -141,6 +141,62 @@ Liveness (docs/protocol.md, 10ff629): the App sends HELLO after 1 s without any 
 
 The footer changes width on purpose. Begin and Ready need the full 240 px for a hint line (192 px at most). Dance needs only the beat dots and Flips, and a half-width stage under the cat frames the dance. The jump is never seen: the Hole covers the whole screen between Ready and Dance, and STOP or done goes back through the Ready scene, which redraws everything. Text uses Snow or Sand only. Stone appears as dots and tracks, never as text below 18 px.
 
+## Dance path
+
+The user's rule of 30-12-2026: the Dance is fixed by the Meter and moves with the beats. A bar of M beats has **M Nodes**. A Node is a pose, and Dam Dam reaches Node b exactly on beat b of the bar (Flip 0); between two beats every part follows a curve from one Node to the next. After the last Node the path closes on the first, so one bar is one full cycle.
+
+| Meter | Groups | Dance | Songs that open in it |
+|---|---|---|---|
+| 2 | 2 | Vô Tư | 2/4; fast 6/8 counted in two (6/8 is 1.2 % of 739 Billboard songs) |
+| 3 | 3 | Du Dương | 3/4 (2.0 %); 8.1 % of 114,000 Spotify tracks |
+| 4 | 4 | Hào Hứng | 4/4 (93.2 %); 12/8 counted in four (3.2 %) |
+| 5 | 3 + 2 | Du Dương, then Vô Tư | 5/4: 1.6 % of 114,000 Spotify tracks, 0.1 % of Billboard |
+| 6 | 3 + 3 | Du Dương to the right, then to the left | slow 6/8 counted in six |
+| 7 | 2 + 2 + 3 | Vô Tư twice, then Du Dương | 7/4 and 7/8: 0.1 % of Billboard, but with 5 the most common irregular Meter in rock |
+| 0 | none | Hào Hứng without a Downbeat | Meter unknown: two Nodes in turn, by the parity of the beat count |
+
+Shares: [McGill Billboard sample of 739 Hot 100 songs, 1958 to 1991](https://songcage.com/blog/time-signatures/), counted by opening meter, and the `time_signature` column of the [Spotify Tracks dataset](https://huggingface.co/datasets/maharshipandya/spotify-tracks-dataset), which is estimated by software and has no value above 5. Together 2, 3, 4 and 5 cover every Meter found in at least 1 % of songs; 6 and 7 are extra.
+
+Nodes, in pixels at zoom 3. `*` marks the strong beats, one at the head of each group. `hop` is the height of the jump that leaves the Node and lands on the next beat.
+
+| Meter | Beat | body x | body y | lean | head x | head y | hop |
+|---|---|---|---|---|---|---|---|
+| 2 | 1* | -3 | 3 | -5 | -12 | 2 | 6 |
+| | 2 | 3 | 0 | 5 | 12 | -3 | 3 |
+| 3 | 1* | 0 | 5 | 0 | -9 | 4 | 0 |
+| | 2 | 4 | -2 | 12 | 8 | -3 | 0 |
+| | 3 | -4 | -2 | -12 | 2 | -3 | 0 |
+| 4 | 1* | 0 | 3 | 0 | 0 | 6 | 21 |
+| | 2 | -4 | 0 | -6 | -5 | -9 | 14 |
+| | 3* | 4 | 1 | 6 | 5 | 4 | 17 |
+| | 4 | 0 | 0 | 0 | 0 | -11 | 14 |
+| 5 | 1* | 0 | 5 | 0 | -9 | 4 | 0 |
+| | 2 | 4 | -2 | 12 | 8 | -3 | 0 |
+| | 3 | -4 | -2 | -12 | 2 | -3 | 5 |
+| | 4* | -3 | 3 | -5 | -12 | 2 | 6 |
+| | 5 | 3 | 0 | 5 | 12 | -3 | 3 |
+| 6 | 1* | 0 | 5 | 0 | -9 | 4 | 0 |
+| | 2 | 2 | 0 | 7 | 0 | -1 | 0 |
+| | 3 | 4 | -3 | 12 | 8 | -4 | 0 |
+| | 4* | 0 | 4 | 0 | 9 | 3 | 0 |
+| | 5 | -2 | 0 | -7 | 0 | -1 | 0 |
+| | 6 | -4 | -3 | -12 | -8 | -4 | 0 |
+| 7 | 1* | -3 | 5 | -5 | -12 | 4 | 8 |
+| | 2 | 3 | 0 | 5 | 12 | -3 | 3 |
+| | 3* | -2 | 3 | -3 | -8 | 2 | 5 |
+| | 4 | 2 | 0 | 3 | 8 | -3 | 3 |
+| | 5* | 0 | 4 | 0 | -9 | 4 | 0 |
+| | 6 | 4 | -2 | 12 | 8 | -3 | 0 |
+| | 7 | -4 | -2 | -12 | 2 | -3 | 5 |
+| 0 | even | -2 | 0 | -3 | 0 | 4 | 14 |
+| | odd | 2 | 0 | 3 | 0 | -8 | 14 |
+
+**The curve.** Between Node P1 (this beat) and P2 (the next), with P0 before and P3 after them in the closed bar, each column is a cubic Bézier curve whose inner control points are P1 + (P2 − P0) / 6 and P2 − (P3 − P1) / 6. The path passes through every Node and has no corner there. With t the Beat phase at the Flip, in 1/1024:
+
+`p(t) = ½ · [2·P1 + (P2 − P0)·t + (2·P0 − 5·P1 + 4·P2 − P3)·t² + (3·P1 − P0 − 3·P2 + P3)·t³]`
+
+The jump is a second curve on body y alone, `−4 · hop · t · (1 − t)`: a parabola that is 0 on both beats. Everything is integer math with one rounding at the end, so the kit, Renode and the App draw the same frame. The head stays inside the art's slack as before.
+
 ## Button and Tilt
 
 Both act in Dance only; the other Scenes ignore them. The rules live in `Src/core/input.{h,c}`, so the kit, Renode and the App's virtual board behave alike.
@@ -148,7 +204,7 @@ Both act in Dance only; the other Scenes ignore them. The rules live in `Src/cor
 | Input | Rule | Effect |
 |---|---|---|
 | USER button (F7) | a press counts once, after the level has held 20 ms | pauses the song; the next press resumes it from the same sample. Holding the button does nothing more. It never changes the Dance: the song's Meter alone picks that |
-| Standstill of 1.2 s or more | the Play position has not moved for `STALL_MS`, because of a pause or an Underrun; a shorter gap changes nothing | Dam Dam freezes with its head down and glares (`ART_HEAD_SULK`); no notes, no glow, and Tilt is ignored. It dances again as soon as the sound goes on |
+| Standstill: the Play position does not move, because of a pause or an Underrun | up to 1.0 s nothing special; `STALL_FALL_MS` 200 for the fall; `STALL_MS` 1,200 in all | from 1.0 s Dam Dam goes stiff, falls to the ground and lowers its head. From 1.2 s it glares (`ART_HEAD_SULK`), and the notes and the glow are gone. Tilt is ignored from 1.0 s on. It dances again as soon as the sound goes on |
 | Tilt (F8) | turn rates below 2°/s are noise; the rest add up to an angle, held within ±30° and leaking back with a time constant of 3 s | the neck moves by 90 % of 72 × tan(angle), 37 px on the LCD at 30°; the feet, shadow and notes stay. The head never leaves the screen |
 | Tilt past 20° | on at 20°, off at 15° | the startled face, `ART_HEAD_PANIC` |
 

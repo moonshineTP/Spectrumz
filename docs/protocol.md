@@ -17,7 +17,7 @@ A Spectrumz file is the stream with its frames removed, so the App can save it a
 | 0 | 4 | magic `SPZ1` |
 | 4 | 4 | `sample_rate`, Hz (22,050) |
 | 8 | 1 | `bits`, always 16 |
-| 9 | 1 | `meter`, M = 2, 3 or 4; 0 when unknown |
+| 9 | 1 | `meter`, M = 2 to 7 beats per bar; 0 when unknown |
 | 10 | 2 | reserved, zero |
 | 12 | 4 | `total_samples` |
 | 16 | 4 | `beat_count` |

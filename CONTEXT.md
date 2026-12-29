@@ -122,15 +122,19 @@ One change of Dam Dam's frame, timed by Beat phase.
 _Avoid_: tick, refresh, redraw
 
 **Dance** (điệu nhảy):
-The motion style Dam Dam performs for a whole song, with head and body on separate curves: **Vô Tư** for M = 2, **Du Dương** for M = 3, **Hào Hứng** for M = 4.
+The motion Dam Dam repeats once per bar for a whole song, fixed by the Meter: **Vô Tư** for M = 2, **Du Dương** for M = 3, **Hào Hứng** for M = 4. Meters 5, 6 and 7 are danced as groups of 2 and 3 beats, Vô Tư for a 2 and Du Dương for a 3.
 _Avoid_: role, animation, mode
+
+**Node** (nút):
+The pose Dam Dam reaches exactly on one beat. A bar has as many Nodes as its Meter, and the path through them closes at the end of the bar.
+_Avoid_: keyframe, key pose, anchor
 
 ## Relationships
 
 - One **Source file** converts into exactly one **Spectrumz file**.
 - A **Spectrumz file** holds PCM and exactly one **Beat map**.
 - A **Beat map** holds one **Beat mark** per beat and one **Meter** per song; counting from the first **Downbeat**, every M-th **Beat mark** is a **Downbeat**.
-- The **Meter** picks the **Dance**; an unknown **Meter** falls back to **Hào Hứng** without a **Downbeat** accent.
+- The **Meter** alone picks the **Dance**, which has one **Node** per beat of the bar; an unknown **Meter** falls back to **Hào Hứng** without a **Downbeat** accent.
 - The **Board** derives **Beat phase** from the **Play position** and the two **Beat marks** around it.
 - A **Play** streams one **Spectrumz file** to the **Board**, **Beat map** first, then PCM.
 - The **Board** starts sounding once its **Playout buffer** is full or the stream has ended, and never sooner than 3 s after START, so the **Play position** trails the stream by up to the buffer depth and the wait before the music is at least 3 s.
