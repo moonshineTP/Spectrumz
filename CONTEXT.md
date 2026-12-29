@@ -91,6 +91,10 @@ _Avoid_: cache, FIFO
 The Playout buffer running empty during Play, heard as a gap.
 _Avoid_: lag, glitch
 
+**Pause** (tạm dừng):
+A stop of the sound that the Board starts and ends with its USER button. The Play position and Credit stand still, so the App stops sending by itself, and the song goes on from the same sample.
+_Avoid_: Stop, which ends the song; stall, which nobody asked for
+
 **Credit**:
 The number of bytes the Board says its Playout buffer can take now.
 _Avoid_: ack, window, quota
