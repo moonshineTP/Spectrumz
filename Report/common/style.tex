@@ -1,0 +1,69 @@
+% Report/common/style.tex: one look for the spec, the report and the ledger.
+% Loaded right after \documentclass. Layout follows the team's earlier IoT course report;
+% the blue is Dam Dam's damblue from the prefeasibility report v1.7.
+\usepackage[T5]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[vietnamese]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{colortbl}
+\usepackage{booktabs,array,tabularx,multirow}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{tcolorbox}
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,calc,backgrounds,shapes.geometric}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{hyperref}
+
+\graphicspath{{../common/figures/}{figures/}}
+
+% Colours: damblue carries headers and links, the two accents mark status
+\definecolor{damblue}{HTML}{0072B2}
+\definecolor{okgreen}{HTML}{009E73}
+\definecolor{okamber}{HTML}{E69F00}
+\definecolor{codegray}{rgb}{0.95,0.95,0.95}
+\hypersetup{colorlinks=true,linkcolor=damblue,citecolor=damblue,urlcolor=damblue}
+
+% Paragraphs: no indent, a small gap, as in the IoT report
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.45em}
+\setlist{nosep,leftmargin=1.2em}
+\captionsetup{font=small,labelfont=bf}
+
+% Tables: white bold header on damblue, light stripes
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\hd}[1]{\textcolor{white}{\bfseries #1}}
+\newcommand{\hrow}{\rowcolor{damblue}}
+\newcommand{\srow}{\rowcolor{damblue!7}}
+
+% Status marks: a claim not yet checked on the Board, and the two traffic lights
+\newcommand{\unverified}{\textsuperscript{\scriptsize\textcolor{okamber}{[chưa kiểm chứng]}}}
+\newcommand{\okmark}{\textcolor{okgreen}{$\bullet$}}
+\newcommand{\pendmark}{\textcolor{okamber}{$\bullet$}}
+
+% Code: C and JS snippets in a grey box
+\lstdefinestyle{spz}{
+  backgroundcolor=\color{codegray}, basicstyle=\ttfamily\footnotesize, breaklines=true,
+  frame=single, rulecolor=\color{black!35}, framesep=3pt, columns=fullflexible,
+  keepspaces=true, showstringspaces=false, tabsize=2, aboveskip=4pt, belowskip=4pt}
+\lstset{style=spz}
+
+% Callout box used for the answer-first summary and the key rules
+\newtcolorbox{keybox}[1][]{colback=damblue!7,colframe=damblue,arc=3pt,boxrule=0.7pt,
+  left=6pt,right=6pt,top=3pt,bottom=3pt,#1}
+
+% Sources: refs.tex holds one list for every document, and each document prints only what it cites.
+% \citation lines in the .aux mark keys as cited; \spzitem prints a \bibitem only for a cited key.
+\makeatletter
+\def\citation#1{\@for\@tempa:=#1\do{\global\@namedef{spzc@\@tempa}{}}}
+\newcommand{\spzitem}[2]{\@ifundefined{spzc@#1}{}{\bibitem{#1}#2}}
+\makeatother

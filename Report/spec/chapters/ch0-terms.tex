@@ -1,0 +1,29 @@
+% Thuật ngữ và ký hiệu: định nghĩa trước mọi chương. Tên lấy đúng theo CONTEXT.md của repo.
+\section*{Thuật ngữ và ký hiệu}
+\addcontentsline{toc}{chapter}{Thuật ngữ và ký hiệu}
+Mỗi thuật ngữ dưới đây giữ đúng một nghĩa trong cả báo cáo, và trùng tên với \texttt{CONTEXT.md} của repo để người đọc mã gặp lại đúng chữ ấy \cite{spz:context}.
+
+\begin{table}[H]\centering\footnotesize\renewcommand{\arraystretch}{1.08}
+\begin{tabularx}{\textwidth}{L{2.6cm}L{1.2cm}Y}
+\toprule\hrow \hd{Thuật ngữ} & \hd{Ký hiệu} & \hd{Nghĩa}\\\midrule
+App & & trang web Spectrumz chạy trong Chrome trên máy tính, tại \url{\appurl}\\
+\srow Board & & kit STM32F429I-DISC1 chạy firmware Spectrumz, có LCD ILI9341 $240\times320$\\
+Link & & cáp ST-LINK và cổng COM ảo của nó, chở dòng dữ liệu tới Board và báo cáo về App\\
+\srow File Spectrumz & & file App tạo từ một file nhạc, gồm PCM và Beat map; là dữ liệu duy nhất Board nhận\\
+PCM & $f_s$ & âm thanh số chưa nén: mẫu 16 bit có dấu, một kênh, tần số lấy mẫu $f_s = 22{,}050$~Hz\\
+\srow Beat map, Beat mark & $b_i$ & danh sách chỉ số mẫu PCM nơi mỗi nhịp bắt đầu, App tính cho cả bài trước khi phát\\
+Tempo & $B$ & số nhịp mỗi phút\\
+\srow Meter, Downbeat & $M$ & số nhịp trong một ô nhịp (2, 3 hoặc 4); Downbeat là nhịp đầu ô\\
+Play position & $n$ & chỉ số mẫu mà loa đang phát ra lúc này\\
+\srow Beat phase & $\varphi$ & vị trí của $n$ bên trong nhịp hiện tại, từ 0 tới 1\\
+Flip & $f$, $k$, $j$ & một lần đổi khung hình của Dam Dam; ít nhất $f = 6$ Flip mỗi giây, $k$ Flip mỗi nhịp, đánh số $j$\\
+\srow Dance & & điệu nhảy cho cả bài, chọn theo Meter: Vô Tư ($M=2$), Du Dương ($M=3$), Hào Hứng ($M=4$)\\
+Playout buffer & $C$ & vòng đệm trong RAM của Board giữ PCM đã tới mà chưa phát, $C$ mẫu\\
+\srow Credit & & tổng số byte PCM, tính từ lúc bắt đầu bài, mà Board còn nhận được lúc này\\
+STATUS & & bản tin Board gửi App mỗi 20~ms, mang Credit, Play position, số Underrun và số byte trong đệm\\
+\srow
+Underrun & & Playout buffer cạn giữa bài, nghe thành một khoảng lặng\\
+Board ảo & & nửa Board của giao thức chạy ngay trong App, để thử Link khi không cắm Board\\
+\bottomrule
+\end{tabularx}
+\end{table}
