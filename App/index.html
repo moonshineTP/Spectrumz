@@ -65,9 +65,8 @@
     <section class="card" id="link">
       <h2><span class="n">2</span>Connect <small>mở Link tới Board</small></h2>
       <div class="row">
-        <button id="connectBoard" class="primary">Kết nối Board</button>
-        <button id="connectMock">Dùng Board ảo</button>
-        <button id="disconnect" hidden>Ngắt Link</button>
+        <span class="seg" id="segBoard"><button id="connectBoard" class="primary">Kết nối Board</button><button class="cut" hidden>Ngắt Link</button></span>
+        <span class="seg" id="segMock"><button id="connectMock">Dùng Board ảo</button><button class="cut" hidden>Ngắt Link</button></span>
       </div>
       <p class="msg" id="linkMsg" role="status"></p>
       <dl class="kv" id="boardInfo" hidden></dl>

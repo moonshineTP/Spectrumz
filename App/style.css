@@ -121,6 +121,17 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 button.primary { background: var(--holly); border-color: var(--holly); color: var(--ink); font-weight: 600; }
 button.primary:hover:not(:disabled) { border-color: var(--snow); box-shadow: 0 0 0 1px var(--snow); }
 button.big { font-size: 17px; padding: 10px 22px; }
+
+/* Connect: the live Link's button turns Holly, and "Ngắt Link" is fused to it behind a
+   thin Ink divider, so the pair reads as one control */
+.seg { display: inline-flex; }
+.seg.live > button { background: var(--holly); border-color: var(--holly); color: var(--ink); font-weight: 600; }
+.seg.live > button:first-child { border-radius: 10px 0 0 10px; cursor: default; }
+.seg.live > button:first-child:hover { border-color: var(--holly); }
+.seg.live > button:first-child:active { transform: none; }
+.seg .cut { position: relative; border-radius: 0 10px 10px 0; border-left: 0; }
+.seg .cut::before { content: ""; position: absolute; left: 0; top: 25%; bottom: 25%; width: 1px; background: var(--ink); }
+.seg .cut:hover:not(:disabled) { background: var(--ink); color: var(--holly); border-color: var(--holly); }
 button.icon { padding: 2px 8px; font-size: 12px; border-radius: 8px; }
 
 select, input[type="file"] {

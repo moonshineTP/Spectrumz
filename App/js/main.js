@@ -26,6 +26,7 @@ const app = {
   spz: null,         // cached file bytes; null when Meter or Downbeat changed
   session: null,     // LinkSession
   serialPort: null,  // the SerialPort in use, for disconnect events
+  kind: null,        // 'board' or 'mock' while a Link is live
   play: null,        // AbortController of the running Play
   map: null,         // Beat map the Board got with this Play
   locator: null,     // BeatLocator over app.map
@@ -313,6 +314,8 @@ function drawWave(pos, sentSamples) {
  * @param {'board' | 'mock'} kind real Board over Web Serial, or the Board ảo
  */
 async function connect(kind) {
+  // The live Link's own button does nothing; the other one switches Links
+  if (app.session && app.kind === kind) return;
   await disconnect(true);
   $('connectBoard').disabled = $('connectMock').disabled = true;
   let transport = null;
@@ -338,7 +341,7 @@ async function connect(kind) {
     log(`Connect: ${transport.label}, firmware v${info.version}, Playout buffer ${size(info.bufferBytes)}`);
     if (info.sampleRate !== SAMPLE_RATE) say('linkMsg', `Board báo ${info.sampleRate} Hz, App gửi ${SAMPLE_RATE} Hz: nhạc sẽ sai tốc độ.`, 'err');
     else say('linkMsg', `Đã Connect: ${transport.label}.`, 'ok');
-    $('disconnect').hidden = false;
+    showLink(kind);
   } catch (e) {
     // The user closing the picker is not an error worth red text
     const cancelled = e.name === 'NotFoundError';
@@ -351,6 +354,22 @@ async function connect(kind) {
     $('connectMock').disabled = false;
     updatePlayButtons();
   }
+}
+
+/**
+ * Shows which Link is live: its button turns Holly with "Ngắt Link" fused to it. With no
+ * Link, "Kết nối Board" is the call to action, so at most one Link button is Holly.
+ * @param {'board' | 'mock' | null} kind live Link, or null
+ */
+function showLink(kind) {
+  app.kind = kind;
+  for (const [k, seg] of [['board', $('segBoard')], ['mock', $('segMock')]]) {
+    const live = k === kind;
+    seg.classList.toggle('live', live);
+    seg.querySelector('.cut').hidden = !live;
+    seg.firstElementChild.setAttribute('aria-pressed', String(live));
+  }
+  $('connectBoard').classList.toggle('primary', kind === null);
 }
 
 /**
@@ -390,7 +409,7 @@ async function disconnect(quiet = false) {
     await s.close();
     log('Đã ngắt Link.');
   }
-  $('disconnect').hidden = true;
+  showLink(null);
   $('boardInfo').hidden = true;
   if (!quiet) say('linkMsg', 'Đã ngắt Link.');
   updatePlayButtons();
@@ -407,7 +426,7 @@ function lostLink(why) {
   app.play?.abort();
   // Release the port too, or the next Connect finds it still open
   s?.close().catch(() => {});
-  $('disconnect').hidden = true;
+  showLink(null);
   $('boardInfo').hidden = true;
   say('linkMsg', why, 'err');
   log(why, 'err');
@@ -533,7 +552,7 @@ function init() {
   // Link and Play
   $('connectBoard').addEventListener('click', () => connect('board'));
   $('connectMock').addEventListener('click', () => connect('mock'));
-  $('disconnect').addEventListener('click', () => disconnect());
+  document.querySelectorAll('.seg .cut').forEach((b) => b.addEventListener('click', () => disconnect()));
   $('playBtn').addEventListener('click', play);
   $('stopBtn').addEventListener('click', stop);
   $('refFile').addEventListener('change', (e) => e.target.files[0] && checkBeats(e.target.files[0]));
