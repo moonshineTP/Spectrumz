@@ -27,8 +27,11 @@
 #define AUDIO_BLOCK 512u /* samples per SDL callback, about 23 ms */
 #define TAU 6.283185307179586
 
-/* Dance names for the window title, indexed by show_dance_t. */
-static const char *const DANCE_NAMES[] = {"Vô Tư", "Du Dương", "Hào Hứng"};
+/* Dance names for the window title, by Meter (docs/scenes.md "Dance path"). */
+static const char *const DANCE_NAMES[8] = {
+    [0] = "Hào Hứng", [2] = "Vô Tư", [3] = "Du Dương", [4] = "Hào Hứng",
+    [5] = "Du Dương + Vô Tư", [6] = "Du Dương hai chiều", [7] = "Vô Tư x2 + Du Dương",
+};
 
 typedef struct {
     const char *wav, *beats;
@@ -67,9 +70,9 @@ static int parse(int argc, char **argv, options_t *o)
         ++i;
     }
     /* Meter is 2, 3, 4 or 0 for unknown, as in the START frame. */
-    bool meter_ok = o->meter == 0 || (o->meter >= 2 && o->meter <= 4);
+    bool meter_ok = o->meter == 0 || (o->meter >= 2 && o->meter <= 7);
     if (o->bpm <= 0 || o->seconds <= 0 || !meter_ok || o->scale < 1)
-        return fprintf(stderr, "need --bpm > 0, --seconds > 0, --meter 0|2|3|4, --scale >= 1\n"), -1;
+        return fprintf(stderr, "need --bpm > 0, --seconds > 0, --meter 0 or 2 to 7, --scale >= 1\n"), -1;
     return 0;
 }
 
@@ -211,7 +214,7 @@ int main(int argc, char *argv[])
     show_t show = {0};
     uint32_t cursor = 0, redraws = 0, titled = UINT32_MAX;
     bool running = true, paused = false;
-    const char *dance = DANCE_NAMES[show_dance(map.meter)];
+    const char *dance = DANCE_NAMES[map.meter];
     SDL_PauseAudioDevice(dev, 0);
 
     while (running) {

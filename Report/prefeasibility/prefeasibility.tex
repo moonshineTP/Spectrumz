@@ -71,10 +71,10 @@ Playout buffer, Credit & $C$, $K$ & vòng đệm $C = 32{,}768$ mẫu (64~KB) tr
 \toprule\hrow \hd{Tác vụ} & \hd{Nơi chạy} & \hd{Lý do}\\\midrule
 Giải mã mp3, flac, ogg, wav về 22.05~kHz mono & App & Web Audio API của Chrome hỗ trợ sẵn \cite{w3c:webaudio}\\
 \srow Tìm tempo, nhịp đầu và rải Beat mark & App & phân tích cả bài từ hai phía chính xác ngay từ ô nhịp đầu \cite{npm:wabd}\\
-Chọn hoặc ước lượng Meter & App & người dùng chọn 2/4, 3/4, 4/4; bộ ước lượng bass $<200$~Hz đang hoàn thiện\\
+Chọn hoặc ước lượng Meter & App & người dùng chọn Meter từ 2 tới 7; bộ ước lượng bass $<200$~Hz đang hoàn thiện\\
 \srow Cấp Credit và phát mẫu DAC đúng $1/f_s$ & Board & chỉ Board biết đệm còn trống và nắm hạn chót 11.6~ms mỗi nửa đệm\\
 Tính Beat phase, chọn Flip và dời ảnh mèo & Board & phải khóa theo mẫu đang ra loa, không theo mẫu vừa gửi\\
-\srow Nút nhấn \texttt{USER} (\texttt{PA0}) và Gyro \texttt{SPI5} & Board & F7 đổi vòng tròn 3 Dance (20/20 lần bấm, $\le 100$~ms); F8 tích phân suy giảm + deadzone nghiêng mèo theo kit ($\le 100$~ms, 0 trôi trong 60~s yên)\\
+\srow Nút nhấn \texttt{USER} (\texttt{PA0}) và Gyro \texttt{SPI5} & Board & F7 tạm dừng/phát tiếp (20 lần bấm: 10 dừng, 10 phát tiếp, $\le 100$~ms); F8 tích phân suy giảm + deadzone nghiêng mèo theo kit ($\le 100$~ms, 0 trôi trong 60~s yên)\\
 \bottomrule
 \end{tabularx}\end{dtab}\end{table}
 
@@ -122,7 +122,7 @@ Bất biến $w - r \le C$ đảm bảo Playout buffer không bao giờ tràn, n
 Ở ngõ ra âm thanh, TIM7 ($f_{\text{TIM}} = 90$~MHz, $A + 1 = 4{,}082$) kích DAC 12 bit trên chân PA5 đều đặn, cho tỉ số tín hiệu trên nhiễu lượng tử xấp xỉ 74~dB \cite{it4210:ch5}. DMA chạy vòng trên bộ đệm $2H = 512$ mẫu nên CPU chỉ xử lý một lần mỗi 11.6~ms; thời gian ngắt sẽ được đo trực tiếp bằng bộ đếm chu kỳ DWT trên bàn thử.
 
 \section{Khả thi hiển thị: \damdam{} hai lớp và TouchGFX}
-Thay vì lưu hàng chục ảnh toàn khung tốn flash và vẽ thẳng thanh ghi LTDC, Spectrumz tổ chức \damdam{} thành pixel art $64 \times 72$ gồm hai lớp đầu--thân chồng nhau 14 hàng ở cổ, phóng 3 lần thành $192 \times 216$ điểm ảnh. Mọi chuyển động nằm trong vùng chồng nên cổ mèo không bao giờ hở. Ba điệu nhảy được chọn theo Meter: Vô Tư ($M = 2$), Du Dương ($M = 3$) và Hào Hứng ($M = 4$, Hình~\ref{fig:pf-cat}).
+Thay vì lưu hàng chục ảnh toàn khung tốn flash và vẽ thẳng thanh ghi LTDC, Spectrumz tổ chức \damdam{} thành pixel art $64 \times 72$ gồm hai lớp đầu--thân chồng nhau 14 hàng ở cổ, khi nhảy vẽ ở cỡ 2.7 lần, tức $172 \times 194$ điểm ảnh. Mọi chuyển động nằm trong vùng chồng nên cổ mèo không bao giờ hở. Điệu nhảy do Meter quyết định, mỗi nhịp trong ô là một nút tư thế: Vô Tư ($M = 2$), Du Dương ($M = 3$), Hào Hứng ($M = 4$, Hình~\ref{fig:pf-cat}); $M = 5, 6, 7$ ghép từ nhóm 2 và 3.
 
 \begin{figure}[H]\centering
 \includegraphics[width=0.90\linewidth]{damdam-bar.png}
@@ -134,7 +134,7 @@ Trên Board, giao diện dựng bằng TouchGFX theo Chương 6 học phần \ci
 \begin{table}[H]\centering\caption{Ba lớp khái niệm ở hình ảnh và chuyển động của \damdam{}}\label{tab:pf-grid}
 \begin{dtab}\begin{tabularx}{\textwidth}{L{1.8cm}YY}
 \toprule\hrow \hd{Lớp} & \hd{Ở hình ảnh} & \hd{Ở chuyển động}\\\midrule
-Độ chia & pixel art $64 \times 72$, phóng 3 lần thành $192 \times 216$ điểm ảnh & $k$ lần Flip mỗi nhịp, sàn $f = 6$~Hz ($6\text{–}9$ Flip/s)\\
+Độ chia & pixel art $64 \times 72$, khi nhảy phóng 2.7 lần thành $172 \times 194$ điểm ảnh & $k$ lần Flip mỗi nhịp, sàn $f = 6$~Hz ($6\text{–}9$ Flip/s)\\
 \srow Lấy mẫu & độ lệch đầu--thân tính bằng số nguyên, kẹp trong vùng chồng 14 hàng & lệnh dời ảnh chờ lượt quét kế, tối đa 1 khung ($\approx 16$~ms ở 60~Hz)\\
 Khung hình & LCD $240 \times 320$ RGB565 (150~KB/khung, 300~KB đệm đôi trong SDRAM) & TouchGFX vẽ vùng đổi bằng DMA2D, LTDC quét độc lập\\
 \bottomrule
@@ -172,7 +172,7 @@ Nhóm bốn thành viên chia bốn mũi việc độc lập nhờ hợp đồng
 \begin{table}[H]\centering\caption{Phân công bốn Use Case song song (đồng bộ với bảng phân rã công việc)}\label{tab:pf-plan}
 \begin{dtab}\begin{tabularx}{\textwidth}{L{3.2cm}YL{3.8cm}}
 \toprule\hrow \hd{Use Case / Chủ trì} & \hd{Phạm vi chính} & \hd{Điều kiện hoàn thành}\\\midrule
-UC1 · Hoạt họa \& App (Hưng) & Dam Dam 2 lớp, 3 Dance, 4 Scene, App, Board ảo, F7 nút \texttt{USER} \texttt{PA0} và F8 Gyro \texttt{SPI5} & N4 ($\ge 6$ Flip/s), 20/20 bấm đổi Dance, 0 trôi Gyro 60~s\\
+UC1 · Hoạt họa \& App (Hưng) & Dam Dam 2 lớp, Dance theo Meter 2--7, 4 Scene, App, Board ảo, F7 nút \texttt{USER} \texttt{PA0} và F8 Gyro \texttt{SPI5} & N4 ($\ge 6$ Flip/s), 20 bấm: 10 dừng, 10 phát tiếp, 0 trôi Gyro 60~s\\
 \srow UC2 · File \texttt{.spz} (Duy) & giải mã 22.05~kHz mono, dò nhịp 44.1~kHz, ước lượng Meter, gói \texttt{SPZ1} & N1 ($F \ge 0.80$), đọc--ghi \texttt{.spz} toàn vẹn\\
 UC3 · Mạch \& Firmware (Minh) & mạch âm thanh PA5, USART1 DMA + Credit CCM, TIM7/DAC DMA, nền LCD/FreeRTOS & N5 một cáp, N6 3.0--3.5~s, đo dòng 5~V $< 100$~mA (UM1670 §7.4)\\
 \srow UC4 · Kiểm thử \& Đo (Tùng) & unit/parity tests C--JS, CI, đo VCP, trôi clock, 10 phút 0 Underrun, quay 240 fps & N2 (0 Underrun), N3 ($\pm 40$~ms), CI xanh\\
@@ -186,7 +186,7 @@ Firmware phát tiếng (USART1/DAC DMA) chậm tiến độ & 0.25 & dựng trê
 \srow Khó khăn cài đặt TouchGFX Designer & 0.16 & dùng gói X-CUBE-TOUCHGFX chuẩn ST; bản xem trước PC và Board ảo chạy cùng lõi C/JS\\
 Ampli ù, rè hoặc sinh mã CubeMX lỗi & 0.12 & mass chung một điểm, lọc RC ở PA5; lưu toàn bộ mã nguồn trước mỗi lần sinh mã\\
 \srow Cổng COM ảo ST-LINK hụt băng thông & 0.10 & đo ngay buổi ghép đầu (ngưỡng $\ge 52.9$~KB/s); giao thức giữ nguyên nếu chuyển sang USB CDC\\
-Ước lượng Meter tự động chưa đạt ngưỡng & 0.08 & người dùng chọn trực tiếp Meter 2/4, 3/4, 4/4 trong App\\
+Ước lượng Meter tự động chưa đạt ngưỡng & 0.08 & người dùng chọn trực tiếp Meter từ 2 tới 7 trong App\\
 \bottomrule
 \end{tabularx}\end{dtab}\end{table}
 

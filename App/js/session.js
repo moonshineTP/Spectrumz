@@ -163,7 +163,8 @@ export class LinkSession {
         if (e.message !== 'timeout') throw e;
       }
     }
-    throw new Error('Board không trả lời HELLO');
+    // A code, so the page can tell a silent program from a broken pipe
+    throw Object.assign(new Error('Board không trả lời HELLO'), { code: 'NO_HELLO_ACK' });
   }
 
   /**

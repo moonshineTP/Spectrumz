@@ -55,7 +55,7 @@ The index of the PCM sample at which one beat starts.
 _Avoid_: beat time, timestamp in seconds
 
 **Meter** (trường canh):
-The number M of beats per bar, one of 2, 3 or 4.
+The number M of beats per bar, from 2 to 7; 0 when unknown.
 _Avoid_: time signature, nhịp điệu
 
 **Downbeat** (nhịp mạnh):
@@ -102,7 +102,7 @@ The pixel-art cat the Board draws on its LCD.
 _Avoid_: mascot, pet, sprite, mèo
 
 **Palette**:
-The fixed set of colors, baked into the firmware, that every Dam Dam frame uses. It holds the Theme plus Dam Dam's own tones.
+The fixed set of colors, baked into the firmware, that every Dam Dam frame uses. It holds the Theme, a fade ramp for Snow and one for Holly, and Dam Dam's own tones.
 _Avoid_: dải màu, color range
 
 **Theme**:
@@ -110,23 +110,31 @@ The eight UI colours, ranked by screen share, that the Board's screens and the A
 _Avoid_: colour scheme, skin, bảng màu
 
 **Scene** (cảnh):
-One of the four screens that the Board and the App walk through together. **Begin**: Dam Dam turned away, waiting for Connect. **Ready**: connected, Dam Dam looking over its shoulder, waiting for a song and Play. **Hole**: the screen spirals into a loading ring for at least 3 s while the Playout buffer fills. **Dance**: the show, until Stop or the song ends.
+One of the four screens that the Board and the App walk through together. **Begin**: Dam Dam turned away and dozing, waiting for Connect. **Ready**: connected, Dam Dam looking over its shoulder, waiting for a song and Play. **Hole**: the screen spirals into a loading ring for at least 3 s while the Playout buffer fills. **Dance**: the show, until Stop or the song ends.
 _Avoid_: page, view, mode, màn hình
+
+**Tilt** (độ nghiêng):
+How far the kit is turned like a steering wheel, screen towards the viewer, at most 30° either way. The gyroscope measures turn rates only, so the Tilt is their sum, and it leaks back to upright in a few seconds. During Dance it leans Dam Dam over feet that stay put; past 20° the face is startled.
+_Avoid_: rotation, góc xoay, gyro
 
 **Flip** (lật khung):
 One change of Dam Dam's frame, timed by Beat phase.
 _Avoid_: tick, refresh, redraw
 
 **Dance** (điệu nhảy):
-The motion style Dam Dam performs for a whole song, with head and body on separate curves: **Vô Tư** for M = 2, **Du Dương** for M = 3, **Hào Hứng** for M = 4.
+The motion Dam Dam repeats once per bar for a whole song, fixed by the Meter: **Vô Tư** for M = 2, **Du Dương** for M = 3, **Hào Hứng** for M = 4. Meters 5, 6 and 7 are danced as groups of 2 and 3 beats, Vô Tư for a 2 and Du Dương for a 3.
 _Avoid_: role, animation, mode
+
+**Node** (nút):
+The pose Dam Dam reaches exactly on one beat. A bar has as many Nodes as its Meter, and the path through them closes at the end of the bar.
+_Avoid_: keyframe, key pose, anchor
 
 ## Relationships
 
 - One **Source file** converts into exactly one **Spectrumz file**.
 - A **Spectrumz file** holds PCM and exactly one **Beat map**.
 - A **Beat map** holds one **Beat mark** per beat and one **Meter** per song; counting from the first **Downbeat**, every M-th **Beat mark** is a **Downbeat**.
-- The **Meter** picks the **Dance**; an unknown **Meter** falls back to **Hào Hứng** without a **Downbeat** accent.
+- The **Meter** alone picks the **Dance**, which has one **Node** per beat of the bar; an unknown **Meter** falls back to **Hào Hứng** without a **Downbeat** accent.
 - The **Board** derives **Beat phase** from the **Play position** and the two **Beat marks** around it.
 - A **Play** streams one **Spectrumz file** to the **Board**, **Beat map** first, then PCM.
 - The **Board** starts sounding once its **Playout buffer** is full or the stream has ended, and never sooner than 3 s after START, so the **Play position** trails the stream by up to the buffer depth and the wait before the music is at least 3 s.

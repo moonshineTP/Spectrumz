@@ -14,7 +14,9 @@ import { SerialTransport, MockTransport } from './transport.js';
 import { MockBoard, WorkletDac, MOCK_CAP } from './board-mock.js';
 import { LinkSession } from './session.js';
 import { BeatLocator } from './beat.js';
-import { ShowCanvas, loadArt, showDance, DANCE_NAME } from './show.js';
+import { loadArt, danceName, METER_LABEL } from './show.js';
+import { SCENE, sceneRingQ16 } from './scene.js';
+import { LcdMirror, SceneClock } from './lcd.js';
 import { parseBeats, fMeasure, F_TARGET, TOLERANCE_S } from './check.js';
 
 const $ = (id) => document.getElementById(id);
@@ -30,7 +32,8 @@ const app = {
   play: null,        // AbortController of the running Play
   map: null,         // Beat map the Board got with this Play
   locator: null,     // BeatLocator over app.map
-  lcd: new ShowCanvas($('lcd')),
+  lcd: new LcdMirror($('lcd')),
+  scene: new SceneClock(performance.now()), // the Board's scene, mirrored 1:1 (docs/scenes.md)
   waveBase: null,    // offscreen canvas: waveform and Beat marks
   lastDraw: '',
 };
@@ -113,6 +116,8 @@ function checkSupport() {
  * @param {File} file what the user dropped
  */
 async function loadFile(file) {
+  // The Board plays the song it got in START: a new one waits until this Play ends
+  if (app.play) { say('convertMsg', 'Đang phát: bấm Dừng trước khi đổi bài.', 'err'); return; }
   const drop = $('drop');
   drop.classList.add('busy');
   try {
@@ -124,7 +129,9 @@ async function loadFile(file) {
     say('convertMsg', isSpz ? 'Đã nạp file Spectrumz.' : `Đã Convert: ${num(song.marks.length - 1)} Beat mark, file Spectrumz ${size(currentSpz().length)}.`, 'ok');
   } catch (e) {
     console.error(e);
-    say('convertMsg', `Không Convert được: ${e.message}`, 'err');
+    // decodeAudioData rejects with EncodingError on a format Chrome cannot read
+    const unreadable = e.name === 'EncodingError' || /decode audio/i.test(e.message);
+    say('convertMsg', unreadable ? 'Chrome không đọc được file này. Hãy dùng mp3, wav, flac, ogg hoặc m4a, hoặc một file .spz đã lưu.' : `Không Convert được: ${e.message}`, 'err');
   } finally {
     drop.classList.remove('busy');
   }
@@ -198,10 +205,11 @@ function showMeter() {
   $('facts').textContent = `${clock(dur)} · ${s.tempo.toFixed(1)} BPM · ${num(s.marks.length - 1)} Beat mark · ${size(bytes)}`;
   // Downbeat shifting only means something with a known Meter
   $('dbVal').textContent = s.meter ? `${s.firstDownbeat + 1}/${s.meter}` : '–';
-  $('dbPrev').disabled = $('dbNext').disabled = !s.meter;
-  const auto = s.auto.meter ? `ước lượng: ${s.auto.meter}/4, Downbeat ${s.auto.firstDownbeat + 1}` : 'ước lượng: không rõ Meter';
-  $('meterHint').textContent = s.choice === 'auto' ? auto : `${auto} (đang chọn tay)`;
-  $('danceName').textContent = `Dance: ${DANCE_NAME[showDance(s.meter)]}${s.meter ? '' : ' (không nhấn Downbeat)'}`;
+  $('dbPrev').disabled = $('dbNext').disabled = !s.meter || !!app.play;
+  const auto = s.auto.meter ? `ước lượng: ${METER_LABEL[s.auto.meter] ?? s.auto.meter}, Downbeat ${s.auto.firstDownbeat + 1}` : 'ước lượng: không rõ Meter';
+  // 6/8 and 12/8 are counted the way they are danced: fast 6/8 in two, 12/8 in four
+  $('meterHint').textContent = `${s.choice === 'auto' ? auto : `${auto} (đang chọn tay)`} · 6/8 nhanh đếm 2, 12/8 đếm 4`;
+  $('danceName').textContent = `Dance: ${danceName(s.meter)}${s.meter ? '' : ' (không nhấn Downbeat)'}`;
   drawWaveBase();
 }
 
@@ -237,7 +245,8 @@ function drawWaveBase() {
   const s = app.song, cv = $('wave');
   if (!s) return;
   const dpr = window.devicePixelRatio || 1;
-  const w = Math.max(1, Math.round(cv.clientWidth * dpr)), h = Math.round(120 * dpr);
+  // The CSS box sets the size: fixed 120 px when the page scrolls, the spare card height in the one-screen layout
+  const w = Math.max(1, Math.round(cv.clientWidth * dpr)), h = Math.max(1, Math.round((cv.clientHeight || 120) * dpr));
   cv.width = w;
   cv.height = h;
   const base = (app.waveBase ??= document.createElement('canvas'));
@@ -307,16 +316,15 @@ function drawWave(pos, sentSamples) {
 async function connect(kind) {
   // The live Link's own button does nothing; the other one switches Links
   if (app.session && app.kind === kind) return;
-  await disconnect(true);
   $('connectBoard').disabled = $('connectMock').disabled = true;
   let transport = null;
   try {
-    // Open the pipe: a granted ST port opens without the picker
+    // Open the new pipe first: a closed picker or a silent Board leaves the live Link, and its
+    // song, alone. A granted ST port opens without the picker.
     if (kind === 'board') {
       const granted = (await navigator.serial.getPorts()).filter((p) => p.getInfo().usbVendorId === 0x0483);
       say('linkMsg', 'Đang mở cổng COM ảo của ST-LINK…');
       transport = await SerialTransport.open(granted.length === 1 ? granted[0] : undefined);
-      app.serialPort = transport.port;
     } else {
       transport = new MockTransport(new MockBoard(await WorkletDac.create(MOCK_CAP)));
     }
@@ -327,8 +335,11 @@ async function connect(kind) {
     session.onLost = () => { if (app.session === session) lostLink('Mất kết nối Board: 3 s không nhận được HELLO_ACK hay STATUS.'); };
     say('linkMsg', `Đang bắt tay với ${transport.label}…`);
     const info = await session.hello();
+    // The new Link answers: only now let the old one go, then adopt the new
+    await disconnect(true);
     app.session = session;
-    showBoardInfo(transport.label, info);
+    app.serialPort = transport.port ?? null;
+    showBoardInfo(info);
     log(`Connect: ${transport.label}, firmware v${info.version}, Playout buffer ${size(info.bufferBytes)}`);
     if (info.sampleRate !== SAMPLE_RATE) say('linkMsg', `Board báo ${info.sampleRate} Hz, App gửi ${SAMPLE_RATE} Hz: nhạc sẽ sai tốc độ.`, 'err');
     else say('linkMsg', `Đã Connect: ${transport.label}.`, 'ok');
@@ -336,10 +347,15 @@ async function connect(kind) {
   } catch (e) {
     // The user closing the picker is not an error worth red text
     const cancelled = e.name === 'NotFoundError';
-    say('linkMsg', cancelled ? 'Chưa chọn cổng nào.' : `Không Connect được: ${e.message}`, cancelled ? '' : 'err');
+    // A Board that opens but stays silent runs a program without the Link (firmware not yet flashed)
+    const silent = e.code === 'NO_HELLO_ACK' && kind === 'board';
+    const kept = app.session ? ' Link đang dùng vẫn giữ nguyên.' : '';
+    const why = cancelled ? 'Chưa chọn cổng nào.'
+      : silent ? 'Board đã cắm và mở được cổng, nhưng không trả lời HELLO: chương trình đang chạy trên Board chưa hỗ trợ Link Spectrumz.'
+      : `Không Connect được: ${e.message}.`;
+    say('linkMsg', why + kept, cancelled ? '' : 'err');
     if (!cancelled) log(`Connect lỗi: ${e.message}`, 'err');
     await transport?.close();
-    app.serialPort = null;
   } finally {
     $('connectBoard').disabled = !SerialTransport.supported();
     $('connectMock').disabled = false;
@@ -361,26 +377,28 @@ function showLink(kind) {
     seg.firstElementChild.setAttribute('aria-pressed', String(live));
   }
   $('connectBoard').classList.toggle('primary', kind === null);
+  // A live Link is Ready (HELLO_ACK); none is Begin
+  app.scene.go(kind ? SCENE.READY : SCENE.BEGIN, performance.now());
 }
 
 /**
- * Lists the HELLO_ACK fields.
- * @param {string} label transport name
+ * Lists the HELLO_ACK fields; the Link's name is already in the status line above.
  * @param {{version: number, bufferBytes: number, sampleRate: number}} info HELLO_ACK
  */
-function showBoardInfo(label, info) {
+function showBoardInfo(info) {
   const dl = $('boardInfo');
   const rows = [
-    ['Link', label],
     ['Firmware', `v${info.version}`],
     ['Playout buffer', `${size(info.bufferBytes)} · ${(info.bufferBytes / 2 / info.sampleRate).toFixed(2)} s`],
     ['Tần số mẫu', `${num(info.sampleRate)} Hz`],
   ];
-  dl.replaceChildren(...rows.flatMap(([k, v]) => {
-    const dt = document.createElement('dt'), dd = document.createElement('dd');
+  // One <div> per pair, so a pair wraps to the next line whole
+  dl.replaceChildren(...rows.map(([k, v]) => {
+    const pair = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd');
     dt.textContent = k;
     dd.textContent = v;
-    return [dt, dd];
+    pair.append(dt, dd);
+    return pair;
   }));
   dl.hidden = false;
 }
@@ -402,6 +420,7 @@ async function disconnect(quiet = false) {
   }
   showLink(null);
   $('boardInfo').hidden = true;
+  resetStats();
   if (!quiet) say('linkMsg', 'Đã ngắt Link.');
   updatePlayButtons();
 }
@@ -419,6 +438,7 @@ function lostLink(why) {
   s?.close().catch(() => {});
   showLink(null);
   $('boardInfo').hidden = true;
+  resetStats();
   say('linkMsg', why, 'err');
   log(why, 'err');
   updatePlayButtons();
@@ -430,6 +450,17 @@ function lostLink(why) {
 function updatePlayButtons() {
   $('playBtn').disabled = !(app.song && app.session) || !!app.play;
   $('stopBtn').disabled = !app.play;
+  // The Board dances the Meter and Downbeat it got in START, so both wait for the next Play
+  const playing = !!app.play;
+  $('meter').disabled = playing;
+  $('dbPrev').disabled = $('dbNext').disabled = playing || !app.song?.meter;
+  $('meter').title = playing ? 'Đổi được sau khi dừng: Board đang nhảy theo Meter đã gửi.' : '';
+}
+
+/** Clears the Play stats, so a closed Link leaves nothing stale on screen. */
+function resetStats() {
+  for (const id of ['stState', 'stPos', 'stBuf', 'stCredit', 'stSent', 'stUnder', 'stCrc']) $(id).textContent = '–';
+  $('stBufBar').style.width = '0%';
 }
 
 /** Play: streams the current Spectrumz file and waits until the Board is done. */
@@ -440,6 +471,8 @@ async function play() {
   // The LCD copy follows the Beat map the Board received with this Play
   app.map = { marks: s.marks, sampleRate: s.sampleRate, meter: s.meter, firstDownbeat: s.firstDownbeat };
   app.locator = new BeatLocator(app.map);
+  // Nạp: the Board enters the Hole at START
+  app.scene.go(SCENE.HOLE, performance.now());
   updatePlayButtons();
   say('playMsg', 'Đang gửi START và Beat map, rồi nạp Playout buffer…');
   app.playMsgLoading = true;
@@ -456,6 +489,8 @@ async function play() {
     if (!stopped) log(`Play lỗi: ${e.message}`, 'err');
   } finally {
     app.play = null;
+    // STOP or done: back to Ready while the Link lives
+    app.scene.go(app.session ? SCENE.READY : SCENE.BEGIN, performance.now());
     updatePlayButtons();
   }
 }
@@ -468,8 +503,11 @@ async function stop() {
 
 /* ------------------------------------------------------------ live view */
 
-/** Per animation frame: stats, the waveform cursors, and the LCD copy. */
-function frame() {
+/**
+ * Per animation frame: stats, the waveform cursors, and the LCD copy.
+ * @param {number} now rAF timestamp, ms
+ */
+function frame(now) {
   requestAnimationFrame(frame);
   const session = app.session, st = session?.status;
   // Play position counts only while the Board is sounding this song
@@ -477,7 +515,10 @@ function frame() {
   if (live && app.playMsgLoading) { app.playMsgLoading = false; say('playMsg', 'Board đang phát; mèo nhảy theo Play position Board báo về.'); }
   const pos = live ? st.playPos : null;
   const p = pos != null && app.locator ? app.locator.locate(pos) : null;
-  app.lcd.update(p, app.play ? app.map.meter : app.song?.meter ?? 4);
+  // The Hole releases into Dance at max(START + 3 s, state playing); its arc follows the last STATUS
+  app.scene.release(live, now);
+  const arcQ16 = sceneRingQ16(Math.floor(now - app.scene.since), st?.buffered ?? 0, session?.info?.bufferBytes ?? 0);
+  app.lcd.draw(app.scene, now, { p, meter: app.play ? app.map.meter : app.song?.meter ?? 4, arcQ16 });
   drawWave(pos, app.play && session ? session.sent / 2 : 0);
   // Stats from the last STATUS
   if (!st || !session) return;
@@ -511,6 +552,8 @@ async function checkBeats(file) {
   badge.textContent = `F = ${r.f.toFixed(3)} · ${pass ? 'đạt' : 'chưa đạt'}`;
   const txt = document.createElement('span');
   txt.textContent = `precision ${r.precision.toFixed(3)}, recall ${r.recall.toFixed(3)}; ${r.hits} khớp trên ${est.length} Beat mark và ${ref.times.length} nhịp đáp án (đọc theo ${ref.unit}), cửa sổ ±${TOLERANCE_S * 1000} ms.`;
+  // A short window shows one line of it; the whole text stays on hover
+  txt.title = txt.textContent;
   $('checkOut').append(badge, txt);
 }
 
@@ -518,6 +561,8 @@ async function checkBeats(file) {
 
 /** Hooks every control, loads the art, and starts the frame loop. */
 function init() {
+  // Chrome reports plugging only for ports already granted, so a first-time user needs the picker
+  if (SerialTransport.supported()) say('linkMsg', 'Lần đầu: bấm Kết nối Board, rồi chọn “STM32 STLink” trong hộp chọn cổng của Chrome.');
   checkSupport();
   // Source file: picker and drag and drop
   $('file').addEventListener('change', (e) => e.target.files[0] && loadFile(e.target.files[0]));
@@ -552,7 +597,8 @@ function init() {
     navigator.serial.addEventListener('disconnect', (e) => { if (e.target === app.serialPort) lostLink('Board đã rút cáp: Link mất.'); });
     navigator.serial.addEventListener('connect', () => { if (!app.session) say('linkMsg', 'Một Board vừa cắm vào: bấm Kết nối Board.'); });
   }
-  window.addEventListener('resize', () => drawWaveBase());
+  // Redraw the waveform whenever its box changes: window resize, or the one-screen layout handing it more height
+  new ResizeObserver(() => drawWaveBase()).observe($('wave'));
   // The cat comes from Src/art/damdam.h, the same file the firmware compiles
   loadArt()
     .then((art) => app.lcd.setArt(art))

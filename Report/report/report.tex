@@ -40,7 +40,7 @@ Bất biến $w - r \le C$ chặn tràn Playout buffer ngay cả khi STATUS th�
 
 \textbf{Pha nhịp và luật lật khung số nguyên.} Board tra Play position $n = r - 2H + d$ (với $d = (2H - \text{NDTR}) \bmod H$ là số mẫu DMA đã đọc trong nửa hiện tại) trong Beat map, tìm hai Beat mark bao quanh $b_i \le n < b_{i+1}$, đặt $\text{span} = b_{i+1} - b_i$ và $\text{into} = n - b_i$:
 \[ \varphi = \frac{\text{into}}{\text{span}}, \qquad k = \left\lceil \frac{f\cdot\text{span}}{f_s} \right\rceil, \qquad j = \left\lfloor \frac{\text{into}\cdot k}{\text{span}} \right\rfloor, \qquad f = 6~\text{Hz}. \]
-Ở tempo $B \le 180$ nhịp/phút, tốc độ lật $R_{\text{Flip}} = kB/60$ thỏa $f \le R_{\text{Flip}} < f + B/60$, tức từ 6 tới dưới 9 Flip/s; lần lật $j = 0$ luôn trùng đầu nhịp. Phép tính thuần số nguyên giúp Board, bản xem trước PC và App vẽ ra cùng một khung hình, còn khi Underrun thì $n$ đứng yên nên \damdam{} dừng cùng tiếng nhạc.
+Ở tempo $B \le 180$ nhịp/phút, tốc độ lật $R_{\text{Flip}} = kB/60$ thỏa $f \le R_{\text{Flip}} < f + B/60$, tức từ 6 tới dưới 9 Flip/s; lần lật $j = 0$ luôn trùng đầu nhịp. Phép tính thuần số nguyên giúp Board, bản xem trước PC và App vẽ ra cùng một khung hình, còn khi Underrun thì $n$ đứng yên nên \damdam{} dừng cùng tiếng nhạc, và từ 1.2~s trở lên thì sững lại, lườm.
 
 \section{Giải pháp: Phân tích và Thiết kế}
 \textbf{Phân tích ranh giới và ngân sách.} App trên Chrome dùng Web Audio API giải mã nhạc, nhân đôi mẫu lên 44.1~kHz khi gọi \texttt{web-audio-beat-detector} 8.2.39 (tránh bước nhảy phân số ở 22.05~kHz) để rải Beat map từ hai phía \cite{w3c:webaudio,npm:wabd}. Trên Board STM32F429I-DISC1 (180~MHz, 192~KB SRAM + 64~KB CCM, 8~MB SDRAM) \cite{st:um1670}, Playout buffer 64~KB nằm trọn trong CCM (do chỉ CPU truy cập), giữ sạch SRAM chính cho đệm DMA và ngăn xếp FreeRTOS (chưa đo từ file \texttt{.map}); TouchGFX dùng 300~KB đệm đôi RGB565 trong SDRAM ($< 4\%$).
@@ -52,7 +52,7 @@ Bất biến $w - r \le C$ chặn tràn Playout buffer ngay cả khi STATUS th�
 \caption{Kiến trúc ba tầng của Spectrumz: nét liền là luồng dữ liệu, nét đứt là STATUS báo ngược về App.}\label{fig:arch}
 \end{figure}
 
-\textbf{Thiết kế lõi C11 và \damdam{} hai lớp.} Toàn bộ logic nằm trong \texttt{Src/core/} bằng C11 thuần không gọi HAL (\texttt{link}, \texttt{player}, \texttt{beat}, \texttt{show}, \texttt{scene}), dùng chung cho Board, bản PC SDL2 và test đơn vị. \damdam{} là pixel art $64 \times 72$ phóng 3 lần ($192 \times 216$), gồm hai lớp đầu--thân chồng 14 hàng ở cổ; \texttt{show\_rig} kẹp độ lệch để cổ không bao giờ hở, \texttt{show\_place} dời cả hai ảnh nửa độ nghiêng thân trên TouchGFX, \texttt{show\_shadow} tính bóng elip và \texttt{scene} quản lý bốn trạng thái hiển thị (\texttt{Begin/Ready/Hole/Dance}). Meter chọn một trong ba điệu nhảy: Vô Tư ($M = 2$), Du Dương ($M = 3$) và Hào Hứng ($M = 4$, Hình~\ref{fig:cat}); người dùng chọn Meter trong App trong khi ước lượng tự động $< 200$~Hz đang hoàn thiện.
+\textbf{Thiết kế lõi C11 và \damdam{} hai lớp.} Toàn bộ logic nằm trong \texttt{Src/core/} bằng C11 thuần không gọi HAL (\texttt{link}, \texttt{player}, \texttt{beat}, \texttt{show}, \texttt{scene}), dùng chung cho Board, bản PC SDL2 và test đơn vị. \damdam{} là pixel art $64 \times 72$ vẽ ở cỡ 2.7 lần ($172 \times 194$), gồm hai lớp đầu--thân chồng 14 hàng ở cổ; \texttt{show\_rig} kẹp độ lệch để cổ không bao giờ hở, \texttt{show\_place} dời cả hai ảnh nửa độ nghiêng thân trên TouchGFX, \texttt{show\_shadow} tính bóng elip và \texttt{scene} quản lý bốn trạng thái hiển thị (\texttt{Begin/Ready/Hole/Dance}). Meter quyết định điệu nhảy, mỗi nhịp trong ô là một nút tư thế nối bằng đường Bézier: Vô Tư ($M = 2$), Du Dương ($M = 3$), Hào Hứng ($M = 4$, Hình~\ref{fig:cat}), còn $M = 5, 6, 7$ ghép từ nhóm 2 và 3; người dùng chọn Meter trong App trong khi ước lượng tự động $< 200$~Hz đang hoàn thiện.
 
 \begin{figure}[H]\centering
 \includegraphics[width=0.90\linewidth]{damdam-bar.png}
@@ -60,17 +60,17 @@ Bất biến $w - r \le C$ chặn tràn Playout buffer ngay cả khi STATUS th�
 \end{figure}
 
 \section{Triển khai và kiểm chứng}
-\textbf{Cấu hình phần cứng và firmware.} Firmware dựng từ template TouchGFX STM32F429I-DISCO Rev E và cấu hình thêm bằng CubeMX theo Chương 3--6 của học phần \cite{it4210:ch3,it4210:ch4,it4210:ch5,it4210:ch6}: USART1 (PA9/PA10) nhận DMA vòng; TIM7 ($f_{\text{TIM}} = 90$~MHz, $A + 1 = 4{,}082$) kích DAC kênh 2 trên PA5 qua DMA vòng $2H = 512$ mẫu (hạn chót callback 11.6~ms, mẫu 12 bit $d = (v + 32768) \gg 4$ cho SNR $\approx 74$~dB); TIM6 làm nguồn thời gian HAL vì FreeRTOS giữ SysTick; hai luồng CMSIS-OS2 cho Link và TouchGFX. Trên kit, nút \texttt{USER} (\texttt{PA0}, F7) đổi vòng tròn 3 Dance (20/20 lần bấm, $\le 100$~ms), còn cảm biến Gyro \texttt{SPI5} (F8) qua tích phân suy giảm kèm deadzone nghiêng thân mèo theo kit ($\le 100$~ms, 0 trôi trong 60~s yên). Mạch âm thanh sau chân P2-21 (PA5) chưa chốt: nối thẳng hay qua lọc RC sẽ quyết định sau khi nghe và đo ở bàn thử. Chân 5~V của kit chỉ cấp dưới 100~mA cho mạch ngoài (UM1670, mục 7.4); nếu vượt, nhóm giới hạn âm lượng hoặc cấp nguồn rời và phát biểu lại N5.
+\textbf{Cấu hình phần cứng và firmware.} Firmware dựng từ template TouchGFX STM32F429I-DISCO Rev E và cấu hình thêm bằng CubeMX theo Chương 3--6 của học phần \cite{it4210:ch3,it4210:ch4,it4210:ch5,it4210:ch6}: USART1 (PA9/PA10) nhận DMA vòng; TIM7 ($f_{\text{TIM}} = 90$~MHz, $A + 1 = 4{,}082$) kích DAC kênh 2 trên PA5 qua DMA vòng $2H = 512$ mẫu (hạn chót callback 11.6~ms, mẫu 12 bit $d = (v + 32768) \gg 4$ cho SNR $\approx 74$~dB); TIM6 làm nguồn thời gian HAL vì FreeRTOS giữ SysTick; hai luồng CMSIS-OS2 cho Link và TouchGFX. Trên kit, nút \texttt{USER} (\texttt{PA0}, F7) tạm dừng hoặc phát tiếp bài (20 lần bấm: 10 dừng, 10 phát tiếp, $\le 100$~ms), còn cảm biến Gyro \texttt{SPI5} (F8) qua tích phân suy giảm kèm deadzone nghiêng thân mèo theo kit ($\le 100$~ms, 0 trôi trong 60~s yên). Mạch âm thanh sau chân P2-21 (PA5) chưa chốt: nối thẳng hay qua lọc RC sẽ quyết định sau khi nghe và đo ở bàn thử. Chân 5~V của kit chỉ cấp dưới 100~mA cho mạch ngoài (UM1670, mục 7.4); nếu vượt, nhóm giới hạn âm lượng hoặc cấp nguồn rời và phát biểu lại N5.
 
 \textbf{Kiểm chứng tự động và tiêu chí nghiệm thu.} Bảng~\ref{tab:tests} ghi nhận các tầng kiểm thử đã qua ngày \docdate, và Bảng~\ref{tab:goal} tổng hợp sáu tiêu chí nghiệm thu N1--N6. Phép đối chiếu JS--C là chốt chặn đảm bảo bản xem trước trên App khớp tuyệt đối từng khung hình với Board.
 
 \begin{table}[H]\centering\footnotesize\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{0.95}\caption{Các tầng kiểm thử đã chạy ngày \docdate}\label{tab:tests}
 \begin{tabularx}{\textwidth}{L{3.2cm}YL{2.5cm}}
 \toprule\hrow \hd{Phép thử} & \hd{Phạm vi kiểm chứng} & \hd{Kết quả}\\\midrule
-\texttt{test\_link}, \texttt{test\_core}, \texttt{test\_scene} & CRC \texttt{0x29B1}; tách khung; đệm không tràn dưới Credit; $k$, $j$ đúng từng mẫu; tua; Dance giữ cổ liền; 4 Scene và vòng nạp Q0.16 & \okmark{} 14 ca (3+6+5)\\
-\srow Test Node của App & khung, file, vòng đệm, luật chờ 3~s, F-measure; đối chiếu mã băm JS--C; phát, dừng và mất Link qua Board ảo & \okmark{} 28 test (cục bộ)\\
-CI GitHub Actions & dựng sạch và 14 ca test C trên Windows; biên dịch lõi Cortex-M4F với \texttt{-Werror}; 28 test Node của App & \pendmark{} 2/3 xanh (\texttt{app} treo)\\
-\srow Board, first light & firmware HAL thử nghiệm vẽ mèo bằng BSP/LTDC L8 trên Board thật; kiểm bộ nhớ khung qua SWD (27{,}340~B) & \pendmark{} cục bộ\\
+\texttt{test\_link}, \texttt{test\_core}, \texttt{test\_scene}, \texttt{test\_input} & CRC \texttt{0x29B1}; tách khung; đệm không tràn dưới Credit; $k$, $j$ đúng từng mẫu; tua; Dance giữ cổ liền; 4 Scene và vòng nạp Q0.16; nút, độ nghiêng, luật 1.2~s & \okmark{} 40 ca (3+12+6+19)\\
+\srow Test Node của App & khung, file, vòng đệm, luật chờ 3~s, F-measure; đối chiếu mã băm JS--C; phát, dừng và mất Link qua Board ảo & \okmark{} 39 test\\
+CI GitHub Actions & dựng sạch và 40 ca test C trên Windows; biên dịch lõi Cortex-M4F với \texttt{-Werror}; 39 test Node của App & \okmark{} 3/3 xanh\\
+\srow Board, demo UC1 & bốn Scene và các Dance với bài nhịp gõ không tiếng trên Board thật; ít nhất 6.000 Flip/s ở Meter 2 tới 7, sót 0/452 & \okmark{} đạt\\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -81,7 +81,7 @@ CI GitHub Actions & dựng sạch và 14 ca test C trên Windows; biên dịch l
 N1 Bám nhịp & F-measure $\ge 0.80$ trong $\pm 70$~ms (bộ bài chuẩn) & \pendmark{} công cụ chấm xong\\
 \srow N2 Liền mạch & 0 Underrun trong 10 phút phát & \okmark{} Board ảo; \pendmark{} Board\\
 N3 Khớp hình, tiếng & lệch trong $\pm 40$~ms, quay 240 fps (gồm $\approx 16$~ms LCD) & \pendmark{} Board\\
-\srow N4 Mượt & $\ge 6$ Flip/s ở mọi tempo & \okmark{} lõi; \pendmark{} Board\\
+\srow N4 Mượt & $\ge 6$ Flip/s ở mọi tempo & \okmark{} lõi; \okmark{} Board (demo nhịp gõ, 6.000)\\
 N5 Một cáp & một cáp USB cấp nguồn, nạp và chở nhạc & \okmark{} theo thiết kế\\
 \srow N6 Khởi phát & tiếng ra 3~s sau Play, không quá 3.5~s & \okmark{} đệm đầy 0.72~s; \pendmark{} đo\\
 \bottomrule
@@ -89,7 +89,7 @@ N5 Một cáp & một cáp USB cấp nguồn, nạp và chở nhạc & \okmark{}
 \end{table}
 
 \section{Kết luận}
-Spectrumz chứng minh kiến trúc chia việc theo hạn chót giúp tối giản xử lý tín hiệu trên vi điều khiển mà vẫn giữ trọn phần nhúng cốt lõi (DMA vòng, cấp Credit, FreeRTOS, TouchGFX và đồng bộ hình--tiếng số nguyên). Tới ngày \docdate, App đã vận hành trên GitHub Pages cùng Board ảo, lõi C11 (14 ca) và 28 test App cục bộ đều qua, CI xanh hai job C/ARM (job \texttt{app} đang sửa treo \texttt{stream.test.mjs}), và kit thật đã hiển thị được mèo lần đầu. Hai rủi ro lớn nhất tới buổi vấn đáp là hoàn thiện firmware phát tiếng (USART1/DAC DMA) và ghép TouchGFX Designer; nhóm dựng phần âm thanh trên nền HAL trước rồi tích hợp vào TouchGFX, đồng thời giữ Board ảo làm phương án dự phòng và USB CDC (0.8~MB/s) làm lộ trình mở rộng băng thông mà không đổi giao thức.
+Spectrumz chứng minh kiến trúc chia việc theo hạn chót giúp tối giản xử lý tín hiệu trên vi điều khiển mà vẫn giữ trọn phần nhúng cốt lõi (DMA vòng, cấp Credit, FreeRTOS, TouchGFX và đồng bộ hình--tiếng số nguyên). Tới ngày \docdate, App đã vận hành trên GitHub Pages cùng Board ảo, lõi C11 (40 ca) và 39 test App đều qua, CI xanh cả ba job, và kit thật đã chạy trọn bốn Scene với bài nhịp gõ không tiếng. Hai rủi ro lớn nhất tới buổi vấn đáp là hoàn thiện firmware phát tiếng (USART1/DAC DMA) và ghép TouchGFX Designer; nhóm dựng phần âm thanh trên nền HAL trước rồi tích hợp vào TouchGFX, đồng thời giữ Board ảo làm phương án dự phòng và USB CDC (0.8~MB/s) làm lộ trình mở rộng băng thông mà không đổi giao thức.
 
 \input{../common/refs}
 

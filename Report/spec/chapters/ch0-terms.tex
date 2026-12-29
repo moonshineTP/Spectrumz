@@ -13,11 +13,11 @@ Link & & cáp ST-LINK và cổng COM ảo của nó, chở dòng dữ liệu t�
 PCM & $f_s$ & âm thanh số chưa nén: mẫu 16 bit có dấu, một kênh, tần số lấy mẫu $f_s = 22{,}050$~Hz\\
 \srow Beat map, Beat mark & $b_i$ & danh sách chỉ số mẫu PCM nơi mỗi nhịp bắt đầu, App tính cho cả bài trước khi phát\\
 Tempo & $B$ & số nhịp mỗi phút\\
-\srow Meter, Downbeat & $M$ & số nhịp trong một ô nhịp (2, 3 hoặc 4); Downbeat là nhịp đầu ô\\
+\srow Meter, Downbeat & $M$ & số nhịp trong một ô nhịp (từ 2 tới 7); Downbeat là nhịp đầu ô\\
 Play position & $n$ & chỉ số mẫu đang phát ra loa ($n = r - 2H + d$, với $r$ là số mẫu rời Playout buffer và $d$ là số mẫu DMA đã đọc trong nửa hiện tại)\\
 \srow Beat phase & $\varphi$ & vị trí của $n$ bên trong nhịp hiện tại, từ 0 tới 1\\
 Flip & $f$, $k$, $j$ & một lần đổi khung hình của Dam Dam; ít nhất $f = 6$ Flip mỗi giây, $k$ Flip mỗi nhịp, đánh số $j$\\
-\srow Dance & & điệu nhảy cho cả bài, chọn theo Meter: Vô Tư ($M=2$), Du Dương ($M=3$), Hào Hứng ($M=4$)\\
+\srow Dance & & điệu nhảy lặp theo từng ô nhịp, do Meter quyết định: Vô Tư ($M=2$), Du Dương ($M=3$), Hào Hứng ($M=4$); $M=5, 6, 7$ ghép từ nhóm 2 và 3\\
 Scene & & bốn màn hình đồng bộ giữa App và Board: \texttt{Begin} (chờ nối), \texttt{Ready} (chờ bài), \texttt{Hole} (nạp 3~s), \texttt{Dance} (đang phát)\\
 \srow Playout buffer & $C$ & vòng đệm trong RAM của Board giữ PCM đã tới mà chưa phát, $C$ mẫu\\
 Credit & $K$ & tổng số byte PCM, tính từ lúc bắt đầu bài, mà Board còn nhận được lúc này\\
