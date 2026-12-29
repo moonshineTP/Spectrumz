@@ -5,9 +5,9 @@
 #include "demo.h"
 
 #ifdef DEMO_MEASURE
-const demo_song_t demo_songs[DEMO_SONGS] = {{2, 120}, {3, 60}, {4, 180}};
+const demo_song_t demo_songs[DEMO_SONGS] = {{2, 120}, {3, 60}, {4, 180}, {5, 100}, {6, 120}, {7, 105}};
 #else
-const demo_song_t demo_songs[DEMO_SONGS] = {{2, 100}, {3, 90}, {4, 120}};
+const demo_song_t demo_songs[DEMO_SONGS] = {{2, 100}, {3, 90}, {4, 120}, {5, 100}, {6, 150}, {7, 140}};
 #endif
 
 /** One line of the script: how long a scene stays, and the event that then ends it. */

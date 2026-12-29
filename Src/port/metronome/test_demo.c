@@ -75,8 +75,8 @@ static void test_script(uint32_t start_ms, uint32_t step_ms)
     demo_start(&d, start_ms);
     uint32_t entered = 0, songs = 0, flips = 0;
     scene_t was = SCENE_BEGIN;
-    /* Four songs: one full round and the wrap to the first. */
-    for (uint32_t t = 0; songs < 4; t += step_ms) {
+    /* One full round of songs and the wrap to the first. */
+    for (uint32_t t = 0; songs < DEMO_SONGS + 1; t += step_ms) {
         if (demo_tick(&d, start_ms + t)) {
             /* A scene, or a song of the hold build, lasts its planned time, within one step. */
             check(t - entered + step_ms > STAY[was] && t - entered < STAY[was] + 2 * step_ms,

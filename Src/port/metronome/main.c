@@ -1,6 +1,6 @@
 /**
  * @file main.c
- * @brief UC1 demo for the STM32F429I-DISC1: the four Scenes and the three Dances, alone on the
+ * @brief UC1 demo for the STM32F429I-DISC1: the four Scenes and the Dances, alone on the
  *        Board, driven by a script and a silent metronome (demo.h) instead of the App.
  *
  * The BSP starts SDRAM, the ILI9341 and the LTDC. Scenes are drawn in L8; each new frame is
@@ -199,6 +199,7 @@ int main(void)
     uint32_t presses = 0, waiting_ms = 0;
     bool waiting = false;        /* an input the panel does not show yet, since waiting_ms */
     show_in_t in = {0};          /* what the Dance is drawn with */
+    show_in_t shown = {0};       /* what it was drawn with last */
     stall_t stall = {0};
     uint32_t last = HAL_GetTick();
     for (;;) {
@@ -227,23 +228,28 @@ int main(void)
             shown_at = now; /* a Flip held by a pause is not a slow Flip */
             io_beat(false);
         }
-        /* A song that stands still for 1.2 s makes the cat go stiff and glare. The real Board
-         * will say the same of an empty Playout buffer (UC3); here only a pause can cause it. */
-        in.stall = stall_step(&stall, demo.scene == SCENE_DANCE && demo.paused, now - last);
+        /* A song that stands still brings the cat down after 1.0 s and makes it glare at 1.2 s. The
+         * real Board will say the same of an empty Playout buffer (UC3); here only a pause can. */
+        const uint8_t fall = stall_step(&stall, demo.scene == SCENE_DANCE && demo.paused, now - last);
         last = now;
         demo_stats.paused = demo.paused;
-        demo_stats.stalled = in.stall;
-        /* The tilt moves a hundred times a second; it is taken over at the pace of the frames. */
+        /* Tilt and fall move a hundred times a second and more; they are taken over at the pace of
+         * the frames. */
         if (now - drawn >= FRAME_MS) {
+            in.stall = fall;
             in.lean = kit.lean;
             in.panic = kit.panic;
         }
+        demo_stats.stalled = in.stall == STALL_DONE;
         if (demo.scene != SCENE_DANCE || in.stall)
             waiting = false; /* nothing leans here: the tilt is not late, it is not wanted */
         else if (kit.changed && !waiting) {
             waiting = true;
             waiting_ms = kit.change_ms;
         }
+        /* A trembling hand can bring the lean back before a frame took it: then none is owed. */
+        if (kit.lean == shown.lean && kit.panic == shown.panic)
+            waiting = false;
         demo_stats.gyro_ready = io_gyro_ready();
         demo_stats.gyro_reads = io_gyro_reads();
         demo_stats.presses = kit.presses;
@@ -273,6 +279,7 @@ int main(void)
         present((uint32_t)fbs[back]);
         back ^= 1u;
         drawn = now;
+        shown = in;
 
         /* Count what the panel shows now, and blink the green LED on the first Flip of a beat. */
         const uint32_t part = demo.scene == SCENE_DANCE && !open_dance ? PART_OPENING : demo.scene;
