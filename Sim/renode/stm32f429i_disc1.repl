@@ -9,6 +9,14 @@
 
 using "platforms/cpus/stm32f429.repl"
 
+// SysTick runs on HCLK. The stock stm32f4.repl clocks it at 72 MHz, but DISC1
+// firmware runs HCLK at 180 MHz (HSE 8 MHz, PLLN 360, PLLP 2), so HAL_InitTick
+// loads 179,999 and each HAL millisecond took 2.5 virtual ones (uwTick = 799
+// after 2 virtual seconds). Overriding the stock entry puts it back to 1:1:
+// verified 29-12-2026 with the BSP example, uwTick = 2,000 at 2 s and 3,000 at 3 s.
+nvic:
+    systickFrequency: 180000000
+
 // SDRAM bank 2 (IS42S16400J, 64 Mbit = 8 MB). BSP framebuffers start here
 // (LCD_FRAME_BUFFER = 0xD0000000); the base memoryBank1 stops at 0xCFFFFFFF.
 sdram: Memory.MappedMemory @ sysbus 0xD0000000

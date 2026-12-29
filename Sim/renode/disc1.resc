@@ -14,6 +14,11 @@ machine LoadPlatformDescription $ORIGIN/stm32f429i_disc1.repl
 # SPI5 has no ILI9341 behind it, so every panel command would log a warning.
 logLevel 3 spi5
 
+# Renode 1.17.1's STM32LTDC has neither L8 nor CLUT: an L8 layer logs
+# "Unsupported output format L8" and the CPU thread dies on the layer write.
+# Give the LTDC RGB565 (TouchGFX's format, IT4210 ch.6) or ARGB8888; to keep an
+# L8 scene, draw it into an SRAM canvas and expand it through show_palette.
+# Found 29-12-2026 by the Board session on its Begin/Ready scenes.
 ltdc FramesPerVirtualSecond 100
 showAnalyzer ltdc
 
