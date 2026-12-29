@@ -94,7 +94,9 @@ bash Report/build.sh
 
 ## SƠ ĐỒ SCHEMATIC
 
-![Sơ đồ đấu nối kit STM32F429I-DISC1, mạch khuếch đại và loa thụ động](docs/assets/spectrumz-schematic.svg)
+<p align="left">
+  <img src="docs/assets/spectrumz-schematic.svg" alt="Sơ đồ đấu nối kit STM32F429I-DISC1, mạch khuếch đại và loa thụ động" width="838"/>
+</p>
 
 Tín hiệu âm thanh lấy ở chân `P2-21` (`PA5`). Chân `P2-22` ngay cạnh là `PA4`, đường VSYNC của LCD, nên phải đếm chân trước khi cắm. Nguồn `5 V` ở `P1-1` và `P1-2`; mass ở `P1-63`, `P1-64`, `P2-11`, `P2-29` và `P2-63` theo UM1670 Rev 6, Bảng 7.
 
