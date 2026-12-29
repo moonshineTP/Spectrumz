@@ -9,7 +9,9 @@ split into two overlapping layers instead of one image cut at the neck:
   * the body layer (canvas rows BODY_Y..71) is filled up behind the head.
 The renderer draws the body, then the head, so the head can move SLACK_X pixels
 sideways and SLACK_Y pixels up against the body without a gap at the neck.
-Writes Src/art/damdam.h; --preview also renders a strip of head offsets to check that.
+A back view (tabby cap and ringed tail seen from behind) keeps both silhouettes, so
+either head pairs with either body. Writes Src/art/damdam.h; --preview renders each
+pairing at the head's slack offsets to check the neck, --png the TouchGFX images.
 """
 import argparse
 import pathlib
@@ -284,6 +286,97 @@ def build_body():
     return body
 
 
+# --------------------------------------------------------------------------- back view
+# Dam Dam is a "van" bicolour: tabby cap and tail, white everywhere else. The back
+# view keeps both front silhouettes exactly (same ears, skull, ruff, torso and feet),
+# so the back body pairs with the front head too (Ready: a look over the shoulder),
+# and the same slack keeps the neck closed in every pairing.
+TAIL_PATH = [  # centre line of the tail, base to tip: a "?" curling up the right side
+    (32, 62), (35, 62), (38, 61), (41, 60), (44, 59), (47, 58), (50, 56), (52, 54),
+    (53, 52), (54, 50), (54, 48), (53, 46), (51, 45), (49, 45), (48, 46), (48, 48),
+]
+
+
+def build_head_back():
+    """Back-view head layer: the front head's silhouette, seen from behind.
+
+    Returns:
+        dict (x, y) -> palette name on the full canvas.
+    """
+    head = {}
+
+    # Ears from behind: the same triangles, the back of each ear in tabby shade
+    paint(head, mirror(triangle((13, 1), (10, 19), (27, 11))), "g")
+    paint(head, mirror(triangle((14, 5), (13, 16), (23, 12))), "G")
+
+    # Skull: the same superellipse and shading as the front
+    skull = smooth(superellipse(CX, 26, 21.5, 16.5, p=2.4))
+    paint(head, skull, "g")
+    recolor(head, {(x, y) for x, y in skull if y < 15}, "h", "g")
+    recolor(head, {(x, y) for x, y in skull if y > 31 and abs(x - CX) > 13}, "G", "g")
+
+    # Tabby lines running down the back of the head toward the nape
+    paint(head, {(x, y) for x in (31, 32) for y in (*range(11, 18), *range(20, 26), *range(28, 33))}, "s")
+    paint(head, mirror({(25, y) for y in range(13, 19)} | {(24, y) for y in range(20, 25)} | {(24, y) for y in range(27, 31)}), "s")
+    paint(head, mirror({(14, 22), (15, 22), (16, 22), (13, 27), (14, 27), (15, 27)}), "s")
+
+    # The cap ends at the nape: white fur curves up into the tabby from the neck
+    nape = superellipse(CX, 45, 10.5, 7.5) & skull
+    paint(head, nape, "w")
+    recolor(head, {(x, y - 1) for x, y in edge_of(nape) if (x, y - 1) not in nape}, "G", "g")
+
+    # Ruff from behind: the same V-tufts, white like the body
+    bottom = dict(zip(range(15, 32), (41, 42, 43, 44, 43, 43, 44, 45, 46, 45, 45, 46, 47, 46, 46, 47, 48)))
+    ruff = mirror({(x, y) for x, b in bottom.items() for y in range(36, b + 1)}) - skull
+    paint(head, ruff, "w")
+    recolor(head, {(x, y) for x, y in ruff if (x, y + 1) not in ruff}, "c", "w")
+    recolor(head, {(x, y + 1) for x, y in edge_of(skull) if y >= 38}, "c", "w")
+
+    outline(head, soft_from=40)
+    return head
+
+
+def build_body_back():
+    """Back-view body layer: the front torso and feet seen from behind, plus the tail.
+
+    Returns:
+        dict (x, y) -> palette name on the full canvas.
+    """
+    body = {}
+
+    # Torso and shading exactly as the front, so the silhouette and the slack match
+    torso = smooth({(x, y) for x, y in superellipse(CX, 53, 18.5, 17, p=2.3) if y >= BODY_Y + 1})
+    paint(body, torso, "w")
+    recolor(body, {(x, y) for x, y in torso if abs(x - CX) > 13 and y > 48}, "c", "w")
+    recolor(body, {(x, y) for x, y in torso if y > 64}, "c", "w")
+    recolor(body, {(x, y) for x, y in torso if y > 66 and abs(x - CX) < 6}, "C", "wc")
+
+    # Back modelling: shoulder blades and a soft spine line
+    paint(body, mirror({(24, 46), (25, 45), (26, 45), (27, 46)}), "c")
+    paint(body, {(31, y) for y in range(48, 62, 2)} | {(32, y) for y in range(49, 62, 2)}, "c")
+
+    # Heels: the same feet, with a soft line where they meet the torso
+    feet = mirror(superellipse(24.5, 67.8, 5.5, 2.6))
+    paint(body, feet, "w")
+    paint(body, edge_of(feet) & torso, "C")
+
+    # Tail: a 3-pixel tabby stroke along TAIL_PATH, ringed, with a dark tip
+    tail = set()
+    for cx, cy in TAIL_PATH:
+        tail |= {(cx + dx, cy + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if abs(dx) + abs(dy) < 2}
+    paint(body, tail, "g")
+    for cx, cy in TAIL_PATH[3::4]:
+        recolor(body, {(cx + dx, cy + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1)}, "s", "g")
+    recolor(body, {(x + dx, y + dy) for x, y in TAIL_PATH[-2:] for dx in (-1, 0, 1) for dy in (-1, 0, 1)}, "s", "g")
+
+    # Tabby-shade line where the tail crosses the white back, so it reads in front of the torso
+    rim = {(x + dx, y + dy) for x, y in tail for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))} - tail
+    recolor(body, rim, "G", "wcC")
+
+    outline(body)
+    return body
+
+
 # --------------------------------------------------------------------------- output
 def rows_of(layer, y0, height):
     """Turns a layer into fixed-width text rows of hex palette indices.
@@ -300,12 +393,13 @@ def rows_of(layer, y0, height):
             for y in range(y0, y0 + height)]
 
 
-def write_header(path, head, body):
-    """Writes damdam.h: sizes, slack, palette, and the two layers as char grids.
+def write_header(path, head, body, head_back, body_back):
+    """Writes damdam.h: sizes, slack, palette, and the four layers as char grids.
 
     Args:
         path: output file.
-        head, body: layers from build_head and build_body.
+        head, body: front layers from build_head and build_body.
+        head_back, body_back: back-view layers; same rows and slack as the front ones.
     """
     pal = ", ".join(f"0x{rgb:06X}" for _, rgb, _ in PALETTE)
     legend = "\n".join(f" *   {i:x} {desc}" for i, (_, _, desc) in enumerate(PALETTE))
@@ -345,18 +439,27 @@ def write_header(path, head, body):
         *[f'    "{r}",' for r in rows_of(body, BODY_Y, BODY_H)],
         "};",
         "",
+        "/* Back view: same silhouettes and slack, so any head pairs with any body. */",
+        "static const char ART_HEAD_BACK[ART_HEAD_H][ART_W + 1] = {",
+        *[f'    "{r}",' for r in rows_of(head_back, 0, HEAD_H)],
+        "};",
+        "",
+        "static const char ART_BODY_BACK[ART_BODY_H][ART_W + 1] = {",
+        *[f'    "{r}",' for r in rows_of(body_back, BODY_Y, BODY_H)],
+        "};",
+        "",
         "#endif",
         "",
     ]
     path.write_text("\n".join(lines), encoding="utf-8")
 
 
-def write_preview(path, head, body, zoom=5):
-    """Renders the rest pose and the head at its slack limits, to check the neck.
+def write_preview(path, pairs, zoom=5):
+    """Renders each head/body pairing at rest and at the head's slack limits, to check the neck.
 
     Args:
         path: output PNG.
-        head, body: layers from build_head and build_body.
+        pairs: list of (head, body) layers, one preview row each.
         zoom: screen pixels per art pixel in the preview.
     """
     from PIL import Image
@@ -365,27 +468,28 @@ def write_preview(path, head, body, zoom=5):
     offsets = [(0, 0), (-SLACK_X, 0), (SLACK_X, 0), (0, -SLACK_Y), (-SLACK_X, -SLACK_Y), (SLACK_X, -SLACK_Y), (0, SLACK_DOWN)]
     pad = SLACK_X + 2
     cell_w, cell_h = W + 2 * pad, H + SLACK_Y + 4
-    img = Image.new("RGB", (cell_w * len(offsets), cell_h), (0x1B, 0x1F, 0x3B))
+    img = Image.new("RGB", (cell_w * len(offsets), cell_h * len(pairs)), (0x2A, 0x20, 0x1B))  # Theme Espresso
 
-    # Body first, head on top, for each head offset
-    for i, (dx, dy) in enumerate(offsets):
-        ox, oy = i * cell_w + pad, SLACK_Y + 2
-        for layer, sx, sy in ((body, 0, 0), (head, dx, dy)):
-            for (x, y), name in layer.items():
-                img.putpixel((ox + x + sx, oy + y + sy), rgb[name])
+    # Body first, head on top, for each pairing and head offset
+    for row, (head, body) in enumerate(pairs):
+        for i, (dx, dy) in enumerate(offsets):
+            ox, oy = i * cell_w + pad, row * cell_h + SLACK_Y + 2
+            for layer, sx, sy in ((body, 0, 0), (head, dx, dy)):
+                for (x, y), name in layer.items():
+                    img.putpixel((ox + x + sx, oy + y + sy), rgb[name])
     img.resize((img.width * zoom, img.height * zoom), Image.NEAREST).save(path)
 
 
-def write_layer_pngs(folder, head, body, zoom=3):
+def write_layer_pngs(folder, layers, zoom=3):
     """Writes each layer as a transparent PNG at screen size, for TouchGFX Image widgets.
 
-    The head image covers canvas rows 0..HEAD_H-1 and the body image rows
-    BODY_Y..H-1, both ART_W wide, so their top-left corners line up with the
-    canvas the same way the renderer places the layers.
+    Head images cover canvas rows 0..HEAD_H-1 and body images rows BODY_Y..H-1,
+    all ART_W wide, so their top-left corners line up with the canvas the same
+    way the renderer places the layers.
 
     Args:
-        folder: output folder; gets damdam_head.png and damdam_body.png.
-        head, body: layers from build_head and build_body.
+        folder: output folder; gets damdam_{head,body}[_back].png.
+        layers: dict with keys head, body, head_back, body_back.
         zoom: screen pixels per art pixel; 3 matches the ILI9341 layout.
     """
     from PIL import Image
@@ -394,7 +498,9 @@ def write_layer_pngs(folder, head, body, zoom=3):
     rgba = {name: ((v >> 16) & 255, (v >> 8) & 255, v & 255, 255) for name, v, _ in PALETTE}
 
     # One RGBA image per layer, transparent where the layer has no pixel
-    for layer, y0, height, name in ((head, 0, HEAD_H, "damdam_head.png"), (body, BODY_Y, BODY_H, "damdam_body.png")):
+    for key, layer in layers.items():
+        y0, height = (0, HEAD_H) if key.startswith("head") else (BODY_Y, BODY_H)
+        name = f"damdam_{key}.png"
         img = Image.new("RGBA", (W, height), (0, 0, 0, 0))
         for (x, y), tone in layer.items():
             if y0 <= y < y0 + height:
@@ -409,14 +515,18 @@ def main():
     ap.add_argument("--png", type=pathlib.Path, help="also write the two layers as TouchGFX PNGs into this folder")
     args = ap.parse_args()
 
-    head, body = build_head(), build_body()
+    layers = {"head": build_head(), "body": build_body(),
+              "head_back": build_head_back(), "body_back": build_body_back()}
     out = pathlib.Path(__file__).with_name("damdam.h")
-    write_header(out, head, body)
+    write_header(out, **layers)
+    # Preview rows: front, back (Begin), front head on back body (Ready)
     if args.preview:
-        write_preview(args.preview, head, body)
+        write_preview(args.preview, [(layers["head"], layers["body"]),
+                                     (layers["head_back"], layers["body_back"]),
+                                     (layers["head"], layers["body_back"])])
     if args.png:
-        write_layer_pngs(args.png, head, body)
-    print(f"wrote {out.name} ({len(PALETTE)} tones)")
+        write_layer_pngs(args.png, layers)
+    print(f"wrote {out.name} ({len(PALETTE)} tones, {len(layers)} layers)")
 
 
 if __name__ == "__main__":
