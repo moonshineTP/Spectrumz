@@ -14,7 +14,9 @@ import { SerialTransport, MockTransport } from './transport.js';
 import { MockBoard, WorkletDac, MOCK_CAP } from './board-mock.js';
 import { LinkSession } from './session.js';
 import { BeatLocator } from './beat.js';
-import { ShowCanvas, loadArt, showDance, DANCE_NAME } from './show.js';
+import { loadArt, showDance, DANCE_NAME } from './show.js';
+import { SCENE, sceneRingQ16 } from './scene.js';
+import { LcdMirror, SceneClock } from './lcd.js';
 import { parseBeats, fMeasure, F_TARGET, TOLERANCE_S } from './check.js';
 
 const $ = (id) => document.getElementById(id);
@@ -30,7 +32,8 @@ const app = {
   play: null,        // AbortController of the running Play
   map: null,         // Beat map the Board got with this Play
   locator: null,     // BeatLocator over app.map
-  lcd: new ShowCanvas($('lcd')),
+  lcd: new LcdMirror($('lcd')),
+  scene: new SceneClock(performance.now()), // the Board's scene, mirrored 1:1 (docs/scenes.md)
   waveBase: null,    // offscreen canvas: waveform and Beat marks
   lastDraw: '',
 };
@@ -237,7 +240,8 @@ function drawWaveBase() {
   const s = app.song, cv = $('wave');
   if (!s) return;
   const dpr = window.devicePixelRatio || 1;
-  const w = Math.max(1, Math.round(cv.clientWidth * dpr)), h = Math.round(120 * dpr);
+  // The CSS box sets the size: fixed 120 px when the page scrolls, the spare card height in the one-screen layout
+  const w = Math.max(1, Math.round(cv.clientWidth * dpr)), h = Math.max(1, Math.round((cv.clientHeight || 120) * dpr));
   cv.width = w;
   cv.height = h;
   const base = (app.waveBase ??= document.createElement('canvas'));
@@ -328,7 +332,7 @@ async function connect(kind) {
     say('linkMsg', `Đang bắt tay với ${transport.label}…`);
     const info = await session.hello();
     app.session = session;
-    showBoardInfo(transport.label, info);
+    showBoardInfo(info);
     log(`Connect: ${transport.label}, firmware v${info.version}, Playout buffer ${size(info.bufferBytes)}`);
     if (info.sampleRate !== SAMPLE_RATE) say('linkMsg', `Board báo ${info.sampleRate} Hz, App gửi ${SAMPLE_RATE} Hz: nhạc sẽ sai tốc độ.`, 'err');
     else say('linkMsg', `Đã Connect: ${transport.label}.`, 'ok');
@@ -361,26 +365,28 @@ function showLink(kind) {
     seg.firstElementChild.setAttribute('aria-pressed', String(live));
   }
   $('connectBoard').classList.toggle('primary', kind === null);
+  // A live Link is Ready (HELLO_ACK); none is Begin
+  app.scene.go(kind ? SCENE.READY : SCENE.BEGIN, performance.now());
 }
 
 /**
- * Lists the HELLO_ACK fields.
- * @param {string} label transport name
+ * Lists the HELLO_ACK fields; the Link's name is already in the status line above.
  * @param {{version: number, bufferBytes: number, sampleRate: number}} info HELLO_ACK
  */
-function showBoardInfo(label, info) {
+function showBoardInfo(info) {
   const dl = $('boardInfo');
   const rows = [
-    ['Link', label],
     ['Firmware', `v${info.version}`],
     ['Playout buffer', `${size(info.bufferBytes)} · ${(info.bufferBytes / 2 / info.sampleRate).toFixed(2)} s`],
     ['Tần số mẫu', `${num(info.sampleRate)} Hz`],
   ];
-  dl.replaceChildren(...rows.flatMap(([k, v]) => {
-    const dt = document.createElement('dt'), dd = document.createElement('dd');
+  // One <div> per pair, so a pair wraps to the next line whole
+  dl.replaceChildren(...rows.map(([k, v]) => {
+    const pair = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd');
     dt.textContent = k;
     dd.textContent = v;
-    return [dt, dd];
+    pair.append(dt, dd);
+    return pair;
   }));
   dl.hidden = false;
 }
@@ -440,6 +446,8 @@ async function play() {
   // The LCD copy follows the Beat map the Board received with this Play
   app.map = { marks: s.marks, sampleRate: s.sampleRate, meter: s.meter, firstDownbeat: s.firstDownbeat };
   app.locator = new BeatLocator(app.map);
+  // Nạp: the Board enters the Hole at START
+  app.scene.go(SCENE.HOLE, performance.now());
   updatePlayButtons();
   say('playMsg', 'Đang gửi START và Beat map, rồi nạp Playout buffer…');
   app.playMsgLoading = true;
@@ -456,6 +464,8 @@ async function play() {
     if (!stopped) log(`Play lỗi: ${e.message}`, 'err');
   } finally {
     app.play = null;
+    // STOP or done: back to Ready while the Link lives
+    app.scene.go(app.session ? SCENE.READY : SCENE.BEGIN, performance.now());
     updatePlayButtons();
   }
 }
@@ -468,8 +478,11 @@ async function stop() {
 
 /* ------------------------------------------------------------ live view */
 
-/** Per animation frame: stats, the waveform cursors, and the LCD copy. */
-function frame() {
+/**
+ * Per animation frame: stats, the waveform cursors, and the LCD copy.
+ * @param {number} now rAF timestamp, ms
+ */
+function frame(now) {
   requestAnimationFrame(frame);
   const session = app.session, st = session?.status;
   // Play position counts only while the Board is sounding this song
@@ -477,7 +490,10 @@ function frame() {
   if (live && app.playMsgLoading) { app.playMsgLoading = false; say('playMsg', 'Board đang phát; mèo nhảy theo Play position Board báo về.'); }
   const pos = live ? st.playPos : null;
   const p = pos != null && app.locator ? app.locator.locate(pos) : null;
-  app.lcd.update(p, app.play ? app.map.meter : app.song?.meter ?? 4);
+  // The Hole releases into Dance at max(START + 3 s, state playing); its arc follows the last STATUS
+  app.scene.release(live, now);
+  const arcQ16 = sceneRingQ16(Math.floor(now - app.scene.since), st?.buffered ?? 0, session?.info?.bufferBytes ?? 0);
+  app.lcd.draw(app.scene, now, { p, meter: app.play ? app.map.meter : app.song?.meter ?? 4, arcQ16 });
   drawWave(pos, app.play && session ? session.sent / 2 : 0);
   // Stats from the last STATUS
   if (!st || !session) return;
@@ -552,7 +568,8 @@ function init() {
     navigator.serial.addEventListener('disconnect', (e) => { if (e.target === app.serialPort) lostLink('Board đã rút cáp: Link mất.'); });
     navigator.serial.addEventListener('connect', () => { if (!app.session) say('linkMsg', 'Một Board vừa cắm vào: bấm Kết nối Board.'); });
   }
-  window.addEventListener('resize', () => drawWaveBase());
+  // Redraw the waveform whenever its box changes: window resize, or the one-screen layout handing it more height
+  new ResizeObserver(() => drawWaveBase()).observe($('wave'));
   // The cat comes from Src/art/damdam.h, the same file the firmware compiles
   loadArt()
     .then((art) => app.lcd.setArt(art))

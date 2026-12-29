@@ -78,7 +78,7 @@ function motionPx(m, count, phi, boostQ4) {
 }
 
 /* Art geometry from damdam.h, at the 3x zoom show.c uses. */
-const ZOOM = 3, ART_W = 64, ART_H = 72, ART_HEAD_H = 48, ART_BODY_Y = 34, ART_BODY_H = 38;
+export const ZOOM = 3, ART_W = 64, ART_H = 72, ART_HEAD_H = 48, ART_BODY_Y = 34, ART_BODY_H = 38;
 const SLACK_X = 4 * ZOOM, SLACK_UP = 4 * ZOOM, SLACK_DOWN = 2 * ZOOM;
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
@@ -223,7 +223,7 @@ const compiled = new WeakMap();
  * @param {{head: string[], body: string[]}} art parsed damdam.h
  * @returns {{head: Int8Array[], body: Int8Array[]}} tone_of applied to every pixel
  */
-function compileArt(art) {
+export function compileArt(art) {
   let c = compiled.get(art);
   if (!c) {
     // tone_of: hex digit to ART_BASE + tone, '.' to -1
@@ -243,7 +243,7 @@ function compileArt(art) {
  * @param {number} h height
  * @param {number} ink Palette index
  */
-function fillRect(fb, x, y, w, h, ink) {
+export function fillRect(fb, x, y, w, h, ink) {
   for (let r = Math.max(y, 0); r < y + h && r < SHOW_H; r++)
     for (let c = Math.max(x, 0); c < x + w && c < SHOW_W; c++) fb[r * SHOW_W + c] = ink;
 }
@@ -366,51 +366,4 @@ export function frameHash(fb) {
   let h = 0x811c9dc5;
   for (let i = 0; i < fb.length; i++) h = Math.imul(h ^ fb[i], 0x01000193) >>> 0;
   return h;
-}
-
-/* ---------------------------------------------------------------- canvas */
-
-/** Shows the L8 frame on a canvas through the Palette, one frame per Flip (show_update). */
-export class ShowCanvas {
-  /**
-   * @param {HTMLCanvasElement} canvas 240 x 320 canvas
-   */
-  constructor(canvas) {
-    this.ctx = canvas.getContext('2d');
-    this.img = this.ctx.createImageData(SHOW_W, SHOW_H);
-    this.px = new Uint32Array(this.img.data.buffer); // RGBA bytes seen as one u32 per pixel
-    this.fb = new Uint8Array(SHOW_W * SHOW_H);
-    this.art = null;
-    this.lut = null;
-    this.last = '';
-  }
-
-  /**
-   * Takes the art and builds the Palette lookup, like the LTDC CLUT on the Board.
-   * @param {{palette: number[], head: string[], body: string[]}} art parsed damdam.h
-   */
-  setArt(art) {
-    this.art = art;
-    // Little-endian u32 over RGBA bytes is ABGR
-    this.lut = Uint32Array.from(paletteOf(art), (rgb) => 0xff000000 | ((rgb & 0xff) << 16) | (rgb & 0xff00) | ((rgb >> 16) & 0xff));
-    this.last = '';
-  }
-
-  /**
-   * Redraws on a Flip; the same beat and Flip as last time costs nothing.
-   * @param {import('./beat.js').BeatPos | null} p beat position
-   * @param {number} meter M or 0
-   * @returns {boolean} true when the canvas changed
-   */
-  update(p, meter) {
-    // Same Flip as last time: nothing to draw
-    const key = p ? `${p.beat}:${p.flip}:${meter}` : `rest:${meter}`;
-    if (key === this.last || !this.art) return false;
-    this.last = key;
-    // Raster in Palette indices, then expand through the lookup
-    rasterize(this.fb, this.art, p, meter);
-    for (let i = 0; i < this.fb.length; i++) this.px[i] = this.lut[this.fb[i]];
-    this.ctx.putImageData(this.img, 0, 0);
-    return true;
-  }
 }
