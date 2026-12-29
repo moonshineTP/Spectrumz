@@ -125,9 +125,10 @@ export const ART_URLS = [
 ];
 
 /**
- * Reads ART_PALETTE_LIST, ART_HEAD and ART_BODY out of damdam.h's text.
+ * Reads ART_PALETTE_LIST and the layers out of damdam.h's text: ART_HEAD and ART_BODY seen
+ * from the front, ART_HEAD_BACK and ART_BODY_BACK from behind (null in older headers).
  * @param {string} text the header
- * @returns {{palette: number[], head: string[], body: string[]}}
+ * @returns {{palette: number[], head: string[], body: string[], headBack: string[] | null, bodyBack: string[] | null}}
  */
 export function parseArt(text) {
   // Palette: the hex list after the macro name
@@ -138,17 +139,27 @@ export function parseArt(text) {
     const m = new RegExp(`${name}\\[[^\\]]*\\]\\[[^\\]]*\\] = \\{([\\s\\S]*?)\\};`).exec(text);
     return m ? [...m[1].matchAll(/"([^"]*)"/g)].map((x) => x[1]) : [];
   };
-  const art = { palette, head: rows('ART_HEAD'), body: rows('ART_BODY') };
+  const art = {
+    palette,
+    head: rows('ART_HEAD'), body: rows('ART_BODY'),             // seen from the front: Dance
+    headBack: rows('ART_HEAD_BACK'), bodyBack: rows('ART_BODY_BACK'), // from behind: Begin, Ready's body
+  };
   // A header that does not match the expected geometry is unusable
-  if (art.head.length !== ART_HEAD_H || art.body.length !== ART_BODY_H || palette.length < 14)
+  const fits = (layer, h) => layer.length === h && layer.every((r) => r.length === ART_W);
+  if (!fits(art.head, ART_HEAD_H) || !fits(art.body, ART_BODY_H) || palette.length < 14)
     throw new Error('damdam.h không đúng định dạng');
+  // The back view is optional (headers before 1e6a179 lack it) but must fit when present
+  const back = art.headBack.length + art.bodyBack.length;
+  if (back && (!fits(art.headBack, ART_HEAD_H) || !fits(art.bodyBack, ART_BODY_H)))
+    throw new Error('damdam.h: lớp nhìn từ sau không đúng định dạng');
+  if (!back) art.headBack = art.bodyBack = null;
   return art;
 }
 
 /**
  * Fetches and parses damdam.h from the first URL that answers.
  * @param {string[]} [urls] candidates, tried in order
- * @returns {Promise<{palette: number[], head: string[], body: string[]}>}
+ * @returns {Promise<{palette: number[], head: string[], body: string[], headBack: string[] | null, bodyBack: string[] | null}>}
  */
 export async function loadArt(urls = ART_URLS) {
   // Try each source; keep the last error for the message
@@ -217,7 +228,7 @@ function compileArt(art) {
   if (!c) {
     // tone_of: hex digit to ART_BASE + tone, '.' to -1
     const row = (s) => Int8Array.from(s, (ch) => (ch === '.' ? -1 : ART_BASE + parseInt(ch, 16)));
-    c = { head: art.head.map(row), body: art.body.map(row) };
+    c = { head: art.head.map(row), body: art.body.map(row), headBack: art.headBack?.map(row) ?? null, bodyBack: art.bodyBack?.map(row) ?? null };
     compiled.set(art, c);
   }
   return c;

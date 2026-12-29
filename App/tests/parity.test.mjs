@@ -33,6 +33,27 @@ test('the Palette matches show_palette, and style.css carries the Theme slots', 
   }
 });
 
+test('back view: same geometry, head silhouette unchanged, body only gains the tail', () => {
+  const opaque = (row) => [...row].map((ch) => ch !== '.');
+  assert.ok(art.headBack && art.bodyBack, 'damdam.h has no back view');
+  // Every pixel is a tone digit of the art Palette, or transparent
+  for (const row of [...art.headBack, ...art.bodyBack]) assert.match(row, /^[0-9a-d.]+$/);
+  // The back head covers exactly the front head's pixels, so each body pairs with either head
+  art.head.forEach((row, y) => assert.deepEqual(opaque(art.headBack[y]), opaque(row), `head row ${y}`));
+  // The back body keeps every front body pixel and only adds (the tail)
+  let added = 0;
+  art.body.forEach((row, y) => {
+    const front = opaque(row), back = opaque(art.bodyBack[y]);
+    front.forEach((on, x) => { if (on) assert.ok(back[x], `body row ${y} lost x=${x}`); else if (back[x]) added++; });
+  });
+  assert.ok(added > 0, 'no tail');
+  // A header from before the back view still parses, without it
+  const old = readFileSync(new URL('../../Src/art/damdam.h', import.meta.url), 'utf8').replace(/static const char ART_(HEAD|BODY)_BACK[\s\S]*?\};/g, '');
+  const a = parseArt(old);
+  assert.equal(a.headBack, null);
+  assert.equal(a.bodyBack, null);
+});
+
 test('beat_locate, show_rig, show_shadow and show_update match the C core', () => {
   const fb = new Uint8Array(SHOW_W * SHOW_H);
   let locator = null, key = '', checked = 0;
