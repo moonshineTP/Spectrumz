@@ -13,7 +13,7 @@
  * the black RESET button and the one USB cable, which carries both power and the Link.
  */
 
-import { FrameParser, encodeFrame, MSG, STATE, helloAckPayload, statusPayload } from './link.js';
+import { FrameParser, encodeFrame, MSG, STATE, START_BYTES, helloAckPayload, statusPayload, startTag } from './link.js';
 import { creditOf, Dac, HOLD_SAMPLES } from './ring.js';
 import { SAMPLE_RATE } from './spz.js';
 import * as input from './input.js';
@@ -124,6 +124,7 @@ export class MockBoard {
     this.marks = [];
     this.doneLogged = false;
     this.meter = 0;
+    this.tag = '';         // Song tag of the last START, '' for none
     this.plugged = true;   // the USB cable: power and Link
     this.bootUntil = 0;    // the firmware runs from this time on
     this.buttonRaw = false; // USER, as the pin reads it
@@ -131,7 +132,8 @@ export class MockBoard {
     this.tilt = null;
     this.button = null;
     this.lastTickAt = performance.now();
-    this.onReset = null;   // the App's hook: the Board just restarted
+    this.onReset = null;      // the App's hook: the Board just restarted
+    this.onPlugChange = null; // the App's hook: the USB plug was pulled or inserted
     this.timer = statusMs > 0 ? setInterval(() => this.tick(), statusMs) : null;
   }
 
@@ -203,6 +205,7 @@ export class MockBoard {
     this.state = STATE.IDLE;
     this.scene = 'begin';
     this.total = this.received = this.meter = this.turned = 0;
+    this.tag = '';
     this.marks = [];
     this.doneLogged = false;
     this.tilt = this.button = null;
@@ -224,6 +227,7 @@ export class MockBoard {
     this.plugged = plugged;
     this.restart();
     this.bootUntil = plugged ? performance.now() + BOOT_MS : 0;
+    this.onPlugChange?.(plugged);
   }
 
   /**
@@ -243,15 +247,16 @@ export class MockBoard {
         return;
       // A new song: empty the buffer and wait for marks and PCM
       case MSG.START: {
-        if (p.length < 20) return this.log('START too short');
+        if (p.length < START_BYTES) return this.log('START too short');
         this.total = v.getUint32(8, true);
         this.meter = p[5];
+        this.tag = startTag(p);
         this.marks = [];
         this.received = 0;
         this.doneLogged = false;
         this.dac.arm(this.total);
         this.state = STATE.LOADING;
-        this.log(`START ${v.getUint32(0, true)} Hz, ${this.total} samples, ${v.getUint32(12, true)} beats, M=${this.meter}`);
+        this.log(`START${this.tag ? ` [${this.tag}]` : ''} ${v.getUint32(0, true)} Hz, ${this.total} samples, ${v.getUint32(12, true)} beats, M=${this.meter}`);
         return;
       }
       // Beat marks, appended in order
@@ -275,6 +280,7 @@ export class MockBoard {
         this.state = STATE.IDLE;
         this.total = 0;
         this.received = 0;
+        this.tag = '';
         this.log('STOP');
         return;
       default:

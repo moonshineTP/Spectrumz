@@ -565,12 +565,7 @@ export function rasterize(fb, art, p, meter, input = null) {
   // an older header without them keeps the calm one
   drawCat(fb, a, px, sulk && a.headSulk ? a.headSulk : now.panic && a.headPanic ? a.headPanic : a.head);
   // Bar dots (only with a known Meter): the lit dot is this beat, red on the Downbeat
-  const pitch = meter > 5 ? DOT_PITCH_LONG : DOT_PITCH; // a long bar draws its dots closer
-  for (let b = 0; b < meter; b++) {
-    const lit = p ? p.barBeat : -1;
-    const cx = SHOW_W / 2 + Math.trunc(((2 * b - (meter - 1)) * pitch) / 2);
-    disc(fb, cx, DOTS_Y, DOT_R, b !== lit ? DOT_OFF : b === 0 ? DOT_DOWN : DOT_ON);
-  }
+  barDots(fb, meter, p ? p.barBeat : -1);
   // Flip segments: k of them, 0..j lit
   if (p && p.flips) {
     const n = Math.min(p.flips, SEG_MAX);
@@ -578,6 +573,40 @@ export function rasterize(fb, art, p, meter, input = null) {
     const x0 = Math.trunc((SHOW_W - (n * w + (n - 1) * SEG_GAP)) / 2);
     for (let i = 0; i < n; i++) fillRect(fb, x0 + i * (w + SEG_GAP), SEG_Y, w, SEG_H, i <= p.flip ? SEG_ON : SEG_OFF);
   }
+}
+
+/**
+ * One dot per beat of the bar, in the footer.
+ * @param {Uint8Array} fb framebuffer
+ * @param {number} meter M or 0
+ * @param {number} lit beat of the bar that is lit, -1 for none
+ */
+function barDots(fb, meter, lit) {
+  const pitch = meter > 5 ? DOT_PITCH_LONG : DOT_PITCH; // a long bar draws its dots closer
+  for (let b = 0; b < meter; b++) {
+    const cx = SHOW_W / 2 + Math.trunc(((2 * b - (meter - 1)) * pitch) / 2);
+    disc(fb, cx, DOTS_Y, DOT_R, b !== lit ? DOT_OFF : b === 0 ? DOT_DOWN : DOT_ON);
+  }
+}
+
+/**
+ * The Dance stage once the music is over: no glow, no notes, every dot out, and the cat on its
+ * usual spot at its usual size. Only the App draws this frame; show.c has none like it.
+ * @param {Uint8Array} fb 240 x 320 Palette indices
+ * @param {{head: string[], body: string[]}} art parsed damdam.h
+ * @param {ReturnType<typeof showRig>} rig pose at ZOOM
+ * @param {number} meter M or 0
+ * @param {boolean} back the cat has turned its back
+ */
+export function rasterizeAfter(fb, art, rig, meter, back) {
+  const a = compileArt(art), s = showShadow(rig);
+  fillRect(fb, 0, 0, SHOW_W, SHOW_H, BG);
+  fillRect(fb, FOOT_X, FOOT_Y, FOOT_W, FOOT_H, FLOOR);
+  ellipse(fb, s.cx, s.cy, s.rx, s.ry, SHADOW);
+  // A header without the back view keeps the front layers
+  const seen = back && a.headBack && a.bodyBack ? { head: a.headBack, body: a.bodyBack } : a;
+  drawCat(fb, seen, onScreen(rig));
+  barDots(fb, knownMeter(meter), -1);
 }
 
 /**

@@ -44,6 +44,10 @@ _Avoid_: input, song file, track
 The file the App makes from one Source file, holding PCM plus a Beat map, and the only payload the Board accepts.
 _Avoid_: converted file, intermediate format
 
+**Song tag** (mã bài hát):
+A word of 3 or 4 letters the App makes from the song's name and shows while the song loads; two songs may share one.
+_Avoid_: song ID, song code
+
 ### Rhythm
 
 **Beat map**:

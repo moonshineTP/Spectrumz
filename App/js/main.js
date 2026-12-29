@@ -19,6 +19,7 @@ import { createStall, stallStep } from './input.js';
 import { BUILT_IN, metronomeSong } from './metronome.js';
 import { SCENE, sceneRingQ16 } from './scene.js';
 import { LcdMirror, SceneClock } from './lcd.js';
+import { songTag } from './songtag.js';
 import { parseBeats, fMeasure, F_TARGET, TOLERANCE_S } from './check.js';
 
 const $ = (id) => document.getElementById(id);
@@ -58,7 +59,8 @@ const app = {
  */
 function say(id, text, kind = '') {
   const el = $(id);
-  el.textContent = text;
+  // frame() repeats its messages; an unchanged text must not wake a screen reader
+  if (el.textContent !== text) el.textContent = text;
   el.className = `msg ${kind}`;
 }
 
@@ -202,10 +204,13 @@ async function fromSpz(bytes, name) {
  * @param {object} song Song
  */
 function setSong(song) {
+  song.tag = songTag(song.name);
   app.song = song;
   app.spz = null;
   $('song').hidden = false;
-  $('songName').textContent = song.name;
+  $('songName').textContent = $('songName').title = song.name;
+  $('songTag').textContent = song.tag;
+  $('songTag').hidden = false;
   $('meter').value = song.choice;
   $('refFile').disabled = false;
   $('checkOut').textContent = '';
@@ -363,8 +368,22 @@ async function connect(kind) {
     app.session = session;
     app.serialPort = transport.port ?? null;
     app.board = transport.board ?? null; // only the Board ảo's transport carries one
-    // RESET on the panel: the board calls back; a real kit shows up as IDLE mid-Play instead
-    if (app.board) { const b = app.board; b.onReset = () => { if (app.board === b) boardRestarted('Board ảo vừa RESET: bài đang phát và độ nghiêng bị xoá.'); }; }
+    // RESET or USB cable pull on the Virtual Board panel
+    if (app.board) {
+      const b = app.board;
+      b.onReset = () => { if (app.board === b) boardRestarted('Board ảo vừa RESET: bài đang phát và độ nghiêng bị xoá.'); };
+      b.onPlugChange = (plugged) => {
+        if (app.board !== b) return;
+        if (!plugged) {
+          app.play?.abort();
+          app.scene.go(SCENE.BEGIN, performance.now());
+          say('linkMsg', 'Đã rút cáp USB Board ảo: mất nguồn (Begin).', 'err');
+          log('Rút cáp USB Board ảo', 'err');
+        } else {
+          boardRestarted('Đã cắm cáp USB Board ảo: khởi động vào Begin rồi nối lại Ready.');
+        }
+      };
+    }
     showBoardInfo(info);
     log(`Connect: ${transport.label}, firmware v${info.version}, Playout buffer ${size(info.bufferBytes)}`);
     if (info.sampleRate !== SAMPLE_RATE) say('linkMsg', `Board báo ${info.sampleRate} Hz, App gửi ${SAMPLE_RATE} Hz: nhạc sẽ sai tốc độ.`, 'err');
@@ -403,8 +422,16 @@ function showLink(kind) {
     seg.firstElementChild.setAttribute('aria-pressed', String(live));
   }
   $('connectBoard').classList.toggle('primary', kind === null);
-  // Tilt and USER act only on the Board ảo; a real Board or no Link leaves them inert
-  app.panel?.setBoard(kind === 'mock' ? app.board : null);
+  // Tilt and USER act only on the Board ảo; a real Board keeps cable plugged and mirrors live state
+  app.panel?.setBoard(kind === 'mock' ? app.board : null, kind ?? 'idle');
+  const pill = $('modePill');
+  pill.textContent = kind === 'board' ? 'Board cứng' : kind === 'mock' ? 'Board ảo' : 'Chờ kết nối';
+  pill.classList.toggle('live', kind !== null);
+  $('lcdCap').textContent = kind === 'board'
+    ? 'Đang phản chiếu LCD Board cứng qua Link; nút USER và nghiêng thao tác trực tiếp trên kit.'
+    : kind === 'mock'
+      ? 'Board ảo chạy đúng giao thức Link & Playout buffer: kéo bo để nghiêng, bấm USER/RESET/USB ngay trên hình.'
+      : 'Bản sao LCD 240 × 320, đi qua bốn cảnh như Board, cùng phép tính số nguyên với Src/core/scene.c và show.c.';
   // A live Link is Ready (HELLO_ACK); none is Begin
   app.scene.go(kind ? SCENE.READY : SCENE.BEGIN, performance.now());
 }
@@ -519,21 +546,26 @@ async function play() {
   const s = app.song, session = app.session;
   const ac = new AbortController();
   app.play = ac;
-  // The LCD copy follows the Beat map the Board received with this Play
-  app.map = { marks: s.marks, sampleRate: s.sampleRate, meter: s.meter, firstDownbeat: s.firstDownbeat };
+  // The LCD copy follows the Beat map and the Song tag the Board received with this Play
+  app.map = { marks: s.marks, sampleRate: s.sampleRate, meter: s.meter, firstDownbeat: s.firstDownbeat, tag: s.tag };
   app.locator = new BeatLocator(app.map);
   resetStall();
   // Nạp: the Board enters the Hole at START
   app.scene.go(SCENE.HOLE, performance.now());
   updatePlayButtons();
-  say('playMsg', 'Đang gửi START và Beat map, rồi nạp Playout buffer…');
+  say('playMsg', `Đang gửi bài [${s.tag}] tới Board…`);
   app.playMsgLoading = true;
-  log(`Play: ${s.name}, Meter ${s.meter || 'không rõ'}, ${num(s.marks.length)} Beat mark`);
+  log(`Play: ${s.name} [${s.tag}], Meter ${s.meter || 'không rõ'}, ${num(s.marks.length)} Beat mark`);
+  let finishedNormally = false;
   try {
-    const fin = await session.play(currentSpz(), ac.signal);
+    const fin = await session.play(currentSpz(), ac.signal, { tag: s.tag });
     // A Board that never says done is missing samples: a PCM frame died on the Link
-    if (fin.state === STATE.DONE) say('playMsg', `Xong bài · ${fin.underruns} Underrun.`, fin.underruns ? 'err' : 'ok');
-    else say('playMsg', 'Đã gửi hết PCM nhưng Board không báo xong: có thể một frame PCM bị mất trên Link.', 'err');
+    if (fin.state === STATE.DONE) {
+      finishedNormally = true;
+      say('playMsg', `Xong bài [${s.tag}] · ${fin.underruns} Underrun · Dam Dam nghỉ rồi quay lại Ready.`, fin.underruns ? 'err' : 'ok');
+    } else {
+      say('playMsg', 'Đã gửi hết PCM nhưng Board không báo xong: có thể một frame PCM bị mất trên Link.', 'err');
+    }
     log(`Play kết thúc ở trạng thái ${STATE_VI[fin.state] ?? fin.state}, ${fin.underruns} Underrun`);
   } catch (e) {
     const stopped = e.name === 'AbortError';
@@ -547,8 +579,9 @@ async function play() {
   } finally {
     app.play = null;
     resetStall();
-    // STOP or done: back to Ready while the Link lives; a restarted Board stays in Begin until it answers
-    app.scene.go(app.session && !app.rebooting ? SCENE.READY : SCENE.BEGIN, performance.now());
+    // Done: walk through Outro (sleep -> loading -> Ready); STOP: straight back to Ready
+    if (finishedNormally && app.session && !app.rebooting) app.scene.finish(performance.now());
+    else app.scene.go(app.session && !app.rebooting ? SCENE.READY : SCENE.BEGIN, performance.now());
     updatePlayButtons();
   }
 }
@@ -587,6 +620,17 @@ function trackStall(st) {
   app.stalled = stallStep(app.stall, still, dt);
 }
 
+/** Updates the 4-Scene stepper in the LCD card. */
+function updateSceneStepper(now) {
+  const outro = app.scene.outroPhase(now);
+  // The nap is on the Dance stage; Begin would say the Link is gone
+  const key = outro === 'sleep' ? 'dance' : outro === 'hole' ? 'hole'
+    : app.scene.scene === SCENE.BEGIN ? 'begin'
+      : app.scene.scene === SCENE.READY ? 'ready'
+        : app.scene.scene === SCENE.HOLE ? 'hole' : 'dance';
+  for (const li of $('sceneSteps').children) li.classList.toggle('on', li.dataset.s === key);
+}
+
 /**
  * Per animation frame: stats, the waveform cursors, and the LCD copy.
  * @param {number} now rAF timestamp, ms
@@ -597,6 +641,13 @@ function frame(now) {
   // Play position counts once the Board sounds this song; a pause holds it where it stands
   const paused = !!(app.play && st && st.state === STATE.PAUSED);
   const live = paused || !!(app.play && st && st.state === STATE.PLAYING);
+  // Loading: the Playout buffer fills first, then the rest of the 3 s after START runs out
+  if (app.play && app.playMsgLoading && st?.state === STATE.LOADING) {
+    const cap = session.info?.bufferBytes || 1;
+    const ready = st.buffered >= cap || session.sent >= app.song.pcm.length * 2;
+    const pct = Math.min(99, Math.floor((100 * st.buffered) / cap));
+    say('playMsg', ready ? `Bài [${app.map.tag}] đã nạp đủ đệm, chờ mở màn.` : `Đang nạp bài [${app.map.tag}] vào đệm: ${pct}%.`);
+  }
   if (live && app.playMsgLoading) { app.playMsgLoading = false; say('playMsg', 'Board đang phát; mèo nhảy theo Play position Board báo về.'); }
   // The Board starts and ends a pause (USER on the kit); the App only reports it, and Dừng still works
   if (paused !== app.pausedMsg) {
@@ -609,12 +660,15 @@ function frame(now) {
   // The Hole releases into Dance at max(START + 3 s, state playing); its arc follows the last STATUS
   app.scene.release(live, now);
   const arcQ16 = sceneRingQ16(Math.floor(now - app.scene.since), st?.buffered ?? 0, session?.info?.bufferBytes ?? 0);
-  const meter = app.play ? app.map.meter : app.song?.meter ?? 4;
+  // app.map, not app.song: the user may pick another song while the outro still runs
+  const meter = app.play || app.scene.inOutro ? app.map.meter : app.song?.meter ?? 4;
   // Tilt exists only on the Board ảo (null outside Dance); the stall comes from STATUS, so a
   // real Board's mirror glares too
   const tilt = app.board?.showIn?.() ?? null;
   const input = { lean: tilt?.lean ?? 0, panic: !!tilt?.panic, stall: app.stalled };
-  app.lcd.draw(app.scene, now, { p, meter, arcQ16, input });
+  app.lcd.draw(app.scene, now, { p, meter, arcQ16, input, tag: app.map?.tag });
+  app.panel?.setLive({ sounding: live && !paused });
+  updateSceneStepper(now);
   drawWave(pos, app.play && session ? session.sent / 2 : 0);
   // Stats from the last STATUS
   if (!st || !session) return;
@@ -708,10 +762,11 @@ function init() {
     .then((art) => app.lcd.setArt(art))
     .catch((e) => { $('lcdCap').textContent = `Không tải được hình Dam Dam (${e.message}).`; });
   // The Virtual Board takes over #kit once kit-panel.js exists; until then the plain bezel stays.
-  // A Board ảo connected before the import lands is handed over at mount.
+  // A Board ảo or real Board connected before the import lands is handed over at mount.
   import('./kit-panel.js')
     .then(({ mountKitPanel }) => {
       app.panel = mountKitPanel($('kit'), app.kind === 'mock' ? app.board : null, { onPlug: () => connect('mock') });
+      app.panel.setBoard(app.kind === 'mock' ? app.board : null, app.kind ?? 'idle');
     })
     .catch((e) => console.info(`Virtual Board chưa có, giữ khung LCD tạm (${e.message})`));
   requestAnimationFrame(frame);

@@ -8,7 +8,7 @@
  * protocol.md §Liveness: a HELLO after 1 s without a frame, Link lost after 3 s silence.
  */
 
-import { FrameParser, encodeFrame, parseHelloAck, parseStatus, MSG, STATE, MAX_PAYLOAD } from './link.js';
+import { FrameParser, encodeFrame, parseHelloAck, parseStatus, startPayload, MSG, STATE, MAX_PAYLOAD } from './link.js';
 import { spzSections } from './spz.js';
 
 export const HELLO_TIMEOUT_MS = 500; // per HELLO try at Connect
@@ -171,9 +171,10 @@ export class LinkSession {
    * Play: streams one Spectrumz file and resolves once the Board reports done.
    * @param {Uint8Array} spz Spectrumz file
    * @param {AbortSignal} signal abort to stop early (the caller sends STOP)
+   * @param {{tag?: string}} [opt] Song tag for the Board's loading screen
    * @returns {Promise<ReturnType<typeof parseStatus>>} the final STATUS
    */
-  async play(spz, signal) {
+  async play(spz, signal, { tag = '' } = {}) {
     const { start, beats, pcm } = spzSections(spz);
     // This song's states; a pause (USER on the Board) is one of them: Credit stands still with it
     const fresh = (s) => s.state === STATE.LOADING || s.state === STATE.PLAYING || s.state === STATE.PAUSED;
@@ -187,7 +188,7 @@ export class LinkSession {
     await this.waitStatus((s) => s.state === STATE.IDLE, signal);
     // START, then every Beat mark, before any PCM (ADR 0003)
     this.sent = 0;
-    await this.send(MSG.START, start);
+    await this.send(MSG.START, startPayload(start, tag));
     for (let i = 0; i < beats.length; i += MAX_PAYLOAD) await this.send(MSG.BEATS, beats.subarray(i, i + MAX_PAYLOAD));
     // PCM, never past the last Credit
     while (this.sent < pcm.length) {

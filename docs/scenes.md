@@ -1,6 +1,6 @@
 ---
 title: Scenes and Theme
-updated: 29-12-2026
+updated: 30-12-2026
 status: approved by the user on 29-12-2026 ("duyệt nhé"); written by the board session with the Frontend session and the host
 tags: [spectrumz, ui, ux, theme, scenes]
 ---
@@ -19,6 +19,19 @@ The Board's LCD and the App walk the same four **Scenes**. Each of the first thr
 User decisions of 29-12-2026 (verbatim, relayed by the Frontend session): "cho nó quay ngược người ngả lưng lên screen, nhảy kiểu du dương ấy, cho nó bí hiểm"; "kích thước nhỏ lại xíu, để title nằm xuống dưới tầm tỉ lệ vàng 1:1.61"; "cứ để chữ z to dần lên đến chữ z ở Spectrumz"; on Ready "chỉ quay mặt và cổ lại nhé, xong đến cảnh vòng xoáy và cho chờ nạp tầm 3 giây bắt buộc và đệm thêm nếu cần".
 
 Second round, the same day (verbatim, relayed by the simulator session), which replaces the layout and motion of the first: the title is in the upper part, "thế thì chữ z sẽ đi một đoạn ngắn và liền mạch hơn"; "2-3 chữ z hiện lên liên tục"; "cảnh mèo ngủ không nên lắc thân. Chỉ gật gù đầu lên xuống nhẹ nhàng"; in Dance "những nốt nhạc trồi lên từ một đường gradient ở trên cái hộp đếm nhịp", "cái đường gradient chỉ nên dài ngang cái hộp thôi"; and finally "chốt. Spectrumz chia màn hình thành 1 phần nửa trên và 4 phần nửa dưới".
+
+### End of a song
+
+When a song plays to its end, the App's LCD copy walks back to Ready in 3.6 s (user, 30-12-2026: "hết nhạc mèo quay lưng đi ngủ → loading screen → quay lại trang ready"). **Dừng** skips this and goes straight to Ready.
+
+| Time | LCD copy shows |
+|---|---|
+| 0 to 0.3 s | Dance stage without glow or notes, every bar dot out; the cat stands still, facing us |
+| 0.3 to 2.2 s | the cat has turned its back on the same spot, at the same size; it nods off and "z"s rise from its head. No wordmark, status line or footer hint |
+| 2.2 to 2.8 s | the spiral swallows that stage |
+| 2.8 to 3.6 s | the loading ring with the Song tag; it is full for the last 0.15 s |
+
+Pressing **Phát** at any moment of this starts the next song's Hole at once. The core (`Src/core/scene.c`) has no such step, so a Board running it goes from Dance to Ready directly.
 
 ## Renders
 
@@ -77,7 +90,7 @@ flowchart LR
 | UC4 Dừng | user presses **Dừng**, or the song ends | STOP, or Board state done | **Ready** |
 | UC5 Link lost | cable pulled, tab closed | no frame for 3 s (a playing Board first plays out its buffer) | Board in **Begin**; App shows **Begin** with "mất kết nối Board" |
 
-Each scene keeps exactly one task. "Dùng Board ảo" is also a Connect: the in-page Board answers HELLO_ACK, so it lands in Ready too, and it is the offline path. A converted song survives a fall back to Begin, so after reconnecting the user can Nạp again without converting twice. The App's scene machine mirrors the Board's 1:1: HELLO_ACK → Ready, Nạp → Hole, STATUS state 2 → Dance, STOP or done → Ready, Link lost → Begin.
+Each scene keeps exactly one task. "Dùng Board ảo" is also a Connect: the in-page Board answers HELLO_ACK, so it lands in Ready too, and it is the offline path. A converted song survives a fall back to Begin, so after reconnecting the user can Nạp again without converting twice. The App's scene machine mirrors the Board's 1:1: HELLO_ACK → Ready, Nạp → Hole, STATUS state 2 → Dance, STOP → Ready, Link lost → Begin. Only "done" differs: the App adds the walk back of "End of a song" before Ready.
 
 ## Sequence
 
@@ -217,7 +230,7 @@ The kit has no gravity sensor, so a kit held tilted lets Dam Dam stand up again.
 | Phase | Time | Motion |
 |---|---|---|
 | Spiral in | 0–600 ms after START | the Ready frame at START turns and shrinks towards the centre, twisting harder near the middle; an Ink disc grows to radius 56 |
-| Loading | until max(START + HOLE_MIN_MS, state playing) | Ink disc, ring arc = min(t / HOLE_MIN_MS, buffered / buffer bytes) |
+| Loading | until max(START + HOLE_MIN_MS, state playing) | Ink disc, ring arc = min(t / HOLE_MIN_MS, buffered / buffer bytes); the Song tag in Snow at 2x, 12 px above the disc, when START carries one. Only the App's LCD copy draws it so far |
 | Release | 400 ms, ease-out | Dance shows through the hole: the hole's Ink rim, 24 px wide with a 2 px Holly edge, widens from the centre past the corners; outside the rim the finished loading frame stays until the rim passes |
 
 HOLE_MIN_MS = 3000 (user: "chờ nạp tầm 3 giây bắt buộc và đệm thêm nếu cần"). Two rules bind both sides:

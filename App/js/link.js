@@ -6,11 +6,14 @@
  * little-endian. No DOM here, so Node tests import this file as is.
  */
 
+import { sanitizeTag, TAG_MAX } from './songtag.js';
+
 export const SYNC = 0xa5;          // first byte of every frame
 export const MAX_PAYLOAD = 1024;   // largest payload a frame may carry
 export const OVERHEAD = 6;         // SYNC + TYPE + LEN(2) + CRC(2)
 export const BAUD = 921600;        // ST-LINK virtual COM port, 8N1 (ADR 0004)
 export const BEATS_PER_FRAME = 256; // Beat marks per BEATS frame
+export const START_BYTES = 20;     // START without a Song tag: file bytes 4..23
 export const ST_VENDOR_ID = 0x0483; // STMicroelectronics USB vendor ID, for Connect
 
 /** Message types; 0x0_ go App to Board, 0x8_ go Board to App. */
@@ -146,6 +149,30 @@ export function parseHelloAck(p) {
   const v = new DataView(p.buffer, p.byteOffset, p.byteLength);
   const magic = String.fromCharCode(p[0], p[1], p[2], p[3]);
   return { ok: magic === 'SPZ1', version: v.getUint16(4, true), bufferBytes: v.getUint32(6, true), sampleRate: v.getUint32(10, true) };
+}
+
+/**
+ * START's payload: file bytes 4..23, then the Song tag in TAG_MAX bytes of ASCII, zero padded.
+ * @param {Uint8Array} start file bytes 4..23 (spzSections)
+ * @param {string} [tag] Song tag; none leaves the 20 bytes as they are
+ * @returns {Uint8Array} 20 or 24 bytes
+ */
+export function startPayload(start, tag = '') {
+  const clean = sanitizeTag(tag);
+  if (!clean) return start;
+  const p = new Uint8Array(START_BYTES + TAG_MAX);
+  p.set(start);
+  for (let i = 0; i < clean.length; i++) p[START_BYTES + i] = clean.charCodeAt(i);
+  return p;
+}
+
+/**
+ * The Song tag of a START payload (used by the Board ảo).
+ * @param {Uint8Array} p START payload
+ * @returns {string} clean tag, '' when START carries none
+ */
+export function startTag(p) {
+  return p.length < START_BYTES + TAG_MAX ? '' : sanitizeTag(String.fromCharCode(...p.subarray(START_BYTES, START_BYTES + TAG_MAX)));
 }
 
 /**

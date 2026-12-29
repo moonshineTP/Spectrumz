@@ -374,3 +374,20 @@ test('a pause with an empty buffer does not end Play, however long it lasts', as
   board.status({ state: STATE.DONE, credit: 4000, playPos: 2000 });
   assert.equal(await run, STATE.DONE);
 });
+
+test('the Board gets the Song tag with START, and plays a START without one just the same', async (t) => {
+  for (const tag of ['JAZZ', undefined]) {
+    const { session, board } = rig(t, 2048);
+    await session.hello();
+    const logs = [];
+    session.onLog = (text) => logs.push(text);
+    const fin = await session.play(buildSpz(song()), new AbortController().signal, { tag });
+    assert.equal(fin.state, STATE.DONE);
+    assert.equal(board.tag, tag ?? '');
+    assert.equal(logs.some((l) => l.includes('START [JAZZ]')), !!tag);
+    // STOP clears the song, and its tag with it
+    await session.stop();
+    await session.waitStatus((x) => x.state === STATE.IDLE);
+    assert.equal(board.tag, '');
+  }
+});

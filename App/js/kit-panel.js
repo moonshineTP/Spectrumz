@@ -76,6 +76,8 @@ const CSS = `
   box-shadow: 0 2px 0 rgba(0, 0, 0, .45); transition: transform .05s, box-shadow .05s; }
 .kp-btn.down::after { transform: translateY(2px) scale(.94); box-shadow: none; }
 .kp-idle .kp-btn { opacity: .45; cursor: default; }
+.kp-hw .kp-board, .kp-hw .kp-btn, .kp-hw .kp-plug { cursor: default; }
+.kp-hw .kp-btn { opacity: .82; }
 .kp-plug { left: 78px; top: -10px; width: 30px; height: 20px; border: 0; border-radius: 3px; background: #c4c6c8;
   box-shadow: inset 0 -8px 0 #9a9ea2; cursor: pointer; transition: transform .15s; z-index: 1; }
 .kp-unplugged .kp-plug { transform: translateY(-14px); }
@@ -149,11 +151,11 @@ function markup() {
 }
 
 /**
- * @brief Builds the kit inside `el` and keeps it in step with the Board ảo.
+ * @brief Builds the kit inside `el` and keeps it in step with the Board ảo or hardware mirror.
  * @param {HTMLElement} el the App's #kit box, already holding canvas#lcd
  * @param {?import('./board-mock.js').MockBoard} board the Board ảo, or null
  * @param {{onPlug?: () => void}} [opt] onPlug connects a Board ảo when the plug goes in
- * @returns {{setBoard: (b: ?object) => void}}
+ * @returns {{setBoard: (b: ?object, mode?: 'idle' | 'mock' | 'board') => void, setLive: (opts?: {sounding?: boolean}) => void}}
  */
 export function mountKitPanel(el, board, { onPlug } = {}) {
   if (!document.getElementById('kp-style')) {
@@ -178,6 +180,8 @@ export function mountKitPanel(el, board, { onPlug } = {}) {
     stage.style.transform = `translate(-50%, -50%) scale(${s})`;
   }).observe(wrap);
 
+  let mode = board ? 'mock' : 'idle';
+  let liveSounding = false;
   let deg = 0;          // the kit's physical angle, degrees, clockwise +
   let drag = null;      // {x, from, sign, to} while the pointer holds the kit
   let keyDir = 0;       // -1 or 1 while an arrow key is held
@@ -211,8 +215,10 @@ export function mountKitPanel(el, board, { onPlug } = {}) {
   // NRST holds the chip while pressed and boots it on release
   button($('.kp-reset'), () => {}, () => board?.reset());
 
-  // The plug: out powers the kit off, in boots it; with no Board ảo it asks the App for one
+  // The plug: out powers the kit off, in boots it; with no Board ảo it asks the App for one.
+  // In real-board mode, the physical USB cable controls power and Link.
   $('.kp-plug').addEventListener('click', () => {
+    if (mode === 'board') return;
     pulled = !!board?.plugged;
     if (board) board.setPlugged(!board.plugged);
     else onPlug?.();
@@ -253,23 +259,32 @@ export function mountKitPanel(el, board, { onPlug } = {}) {
 
   /** Draws the kit, its wires and its guides at the current angle and state. */
   function draw() {
+    const isMock = mode === 'mock' && !!board;
+    const isHw = mode === 'board';
+    const pluggedIn = isHw || (isMock && board.plugged);
     kit.style.transform = `rotate(${deg.toFixed(2)}deg)`;
     WIRES.forEach((w, i) => {
       const [x, y] = turned(w.at, deg);
       wires[i].setAttribute('d', `M${x.toFixed(1)} ${y.toFixed(1)} L${w.rail} ${y.toFixed(1)} V${w.drop} H${w.to} V368`);
     });
-    const [cx, cy] = turned([93, pulled || !board?.plugged ? -24 : -10], deg);
+    const [cx, cy] = turned([93, pluggedIn ? -10 : -24], deg);
     cable.setAttribute('d', `M${PIVOT.x} -6 Q${PIVOT.x} 8 ${cx.toFixed(1)} ${cy.toFixed(1)}`);
     const [ax, ay] = polar(deg, 188);
     axis.setAttribute('x2', ax);
     axis.setAttribute('y2', ay);
     const tilting = Math.abs(deg) >= 0.5 || !!drag || !!keyDir;
     readout.textContent = tilting ? `⊙ z  ${deg > 0 ? '+' : ''}${Math.round(deg)}°` : '';
+    kit.title = isMock
+      ? 'Kéo bo, hoặc giữ ← →, để nghiêng'
+      : isHw
+        ? 'Đang nối Board cứng: thao tác nút USER và nghiêng trực tiếp trên kit'
+        : 'Kết nối Board cứng hoặc Board ảo để bắt đầu';
     stage.classList.toggle('kp-tilting', tilting);
-    stage.classList.toggle('kp-idle', !board);
-    stage.classList.toggle('kp-unplugged', !board?.plugged);
-    stage.classList.toggle('kp-dark', pulled || (!!board && !board.running));
-    stage.classList.toggle('kp-sounding', !!board?.sounding);
+    stage.classList.toggle('kp-idle', mode === 'idle');
+    stage.classList.toggle('kp-hw', isHw);
+    stage.classList.toggle('kp-unplugged', !pluggedIn);
+    stage.classList.toggle('kp-dark', isMock && (pulled || !board.running));
+    stage.classList.toggle('kp-sounding', isMock ? !!board.sounding : (isHw && liveSounding));
     drawWait();
   }
 
@@ -288,13 +303,22 @@ export function mountKitPanel(el, board, { onPlug } = {}) {
   requestAnimationFrame(frame);
 
   return {
-    /** @param {?object} next the Board ảo now linked, or null */
-    setBoard(next) {
-      if (next === board) return;
+    /**
+     * @param {?object} next the Board ảo now linked, or null
+     * @param {'idle' | 'mock' | 'board'} [nextMode] connection mode
+     */
+    setBoard(next, nextMode = next ? 'mock' : 'idle') {
+      if (next === board && nextMode === mode) return;
       board = next ?? null;
+      mode = nextMode;
+      liveSounding = false;
       drag = null;
       keyDir = 0;
-      if (board) pulled = false;
+      if (board || mode === 'board') pulled = false;
+    },
+    /** @param {{sounding?: boolean}} [opts] live hardware status */
+    setLive({ sounding = false } = {}) {
+      liveSounding = !!sounding;
     },
   };
 }

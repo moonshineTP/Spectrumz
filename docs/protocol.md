@@ -46,13 +46,15 @@ A receiver that sees a bad CRC drops the frame and scans for the next `SYNC`.
 | Type | Name | Direction | Payload |
 |---|---|---|---|
 | `0x01` | HELLO | App → Board | none |
-| `0x02` | START | App → Board | file bytes 4–23 (20 bytes): `sample_rate`, `bits`, `meter`, reserved, `total_samples`, `beat_count`, `first_downbeat` |
+| `0x02` | START | App → Board | file bytes 4–23 (20 bytes): `sample_rate`, `bits`, `meter`, reserved, `total_samples`, `beat_count`, `first_downbeat`; then, optionally, 4 bytes: the Song tag |
 | `0x03` | BEATS | App → Board | up to 256 Beat marks, `u32` each |
 | `0x04` | PCM | App → Board | up to 1,024 bytes of PCM |
 | `0x05` | STOP | App → Board | none |
 | `0x81` | HELLO_ACK | Board → App | `SPZ1`, `u16` firmware version, `u32` Playout buffer bytes, `u32` sample rate |
 | `0x82` | STATUS | Board → App | `u8` state, `u8` reserved, `u16` Underruns, `u32` Play position, `u32` Credit, `u32` bytes buffered |
 | `0x83` | LOG | Board → App | ASCII text |
+
+The Song tag is a word of at most 4 ASCII letters or digits for the loading screen, padded with zeros. A Board takes START with or without it, so it checks for at least 20 bytes and never for exactly 20.
 
 Board states: `0` idle, `1` loading, `2` playing, `3` done, `4` paused.
 
