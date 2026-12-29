@@ -9,7 +9,7 @@
  *
  * Begin is asleep, Ready is awake (user, 29-12-2026). In Begin the body is still, only the head
  * nods, and a stream of z's rises from it into the title. In Ready the cat looks over its
- * shoulder and sways in Du Dương. Both share one layout.
+ * shoulder and warms up in a light Hào Hứng. Both share one layout.
  *
  * Time: t_ms is milliseconds since the scene began. scene_pose() reduces it modulo a period
  * before any multiply, so every uint32_t is safe.
@@ -38,13 +38,13 @@ typedef enum { SCENE_BEGIN, SCENE_READY, SCENE_HOLE, SCENE_DANCE } scene_t;
 #define SCENE_NOD_UP (-2)        /* head.y at the top and at the bottom of a nod, px; + is down */
 #define SCENE_NOD_DOWN 4
 
-/* Ready, awake: Du Dương on a synthetic 3/4 clock with no music. */
-#define SCENE_IDLE_BPM 54u
-#define SCENE_IDLE_METER 3u
+/* Ready, awake and warming up: a light Hào Hứng on a synthetic 4/4 clock with no music. */
+#define SCENE_IDLE_BPM 104u
+#define SCENE_IDLE_METER 4u
 #define SCENE_IDLE_ZOOM 2        /* the small cat of both scenes: 128 x 144 */
-#define SCENE_RIG_NUM 2          /* show_rig speaks zoom-3 pixels; the small cat moves 2/3 as far */
-#define SCENE_RIG_DEN 3
-#define SCENE_IDLE_PERIOD_MS 30000u /* whole bars (10,000/3 ms), nods and z cycles: every pose repeats */
+#define SCENE_RIG_NUM 1          /* show_rig speaks zoom-3 pixels: 2/3 would be the full Dance on the */
+#define SCENE_RIG_DEN 2          /* small cat, and 1/2 keeps the warm-up lighter than that */
+#define SCENE_IDLE_PERIOD_MS 30000u /* 13 bars, 10 nods and whole z cycles: every pose repeats */
 
 /* Hole geometry as ratios of the stage width: the App scales by stage / SCENE_STAGE_W. */
 #define SCENE_STAGE_W 240
@@ -85,7 +85,7 @@ typedef struct {
 /** Where the Begin and Ready elements are at one moment. Hole and Dance have no idle cat:
  *  their pose is the rest rig with no z and no wordmark. */
 typedef struct {
-    show_rig_t rig;  /* zoom-2 pixels, head inside slack 8 / 8 / 4. Begin: the nod; Ready: the sway */
+    show_rig_t rig;  /* zoom-2 pixels, head inside slack 8 / 8 / 4. Begin: the nod; Ready: the warm-up */
     scene_z_t z[SCENE_Z_COUNT]; /* the k-th z since Begin sits in z[k % SCENE_Z_COUNT] */
     bool word_z;     /* the wordmark's own z: Ready always, Begin from t_ms >= SCENE_Z_FLIGHT_MS */
 } scene_pose_t;

@@ -127,7 +127,7 @@ Liveness (docs/protocol.md, 10ff629): the App sends HELLO after 1 s without any 
 
 | Element | Scene | Where | Colour |
 |---|---|---|---|
-| Dam Dam | Begin, Ready | ZOOM 2 (128 × 144), x 56–184, head top y 122 (0.382 × 320, the upper golden line), feet y 266. Begin: back head + back body; the body is still and the head nods, head.y −2 to +4 px over 3 s: a 2 s droop, a 1 s lift, eased both ways. Ready: front head + back body, so it looks over its shoulder, swaying in Du Dương on a synthetic 3/4 clock at 54 BPM; rig amplitudes × 2/3 for zoom 2, head slack 8 / 8 / 4 px | art tones: `ART_HEAD_BACK` / `ART_BODY_BACK`, same silhouettes as the front, ringed tail curling up the right side as a "?"; PNGs at zoom 2: `damdam_head_back_x2.png`, `damdam_body_back_x2.png`, and `damdam_head_x2.png` for Ready |
+| Dam Dam | Begin, Ready | ZOOM 2 (128 × 144), x 56–184, head top y 122 (0.382 × 320, the upper golden line), feet y 266. Begin: back head + back body; the body is still and the head nods, head.y −2 to +4 px over 3 s: a 2 s droop, a 1 s lift, eased both ways. Ready: front head + back body, so it looks over its shoulder, warming up in a light Hào Hứng on a synthetic 4/4 clock at 104 BPM (user, 30-12-2026: "kiểu phấn khích ấm đầu nhẹ, hừng hực nhẹ"); rig amplitudes × 1/2, where zoom 2 alone would give 2/3, head slack 8 / 8 / 4 px | art tones: `ART_HEAD_BACK` / `ART_BODY_BACK`, same silhouettes as the front, ringed tail curling up the right side as a "?"; PNGs at zoom 2: `damdam_head_back_x2.png`, `damdam_body_back_x2.png`, and `damdam_head_x2.png` for Ready |
 | Shadow | Begin, Ready | ground y 266, rx 35 − h/2, ry 4 (zoom-3 values × 2/3) | Ink |
 | Wordmark "Spectrum" + "z" | Begin, Ready | Font12 at ×3 (189 × 36), centred on y 64, which splits the screen 1 : 4: y 46–82; the "z" slot is x 193–214 | Snow, "z" in Holly |
 | Flying "z"s | Begin | one leaves the head top, (146, 108), at ×1 every second and flies 2.5 s, so 2 or 3 are in the air; each arcs out right and up into the wordmark's "z" slot, growing to ×3. The wordmark's own "z" first appears when the first one lands, 2.5 s into Begin; later ones merge into it | Holly |
@@ -203,14 +203,14 @@ Both act in Dance only; the other Scenes ignore them. The rules live in `Src/cor
 
 | Input | Rule | Effect |
 |---|---|---|
-| USER button (F7) | a press counts once, after the level has held 20 ms; `PAUSE_HOLD_MS` 1,000 for a hold | held for 1 s it stops the song; a shorter touch changes nothing. While the song rests, any press plays on at once from the same sample, and keeping that press down does not stop it again. The button never changes the Dance: the song's Meter alone picks that |
-| Standstill: the Play position does not move, because of a pause or an Underrun | up to 1.0 s nothing special, and the second of holding the button is this first second; `STALL_FALL_MS` 200 for the fall; `STALL_MS` 1,200 in all | from 1.0 s Dam Dam goes stiff, falls to the ground and lowers its head. From 1.2 s it glares (`ART_HEAD_SULK`), and the notes and the glow are gone. Tilt is ignored from 1.0 s on. It dances again as soon as the sound goes on |
+| USER button (F7) | a press counts once, after the level has held 20 ms | pauses the song; the next press resumes it from the same sample. Holding the button does nothing more. It never changes the Dance: the song's Meter alone picks that |
+| Standstill: the Play position does not move, because of a pause or an Underrun | up to 1.0 s nothing special; `STALL_FALL_MS` 200 for the fall; `STALL_MS` 1,200 in all | from 1.0 s Dam Dam goes stiff, falls to the ground and lowers its head. From 1.2 s it glares (`ART_HEAD_SULK`), and the notes and the glow are gone. Tilt is ignored from 1.0 s on. It dances again as soon as the sound goes on |
 | Tilt (F8) | turn rates below 2°/s are noise; the rest add up to an angle, held within ±30° and leaking back with a time constant of 3 s | the neck moves by 90 % of 72 × tan(angle), 37 px on the LCD at 30°; the feet, shadow and notes stay. The head always keeps 2 px to the edge of the screen |
 | Tilt past 20° | on at 20°, off at 15° | the startled face, `ART_HEAD_PANIC` |
 
 The pause here is the rule of the screen and of the kit demo, which has no Link. How a Board tells the App that it is paused (Board state 4 in STATUS) belongs to the Link protocol and comes with the Virtual Board, in the pull request after this one.
 
-The kit has no gravity sensor, so a kit held tilted lets Dam Dam stand up again. The user chose the steering-wheel axis, the startled face, the pause and its 1.2 s limit on 29-12-2026, and the hold of 1 s that starts a pause on 30-12-2026: the cat begins to fall in the moment the music stops.
+The kit has no gravity sensor, so a kit held tilted lets Dam Dam stand up again. The user chose the steering-wheel axis, the startled face, the pause and its 1.2 s limit on 29-12-2026. On 30-12-2026 the user tried a pause that takes a hold of 1 s on the kit and went back to this one, because a press that stops the song at once feels more natural.
 
 ## Hole timing
 

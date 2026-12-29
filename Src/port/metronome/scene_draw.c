@@ -153,7 +153,7 @@ static void draw_begin(show_fb_t fb, uint32_t t_ms)
             glyph_q8(fb, 'z', p.z[i].x, p.z[i].y, p.z[i].zoom_q6 * 4, (uint8_t)p.z[i].slot);
 }
 
-/** @brief Ready, awake: same layout; the head has turned to the front and the cat sways. */
+/** @brief Ready, awake: same layout; the head has turned to the front and the cat warms up. */
 static void draw_ready(show_fb_t fb, uint32_t t_ms)
 {
     const scene_pose_t p = scene_pose(SCENE_READY, t_ms);
@@ -281,7 +281,7 @@ const uint8_t *scene_draw(scene_t s, uint32_t t_ms, const beat_pos_t *p, uint8_t
                           const show_in_t *in)
 {
     static scene_t was = SCENE_DANCE;
-    static uint32_t ready_ms; /* how far Ready's sway had come: the Hole swallows that pose */
+    static uint32_t ready_ms; /* how far Ready's warm-up had come: the Hole swallows that pose */
     static show_t show;
     static bool open; /* the Dance fills the screen */
     const bool entered = s != was;
