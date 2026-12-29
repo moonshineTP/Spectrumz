@@ -133,7 +133,7 @@ Liveness (docs/protocol.md, 10ff629): the App sends HELLO after 1 s without any 
 | Flying "z"s | Begin | one leaves the head top, (146, 108), at ×1 every second and flies 2.5 s, so 2 or 3 are in the air; each arcs out right and up into the wordmark's "z" slot, growing to ×3. The wordmark's own "z" first appears when the first one lands, 2.5 s into Begin; later ones merge into it | Holly |
 | Status line | Begin, Ready | centred under the wordmark, top at y 90: dot, 5 px gap, text | Begin "○ Chưa kết nối": hollow Stone dot; Ready "● Đã kết nối": Holly dot; text Sand |
 | Footer with hint line | Begin, Ready | full-width Mocha band, y 286–320, one 15 px line centred: "Mở App, bấm Kết nối" / "Chọn bài, bấm Nạp Spectrumz" | Sand on Mocha |
-| Dam Dam | Dance | 2.7 screen pixels per art pixel, 90 % of zoom 3 (172 × 194), x 34–206, head top y 75, feet y 269. Rigs still count in zoom-3 pixels and are scaled when drawn, so an art pixel is 2 or 3 pixels wide. Shadow rx 47, ry 5 on y 269 | art tones: `ART_HEAD`, `ART_BODY`; `ART_HEAD_PANIC` and `ART_HEAD_SULK` replace the head only |
+| Dam Dam | Dance | 2.7 screen pixels per art pixel, 90 % of zoom 3 (172 × 194), x 34–206, head top y 65, feet y 259: 27 px above the footer, the height the user chose on the kit on 30-12-2026. Rigs still count in zoom-3 pixels and are scaled when drawn, so an art pixel is 2 or 3 pixels wide. Shadow rx 47, ry 5 on y 259 | art tones: `ART_HEAD`, `ART_BODY`; `ART_HEAD_PANIC` and `ART_HEAD_SULK` replace the head only |
 | Ring | Hole | centre (120, 160), radius 48, 6 px wide; arc = min(t / 3 s, buffered / buffer bytes) | Stone track, Holly arc, Snow percent |
 | Footer, beat dots, Flips | Dance | half-width footer (FOOT_W 120) | Mocha, Snow / Holly / Stone, Sand / Ash |
 | Glow line | Dance | x 60–179, y 276–285, exactly as long as the footer box and resting on it; brightest at the centre, 3 steps dimmer at both ends, fading upward | Holly and its fade ramp |
@@ -207,6 +207,8 @@ Both act in Dance only; the other Scenes ignore them. The rules live in `Src/cor
 | Standstill: the Play position does not move, because of a pause or an Underrun | up to 1.0 s nothing special; `STALL_FALL_MS` 200 for the fall; `STALL_MS` 1,200 in all | from 1.0 s Dam Dam goes stiff, falls to the ground and lowers its head. From 1.2 s it glares (`ART_HEAD_SULK`), and the notes and the glow are gone. Tilt is ignored from 1.0 s on. It dances again as soon as the sound goes on |
 | Tilt (F8) | turn rates below 2°/s are noise; the rest add up to an angle, held within ±30° and leaking back with a time constant of 3 s | the neck moves by 90 % of 72 × tan(angle), 37 px on the LCD at 30°; the feet, shadow and notes stay. The head never leaves the screen |
 | Tilt past 20° | on at 20°, off at 15° | the startled face, `ART_HEAD_PANIC` |
+
+The pause here is the rule of the screen and of the kit demo, which has no Link. How a Board tells the App that it is paused (Board state 4 in STATUS) belongs to the Link protocol and comes with the Virtual Board, in the pull request after this one.
 
 The kit has no gravity sensor, so a kit held tilted lets Dam Dam stand up again. The user chose the steering-wheel axis, the startled face, the pause and its 1.2 s limit on 29-12-2026.
 

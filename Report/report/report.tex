@@ -67,10 +67,10 @@ Bất biến $w - r \le C$ chặn tràn Playout buffer ngay cả khi STATUS th�
 \begin{table}[H]\centering\footnotesize\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{0.95}\caption{Các tầng kiểm thử đã chạy ngày \docdate}\label{tab:tests}
 \begin{tabularx}{\textwidth}{L{3.2cm}YL{2.5cm}}
 \toprule\hrow \hd{Phép thử} & \hd{Phạm vi kiểm chứng} & \hd{Kết quả}\\\midrule
-\texttt{test\_link}, \texttt{test\_core}, \texttt{test\_scene}, \texttt{test\_input} & CRC \texttt{0x29B1}; tách khung; đệm không tràn dưới Credit; $k$, $j$ đúng từng mẫu; tua; Dance giữ cổ liền; 4 Scene và vòng nạp Q0.16; nút, độ nghiêng, luật 1.2~s & \okmark{} 36 ca (3+9+6+18)\\
-\srow Test Node của App & khung, file, vòng đệm, luật chờ 3~s, F-measure; đối chiếu mã băm JS--C; phát, dừng và mất Link qua Board ảo & \okmark{} 38 test\\
-CI GitHub Actions & dựng sạch và 36 ca test C trên Windows; biên dịch lõi Cortex-M4F với \texttt{-Werror}; 38 test Node của App & \okmark{} 3/3 xanh\\
-\srow Board, demo UC1 & bốn Scene và các Dance với bài nhịp gõ không tiếng trên Board thật; 6.000 Flip/s, sót 0/504 & \okmark{} đạt\\
+\texttt{test\_link}, \texttt{test\_core}, \texttt{test\_scene}, \texttt{test\_input} & CRC \texttt{0x29B1}; tách khung; đệm không tràn dưới Credit; $k$, $j$ đúng từng mẫu; tua; Dance giữ cổ liền; 4 Scene và vòng nạp Q0.16; nút, độ nghiêng, luật 1.2~s & \okmark{} 40 ca (3+12+6+19)\\
+\srow Test Node của App & khung, file, vòng đệm, luật chờ 3~s, F-measure; đối chiếu mã băm JS--C; phát, dừng và mất Link qua Board ảo & \okmark{} 39 test\\
+CI GitHub Actions & dựng sạch và 40 ca test C trên Windows; biên dịch lõi Cortex-M4F với \texttt{-Werror}; 39 test Node của App & \okmark{} 3/3 xanh\\
+\srow Board, demo UC1 & bốn Scene và các Dance với bài nhịp gõ không tiếng trên Board thật; ít nhất 6.000 Flip/s ở Meter 2 tới 7, sót 0/452 & \okmark{} đạt\\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -89,7 +89,7 @@ N5 Một cáp & một cáp USB cấp nguồn, nạp và chở nhạc & \okmark{}
 \end{table}
 
 \section{Kết luận}
-Spectrumz chứng minh kiến trúc chia việc theo hạn chót giúp tối giản xử lý tín hiệu trên vi điều khiển mà vẫn giữ trọn phần nhúng cốt lõi (DMA vòng, cấp Credit, FreeRTOS, TouchGFX và đồng bộ hình--tiếng số nguyên). Tới ngày \docdate, App đã vận hành trên GitHub Pages cùng Board ảo, lõi C11 (36 ca) và 38 test App đều qua, CI xanh cả ba job, và kit thật đã chạy trọn bốn Scene với bài nhịp gõ không tiếng. Hai rủi ro lớn nhất tới buổi vấn đáp là hoàn thiện firmware phát tiếng (USART1/DAC DMA) và ghép TouchGFX Designer; nhóm dựng phần âm thanh trên nền HAL trước rồi tích hợp vào TouchGFX, đồng thời giữ Board ảo làm phương án dự phòng và USB CDC (0.8~MB/s) làm lộ trình mở rộng băng thông mà không đổi giao thức.
+Spectrumz chứng minh kiến trúc chia việc theo hạn chót giúp tối giản xử lý tín hiệu trên vi điều khiển mà vẫn giữ trọn phần nhúng cốt lõi (DMA vòng, cấp Credit, FreeRTOS, TouchGFX và đồng bộ hình--tiếng số nguyên). Tới ngày \docdate, App đã vận hành trên GitHub Pages cùng Board ảo, lõi C11 (40 ca) và 39 test App đều qua, CI xanh cả ba job, và kit thật đã chạy trọn bốn Scene với bài nhịp gõ không tiếng. Hai rủi ro lớn nhất tới buổi vấn đáp là hoàn thiện firmware phát tiếng (USART1/DAC DMA) và ghép TouchGFX Designer; nhóm dựng phần âm thanh trên nền HAL trước rồi tích hợp vào TouchGFX, đồng thời giữ Board ảo làm phương án dự phòng và USB CDC (0.8~MB/s) làm lộ trình mở rộng băng thông mà không đổi giao thức.
 
 \input{../common/refs}
 

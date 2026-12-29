@@ -1,6 +1,6 @@
 ---
 title: Spectrumz, sổ tra cứu vấn đáp
-updated: 29-12-2026
+updated: 30-12-2026
 tags: [spectrumz, ledger, viva, it4210]
 twin: ledger-body.tex
 ---
@@ -22,7 +22,7 @@ Nhóm Hug, IT4210 Hệ nhúng. Vấn đáp **31-12-2026 14:00 +07, phòng 803-B1
 | PCM 22.05 kHz mono | 44,100 B/s (16 bit) | Link 921,600 baud 8N1 | 92,160 B/s (hữu ích 91.6 KB/s, dư 2.08×) |
 | Playout buffer (CCM) | 64 KB (32,768 mẫu, 1.49 s) | Đầy đệm; chờ khởi phát | 0.72 s; 3 s (66,150 mẫu im lặng) |
 | Nửa đệm DAC H = 256 | hạn chót 11.6 ms (TIM7 90 MHz) | Flip & quét LCD | 6–9 Flip/s (B ≤ 180); LCD ≈ 16 ms / ±40 ms |
-| Kiểm thử tự động | C: 36 ca (3 link + 9 core + 6 scene + 18 input) | App & CI | 38 test; CI 3/3 xanh |
+| Kiểm thử tự động | C: 40 ca (3 link + 12 core + 6 scene + 19 input) | App & CI | 39 test; CI 3/3 xanh |
 
 ## Câu hỏi hay bị hỏi nhất (xếp theo xác suất bị hỏi cao → thấp)
 
@@ -43,7 +43,7 @@ Nhóm Hug, IT4210 Hệ nhúng. Vấn đáp **31-12-2026 14:00 +07, phòng 803-B1
 | File / Đường dẫn | Ý chính để chỉ khi vấn đáp |
 |---|---|
 | `Src/core/link.c` · `beat.c` | Tách khung `0xA5`, CRC-16, Playout buffer, Credit; `k = ⌈f·span/fs⌉`, `j = ⌊into·k/span⌋` toàn số nguyên |
-| `Src/core/show.c` · `scene.c` | 3 Dance, 2 lớp đầu–thân, `show_place`/`show_shadow`; 4 Scene (`Begin/Ready/Hole/Dance`), vòng nạp Q0.16 |
+| `Src/core/show.c` · `scene.c` | Dance theo Meter 2–7, 2 lớp đầu–thân, `show_place`/`show_shadow`; 4 Scene (`Begin/Ready/Hole/Dance`), vòng nạp Q0.16 |
 | `Src/port/board/` (dự kiến) | Template TouchGFX STM32F429I-DISCO; USART1 DMA, DAC PA5 + TIM7 DMA vòng, FreeRTOS CMSIS-OS2 |
 | `App/js/convert.js` · `session.js` · `board-mock.js` | Web Audio + nhân đôi 44.1 kHz cho `web-audio-beat-detector`; luồng `HELLO→START→BEATS→PCM`; Board ảo |
 | Repo & App | <https://github.com/moonshineTP/Spectrumz> · <https://moonshinetp.github.io/Spectrumz/App/> |
@@ -52,4 +52,4 @@ Nhóm Hug, IT4210 Hệ nhúng. Vấn đáp **31-12-2026 14:00 +07, phòng 803-B1
 ## Còn mở & Lệnh kiểm tra
 
 - **Còn mở:** Firmware phát tiếng (USART1 DMA + `link_feed`, TIM7 + DAC DMA) trên nền demo UC1 → ghép TouchGFX → đo bàn thử (Bảng 5.2 đặc tả); chốt model ampli/loa; ước lượng Meter tự động.
-- **Lệnh kiểm tra:** `mingw32-make -C Src test all` (lõi C) · `node --test "App/tests/*.test.mjs"` (38 test App) · mở App bấm *"Dùng Board ảo"*.
+- **Lệnh kiểm tra:** `mingw32-make -C Src test all` (lõi C) · `node --test "App/tests/*.test.mjs"` (39 test App) · mở App bấm *"Dùng Board ảo"*.

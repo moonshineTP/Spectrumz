@@ -23,7 +23,7 @@
 PCM 22.05~kHz mono & 44{,}100 B/s (16 bit) & Link 921{,}600 baud 8N1 & 92{,}160 B/s (91.6~KB/s hữu ích, dư 2.08×)\\
 Playout buffer (CCM) & 64~KB (32{,}768 mẫu, 1.49~s) & Đầy đệm; khởi phát & 0.72~s; 3~s (66{,}150 mẫu im lặng)\\
 Nửa đệm DAC $H = 256$ & hạn chót 11.6~ms (TIM7 90~MHz) & Flip \& quét LCD & 6--9 Flip/s ($B \le 180$); LCD $\approx 16$~ms / $\pm 40$~ms\\
-Kiểm thử tự động & C: 36 ca (3+9+6+18) & App \& CI & 38 test; CI 3/3 xanh\\
+Kiểm thử tự động & C: 40 ca (3+12+6+19) & App \& CI & 39 test; CI 3/3 xanh\\
 \bottomrule
 \end{tabularx}
 
@@ -46,7 +46,7 @@ Kiểm thử tự động & C: 36 ca (3+9+6+18) & App \& CI & 38 test; CI 3/3 xa
 \begin{tabularx}{\textwidth}{@{}L{4.5cm}Y@{}}
 \toprule
 \texttt{Src/core/link.c} · \texttt{beat.c} & tách khung \texttt{0xA5}, CRC-16, Playout buffer, Credit; $k = \lceil f\cdot\text{span}/f_s\rceil$, $j = \lfloor \text{into}\cdot k/\text{span}\rfloor$ số nguyên\\
-\srow \texttt{Src/core/show.c} · \texttt{scene.c} & 3 Dance, 2 lớp đầu--thân, \texttt{show\_place}/\texttt{show\_shadow}; 4 Scene (\texttt{Begin/Ready/Hole/Dance}), vòng nạp Q0.16\\
+\srow \texttt{Src/core/show.c} · \texttt{scene.c} & Dance theo Meter 2--7, 2 lớp đầu--thân, \texttt{show\_place}/\texttt{show\_shadow}; 4 Scene (\texttt{Begin/Ready/Hole/Dance}), vòng nạp Q0.16\\
 \texttt{Src/port/board/} (dự kiến) & template TouchGFX STM32F429I-DISCO; USART1 DMA, DAC PA5 + TIM7 DMA vòng, FreeRTOS CMSIS-OS2\\
 \srow \texttt{App/js/convert.js} · \texttt{session.js} · \texttt{board-mock.js} & Web Audio + nhân đôi 44.1~kHz cho \texttt{web-audio-beat-detector}; \texttt{HELLO$\to$START$\to$BEATS$\to$PCM}; Board ảo\\
 Repo · App · Tài liệu & \url{\repourl} · \url{\appurl} · \texttt{spec.pdf} (12 tr.), \texttt{report.pdf} (4 tr.), \texttt{prefeasibility.pdf} (4 tr.)\\
@@ -55,5 +55,5 @@ Repo · App · Tài liệu & \url{\repourl} · \url{\appurl} · \texttt{spec.pdf
 
 \blk{Còn mở \& Lệnh kiểm tra}
 \textbf{Còn mở:} Firmware phát tiếng (USART1 DMA + \texttt{link\_feed}, TIM7 + DAC DMA) trên nền demo UC1 $\to$ ghép TouchGFX $\to$ đo bàn thử (Bảng 5.2 đặc tả); chốt ampli/loa; ước lượng Meter tự động.\\
-\textbf{Kiểm tra:} \verb|mingw32-make -C Src test all| (lõi C) \textbar\ \verb|node --test "App/tests/*.test.mjs"| (38 test App) \textbar\ App: ``Dùng Board ảo''.
+\textbf{Kiểm tra:} \verb|mingw32-make -C Src test all| (lõi C) \textbar\ \verb|node --test "App/tests/*.test.mjs"| (39 test App) \textbar\ App: ``Dùng Board ảo''.
 \endgroup

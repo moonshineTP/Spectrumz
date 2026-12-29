@@ -55,7 +55,7 @@ The index of the PCM sample at which one beat starts.
 _Avoid_: beat time, timestamp in seconds
 
 **Meter** (trường canh):
-The number M of beats per bar, one of 2, 3 or 4.
+The number M of beats per bar, from 2 to 7; 0 when unknown.
 _Avoid_: time signature, nhịp điệu
 
 **Downbeat** (nhịp mạnh):

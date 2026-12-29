@@ -36,10 +36,10 @@ python scripts/make_samples.py convert
 | 2/2 | 92 | 2 | 92 | 0.993 |
 | 3/8 | 150 | 3 | 100 | 0.398 |
 | 6/8 | 104 (dotted quarter) | 2 | 104 | 0.994 |
-| 5/4 | 108 (3+2) | 0 (unknown) | not measured | not measured |
-| 7/8 | 168 (2+2+3) | 0 (unknown) | not measured | not measured |
+| 5/4 | 108 (3+2) | 5 | not measured | not measured |
+| 7/8 | 168 (2+2+3) | 7 | not measured | not measured |
 
-Odd meters have no Dance of their own, so the App must report Meter 0 (unknown) for the 5/4 and 7/8 samples.
+Since 30-12-2026 Dam Dam has a Dance for every Meter from 2 to 7 (`docs/scenes.md`, "Dance path"): five Nodes for 5/4, seven for 7/8.
 Odd meters are rare but above the 1% bar for 5/4: the Echo Nest `time_signature = 5` value
 covers 1,826 of 114,000 tracks (1.60%) in the [Spotify Tracks dataset](https://huggingface.co/datasets/maharshipandya/spotify-tracks-dataset)
 and 594 of 41,099 tracks (1.45%) in the [2010s Spotify set](https://fxjollois.github.io/donnees/spotify_dataset.csv).
