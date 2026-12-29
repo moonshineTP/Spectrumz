@@ -22,7 +22,7 @@ Second round, the same day (verbatim, relayed by the simulator session), which r
 
 ## Renders
 
-Seven frames dumped from the Board's SDRAM in Renode (240 × 320, shown at 2×), with the real back-view art and the core Palette.
+Seven frames of the UC1 demo (`Src/port/metronome/`), dumped from the Board's SDRAM in Renode (240 × 320, shown at 2×).
 
 | Begin, first z | Begin, z merging | Ready | Hole, spiral |
 |---|---|---|---|
