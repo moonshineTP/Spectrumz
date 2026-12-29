@@ -96,9 +96,18 @@ typedef struct {
 /** Note art: one row per byte, most significant bit on the left. */
 extern const uint8_t show_note_art[2][SHOW_NOTE_H];
 
+/** What the kit's inputs do to the Dance (features F7 and F8; core/input.h makes the values). */
+typedef struct {
+    int16_t lean; /* the kit's tilt: extra sideways shift of the neck, px, + is right */
+    bool panic;   /* draw the startled face */
+    int8_t dance; /* a show_dance_t the button chose; negative: the Meter picks it */
+} show_in_t;
+
+/** What the framebuffer shows now. Start from all zeros: nothing drawn yet. */
 typedef struct {
     bool drawn, valid;
     uint32_t beat, flip;
+    show_in_t in;
 } show_t;
 
 /** @brief Picks the Dance for a Meter: 2 Vô Tư, 3 Du Dương, 4 or unknown Hào Hứng. */
@@ -158,5 +167,15 @@ int show_glow(int x, int y);
  * @return true when fb changed.
  */
 bool show_update(show_t *s, show_fb_t fb, const beat_pos_t *p, uint8_t meter);
+
+/**
+ * @brief show_update with the kit's inputs: also redraws when lean, panic or dance changed.
+ *
+ * The lean shears the cat about its feet, on top of the Dance's own lean, and stops where the
+ * head would leave the screen; feet, shadow and notes stay put. The bar dots and the note
+ * colours follow the Meter even when the button chose another Dance.
+ * @param in inputs, or NULL for none: then every frame is exactly show_update's.
+ */
+bool show_update_in(show_t *s, show_fb_t fb, const beat_pos_t *p, uint8_t meter, const show_in_t *in);
 
 #endif

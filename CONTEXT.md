@@ -113,6 +113,10 @@ _Avoid_: colour scheme, skin, bảng màu
 One of the four screens that the Board and the App walk through together. **Begin**: Dam Dam turned away and dozing, waiting for Connect. **Ready**: connected, Dam Dam looking over its shoulder, waiting for a song and Play. **Hole**: the screen spirals into a loading ring for at least 3 s while the Playout buffer fills. **Dance**: the show, until Stop or the song ends.
 _Avoid_: page, view, mode, màn hình
 
+**Tilt** (độ nghiêng):
+How far the kit is turned like a steering wheel, screen towards the viewer, at most 30° either way. The gyroscope measures turn rates only, so the Tilt is their sum, and it leaks back to upright in a few seconds. During Dance it leans Dam Dam over feet that stay put; past 20° the face is startled.
+_Avoid_: rotation, góc xoay, gyro
+
 **Flip** (lật khung):
 One change of Dam Dam's frame, timed by Beat phase.
 _Avoid_: tick, refresh, redraw

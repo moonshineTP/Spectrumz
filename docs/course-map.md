@@ -12,8 +12,8 @@ Team rule (28-12-2026): every function, library, operation and the project as a 
 
 | Ch. | Topic | Used by Spectrumz |
 |---|---|---|
-| 3 | Cortex-M4, STM32F4, the STM32F429I-DISC kit, CubeMX → CubeIDE, HAL (GPIO, timers, `HAL_TIM_Base_Start_IT`) | project setup, timers |
-| 4 | Serial links: SPI, I2C, I2S, UART, USB (HID exercise) | the Link (UART) |
+| 3 | Cortex-M4, STM32F4, the STM32F429I-DISC kit, CubeMX → CubeIDE, HAL (GPIO, timers, `HAL_TIM_Base_Start_IT`) | project setup, timers, the USER button |
+| 4 | Serial links: SPI, I2C, I2S, UART, USB (HID exercise) | the Link (UART), the gyroscope (SPI) |
 | 5 | ADC/DAC, I/O by polling, interrupt and DMA (circular mode, two callbacks) | sound out |
 | 6 | CMSIS, FreeRTOS with CMSIS-OS2, TouchGFX on STM32F429I-DISCO | firmware structure, display |
 
@@ -28,6 +28,8 @@ Team rule (28-12-2026): every function, library, operation and the project as a 
 | Sample clock | a basic timer triggers the DAC; TIM6 stays the HAL timebase because FreeRTOS owns SysTick, so the DAC uses TIM7 | ch.3 (TIM), ch.6 p21 |
 | Tasks | FreeRTOS threads (`osThreadNew`), data handed over with `osMessageQueuePut/Get`, pacing with `osDelay` | ch.6 |
 | Dam Dam on the LCD | TouchGFX project for STM32F429I-DISCO Rev E; the cat's frame changes in `handleTickEvent()`; Beat phase reaches the UI through the Model tick or a FreeRTOS queue | ch.6 p38–54 |
+| USER button (F7) | PA0 as an external interrupt, `EXTI0_IRQHandler`; debounced in `Src/core/input.c` | ch.3 p56–63 |
+| Tilting the kit (F8) | the I3G4250D / L3GD20 gyroscope on SPI5, read through ST's library as in the exercise; it gives turn rates, which `Src/core/input.c` adds up to an angle | ch.4 p14–18 |
 | Preview without the Board | TouchGFX's PC simulator | ch.6 |
 
 ## Outside the slides

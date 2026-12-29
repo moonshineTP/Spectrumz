@@ -140,6 +140,18 @@ Liveness (docs/protocol.md, 10ff629): the App sends HELLO after 1 s without any 
 
 The footer changes width on purpose. Begin and Ready need the full 240 px for a hint line (192 px at most). Dance needs only the beat dots and Flips, and a half-width stage under the cat frames the dance. The jump is never seen: the Hole covers the whole screen between Ready and Dance, and STOP or done goes back through the Ready scene, which redraws everything. Text uses Snow or Sand only. Stone appears as dots and tracks, never as text below 18 px.
 
+## Button and Tilt
+
+Both act in Dance only; the other Scenes ignore them. The rules live in `Src/core/input.{h,c}`, so the kit, Renode and the App's virtual board behave alike, and the Link protocol does not know about either.
+
+| Input | Rule | Effect |
+|---|---|---|
+| USER button (F7) | a press counts once, after the level has held 20 ms | the next Dance: Vô Tư → Du Dương → Hào Hứng → Vô Tư. The song's Meter keeps its beat dots |
+| Tilt (F8) | turn rates below 2°/s are noise; the rest add up to an angle, held within ±30° and leaking back with a time constant of 3 s | the neck moves by 72 × tan(angle), 41 px at 30°; the feet, shadow and notes stay. The head never leaves the screen |
+| Tilt past 20° | on at 20°, off at 15° | the startled face, `ART_HEAD_PANIC` |
+
+The kit has no gravity sensor, so a kit held tilted lets Dam Dam stand up again. The user chose the steering-wheel axis and the startled face on 29-12-2026.
+
 ## Hole timing
 
 | Phase | Time | Motion |

@@ -61,6 +61,7 @@ _Static_assert(SHOW_ART_BASE + ART_COLORS <= SHOW_PALETTE_SIZE, "cat tones overf
 _Static_assert(SHOW_GLOW_Y + SHOW_GLOW_H == FOOT_Y, "the glow ends on the footer");
 _Static_assert(SHOW_GLOW_X == FOOT_X && SHOW_GLOW_W == FOOT_W, "the glow is as long as the footer");
 _Static_assert(SHOW_GLOW_H == GLOW_BAND * (SHOW_FADE_STEPS + 1), "one band per brightness step");
+#define HEAD_ROOM 51 /* px from the head art at rest (columns 9..54) to either screen edge */
 #define HEAD_LAST (ART_HEAD_H - 1) /* the head's ruff row; the head hangs on the body here */
 
 /* ------------------------------------------------------------------ choreography */
@@ -185,6 +186,14 @@ show_rig_t show_rig(show_dance_t dance, const beat_pos_t *p, uint8_t meter)
     r.head.x = clamp16(motion_px(&d->head_x, p->count, phi, 16), -show_slack_x, show_slack_x);
     r.head.y = clamp16(motion_px(&d->head_y, p->count, phi, 16), -show_slack_up, show_slack_down);
     return r;
+}
+
+/** @brief Adds the kit's tilt to the pose's lean and stops it where the head would leave the screen. */
+static void tilt_rig(show_rig_t *rig, int32_t lean)
+{
+    /* The head sits body.x + lean + head.x away from its rest place. */
+    const int32_t off = rig->body.x + rig->head.x;
+    rig->body.lean = clamp16(rig->body.lean + lean, -HEAD_ROOM - off, HEAD_ROOM - off);
 }
 
 /** @brief Screen top-left of the body and head layer images for a pose, lean/2 folded in (see show.h). */
@@ -347,8 +356,9 @@ static int lean_at(int lean, int dist, int span)
 /**
  * @brief Draws the rig as two overlapping layers: the body first, sheared about the feet,
  *        then the head as one block hung on the body's ruff row plus its own offset.
+ * @param head the head art to draw: the calm or the startled face
  */
-static void draw_cat(show_fb_t fb, const show_rig_t *rig)
+static void draw_cat(show_fb_t fb, const show_rig_t *rig, const char (*head)[ART_W + 1])
 {
     /* Same anchors as the Board's TouchGFX images; the raster takes back their lean/2 and
      * shears instead, so the PC preview keeps the true per-row lean. */
@@ -363,7 +373,7 @@ static void draw_cat(show_fb_t fb, const show_rig_t *rig)
     }
     /* Head on top, carried by the ruff row's full lean. */
     for (int r = 0; r < ART_HEAD_H; ++r)
-        draw_art_row(fb, ART_HEAD[r], hx - half + rig->body.lean, hy + r * ZOOM);
+        draw_art_row(fb, head[r], hx - half + rig->body.lean, hy + r * ZOOM);
 }
 
 /** @brief Draws the glow line above the footer. */
@@ -416,12 +426,25 @@ static void draw_flips(show_fb_t fb, uint32_t j, uint32_t k)
 /** @brief Redraws fb on a Flip; returns true when fb changed (see show.h). */
 bool show_update(show_t *s, show_fb_t fb, const beat_pos_t *p, uint8_t meter)
 {
-    /* Same Flip as last time: nothing to draw. */
+    return show_update_in(s, fb, p, meter, NULL);
+}
+
+/** @brief Redraws fb on a Flip or when an input changed; returns true when fb changed (see show.h). */
+bool show_update_in(show_t *s, show_fb_t fb, const beat_pos_t *p, uint8_t meter, const show_in_t *in)
+{
+    /* No input means no tilt, the calm face and the Meter's own Dance; an unknown Dance too. */
+    show_in_t now = in ? *in : (show_in_t){0, false, -1};
+    if (now.dance < 0 || now.dance >= (int)(sizeof DANCES / sizeof DANCES[0]))
+        now.dance = -1;
+
+    /* Same Flip and same inputs as last time: nothing to draw. */
     bool valid = p != NULL;
-    if (s->drawn && s->valid == valid && (!valid || (s->beat == p->beat && s->flip == p->flip)))
+    bool same_in = s->in.lean == now.lean && s->in.panic == now.panic && s->in.dance == now.dance;
+    if (s->drawn && same_in && s->valid == valid && (!valid || (s->beat == p->beat && s->flip == p->flip)))
         return false;
     s->drawn = true;
     s->valid = valid;
+    s->in = now;
     if (valid) {
         s->beat = p->beat;
         s->flip = p->flip;
@@ -429,7 +452,8 @@ bool show_update(show_t *s, show_fb_t fb, const beat_pos_t *p, uint8_t meter)
 
     /* Background, the glow line on the footer, the shadow, the notes over it, the dancing cat
      * in front of them, then the bar dots (only with a known Meter) and the Flips. */
-    show_rig_t rig = show_rig(show_dance(meter), p, meter);
+    show_rig_t rig = show_rig(now.dance < 0 ? show_dance(meter) : (show_dance_t)now.dance, p, meter);
+    tilt_rig(&rig, now.lean);
     show_note_t notes[SHOW_NOTES];
     show_notes(p, meter, notes);
     fill_rect(fb, 0, 0, SHOW_W, SHOW_H, BG);
@@ -441,7 +465,7 @@ bool show_update(show_t *s, show_fb_t fb, const beat_pos_t *p, uint8_t meter)
     show_shadow(&rig, &sx, &sy, &srx, &sry);
     ellipse(fb, sx - rig.body.lean / 2, sy, srx, sry, SHADOW);
     draw_notes(fb, notes);
-    draw_cat(fb, &rig);
+    draw_cat(fb, &rig, now.panic ? ART_HEAD_PANIC : ART_HEAD);
     if (meter)
         draw_bar(fb, valid ? p->bar_beat : -1, meter);
     draw_flips(fb, valid ? p->flip : 0, valid ? p->flips : 0);
