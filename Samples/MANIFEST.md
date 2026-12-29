@@ -10,7 +10,7 @@ All four levels are tracked in git and every track is redistributable: levels 1 
 
 | Level | Folder | Content | Truth |
 |---|---|---|---|
-| 1 | `L1-metronome/` | 6 time signatures, synthetic | `truth/*.beats` |
+| 1 | `L1-metronome/` | 8 time signatures (6 common, 2 odd), synthetic | `truth/*.beats` |
 | 2 | `L2-instrumental/` | 6 light dance instrumentals, CC BY 4.0 | composer BPM |
 | 3 | `L3-vpop/` | 10 Vietnamese vocal tracks, CC0 1.0 / CC BY 4.0 | none |
 | 4 | `L4-jpop/` | 6 non-English vocal tracks, CC BY 3.0 / CC BY-SA 3.0 | none |
@@ -36,6 +36,16 @@ python scripts/make_samples.py convert
 | 2/2 | 92 | 2 | 92 | 0.993 |
 | 3/8 | 150 | 3 | 100 | 0.398 |
 | 6/8 | 104 (dotted quarter) | 2 | 104 | 0.994 |
+| 5/4 | 108 (3+2) | 0 (unknown) | not measured | not measured |
+| 7/8 | 168 (2+2+3) | 0 (unknown) | not measured | not measured |
+
+Odd meters have no Dance of their own, so the App must report Meter 0 (unknown) for the 5/4 and 7/8 samples.
+Odd meters are rare but above the 1% bar for 5/4: the Echo Nest `time_signature = 5` value
+covers 1,826 of 114,000 tracks (1.60%) in the [Spotify Tracks dataset](https://huggingface.co/datasets/maharshipandya/spotify-tracks-dataset)
+and 594 of 41,099 tracks (1.45%) in the [2010s Spotify set](https://fxjollois.github.io/donnees/spotify_dataset.csv).
+Echo Nest has no separate 7/8 bucket; the [uncommon-meter dataset](https://github.com/anime-song/uncommon-meter-beat-dataset)
+lists 7/8 in 22 of its 114 targeted tracks, so 7/8 stays as the asymmetric 2+2+3 case.
+App tempo and F for the two odd-meter rows are not measured yet.
 
 ## Level 2: instrumental
 

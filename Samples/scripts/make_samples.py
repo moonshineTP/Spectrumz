@@ -1,6 +1,6 @@
 """Build Spectrumz test samples (standard library + ffmpeg). Existing files are kept.
 
-    python scripts/make_samples.py metronome               # L1: six time signatures + beat truth
+    python scripts/make_samples.py metronome               # L1: common and odd time signatures + beat truth
     python scripts/make_samples.py convert [--start 30]    # L2-L4: 45 s clips of source/ files
     python scripts/make_samples.py check                   # beat-onset shift of each L1 format
 """
@@ -33,6 +33,9 @@ METERS = [
     ("2-2", 92, (1.0, 0.55), 2),
     ("3-8", 150, (1.0, 0.45, 0.45), 1),
     ("6-8", 104, (1.0, 0.55), 3),
+    # Odd meters: 5/4 is 1.60% of 114,000 Spotify tracks (Echo Nest time_signature 5)
+    ("5-4", 108, (1.0, 0.45, 0.5, 0.82, 0.45), 1),           # 3+2, strong beats 1 and 4
+    ("7-8", 168, (1.0, 0.45, 0.72, 0.45, 0.82, 0.45, 0.45), 1),  # 2+2+3, strong beats 1, 3 and 5
 ]
 
 # hand-picked clip starts (seconds, on a downbeat); every other song starts at --start
