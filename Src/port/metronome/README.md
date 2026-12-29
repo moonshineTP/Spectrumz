@@ -40,10 +40,10 @@ The green LED lights on every beat of a Dance, where the metronome would click. 
 
 | Input | In Dance | Elsewhere |
 |---|---|---|
-| **USER button** (`PA0`, feature F7) | one press stops the metronome and the cat, the next one plays on from the same beat | nothing |
+| **USER button** (`PA0`, feature F7) | held for 1 s it stops the metronome and the cat; the next press, however short, plays on from the same beat. A shorter touch of a running song changes nothing | nothing |
 | **Tilt** (gyroscope on `SPI5`, feature F8): turn the kit like a steering wheel | the cat leans the same way, up to 30°; past 20° it is startled | nothing |
 
-A song that stands still for 1.0 s brings Dam Dam stiffly down to the ground, and from 1.2 s it glares. Here only a pause can cause that; on the final Board an empty Playout buffer can as well.
+When the held button stops the song, Dam Dam comes stiffly down to the ground at once, and 0.2 s later it glares. On the final Board an empty Playout buffer does the same after 1.0 s.
 
 Let the kit rest for one second after start-up: that second gives the gyroscope its zero. If the kit moves meanwhile, the second starts again. A gyroscope knows how fast the kit turns, not how far, so the angle leaks back to upright within a few seconds.
 
@@ -94,7 +94,7 @@ Earlier runs on the same kit still stand for what has not changed since:
 | Tilt to both sides, by hand, 30-12-2026 01:45 to 01:50 | | from 30° right to 16° left; the user saw nothing wrong |
 | Tilt to the panel (F8) | 100 ms | 56 ms at worst when nudged; 168 ms once while turning to 30°. The clock probably ran on after the lean had come back before a frame took it; it now stops there, and a new run is due |
 
-In Renode, on commit `f7e77b9`: a press in Begin does nothing, a press in Dance takes effect 21 ms after its first contact, and the next press plays on with no Flip missed. The fall and the glare are proven by the core's tests on the PC. Still to do by hand on the kit: tilt to the panel once more, N4 while tilting, and 20 presses of USER.
+In Renode, with this rule of the button: 10 holds made 10 pauses, 10 presses made 10 resumes, 10 touches of up to 0.95 s changed nothing, and a press in Begin did nothing. The slowest answer came 53 ms after the hold's 1 s or the press's first contact, and no Flip was missed. The cat fell and glared as described. Still to do by hand on the kit: tilt to the panel once more, N4 while tilting, and the same holds, presses and touches of USER.
 
 `demo_stats` in `main.c` holds these numbers; `build.py` prints its address. Read it while the demo runs:
 

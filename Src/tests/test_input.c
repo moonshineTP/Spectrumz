@@ -214,6 +214,83 @@ static void test_press_timing(void)
     CHECK(hold(&b, true, 66, 33) == 1);
 }
 
+/* ------------------------------------------------------------------ pause */
+
+/** @brief Holds the accepted level for ms, dt at a time; returns how often the song stopped or went on. */
+static int touch(pause_t *p, uint32_t ms, uint32_t dt)
+{
+    int n = pause_step(p, true, true, true, dt);
+    for (uint32_t k = dt; k <= ms; k += dt)
+        n += pause_step(p, true, false, true, dt);
+    return n;
+}
+
+/** @brief F7: held for 1 s the button stops the song, any press plays on, a touch does nothing. */
+static void test_pause(void)
+{
+    static const uint32_t steps[] = {1, 10, 33, 100};
+    CHECK(PAUSE_HOLD_MS == 1000);
+    for (unsigned i = 0; i < sizeof steps / sizeof steps[0]; ++i) {
+        const uint32_t dt = steps[i];
+        pause_t p = {0};
+        /* Many touches, each let go just before 1 s, never add up. */
+        for (int k = 0; k < 20; ++k) {
+            CHECK(!touch(&p, 1000 - dt, dt) && !p.paused);
+            CHECK(!pause_step(&p, true, false, false, dt) && !p.holding);
+        }
+        for (int k = 0; k < 10; ++k) {
+            /* 1 s stops it, once, however long the button stays down after that. */
+            CHECK(touch(&p, 1000 + dt - 1, dt) == 1 && p.paused);
+            CHECK(!pause_step(&p, true, false, true, 5000) && p.paused);
+            CHECK(!pause_step(&p, true, false, false, 5000) && p.paused);
+            /* The next press plays on at once, and holding that same press never stops it again. */
+            CHECK(pause_step(&p, true, true, true, dt) && !p.paused);
+            for (uint32_t ms = 0; ms < 3000; ms += dt)
+                CHECK(!pause_step(&p, true, false, true, dt) && !p.paused);
+            CHECK(!pause_step(&p, true, false, false, dt) && !p.paused);
+        }
+    }
+}
+
+/** @brief Outside a song the button does nothing, and a press begun there does not reach into the song. */
+static void test_pause_no_song(void)
+{
+    pause_t p = {0};
+    CHECK(!pause_step(&p, false, true, true, 33));
+    for (int k = 0; k < 100; ++k)
+        CHECK(!pause_step(&p, false, false, true, 33) && !p.paused);
+    for (int k = 0; k < 100; ++k)
+        CHECK(!pause_step(&p, true, false, true, 33) && !p.paused);
+    /* The song's end forgets a half finished hold. */
+    CHECK(!pause_step(&p, true, true, true, 33) && p.holding);
+    CHECK(!pause_step(&p, false, false, true, 900) && !p.holding);
+    CHECK(!pause_step(&p, true, false, true, 900) && !p.paused);
+}
+
+/** @brief The cat starts to fall in the very call that stops the song, and glares 0.2 s later. */
+static void test_pause_fall(void)
+{
+    static const uint32_t steps[] = {1, 10, 33, 100};
+    for (unsigned i = 0; i < sizeof steps / sizeof steps[0]; ++i) {
+        pause_t p = {0};
+        stall_t s = {0};
+        uint32_t paused_at = 0, down_at = 0;
+        for (uint32_t ms = 0; ms < 3000; ms += steps[i]) {
+            if (pause_step(&p, true, ms == 0, true, steps[i]))
+                paused_at = ms;
+            const uint8_t fall = stall_step(&s, p.paused || p.holding, steps[i]);
+            CHECK((fall > 0) == p.paused);
+            if (fall == STALL_DONE && !down_at)
+                down_at = ms;
+        }
+        CHECK(paused_at >= 1000 && paused_at < 1000 + steps[i]);
+        CHECK(down_at >= 1200 && down_at < 1200 + steps[i]);
+        /* Playing on brings it back up at once. */
+        CHECK(pause_step(&p, true, true, true, steps[i]) && !p.paused);
+        CHECK(!stall_step(&s, p.paused || p.holding, steps[i]));
+    }
+}
+
 /* ------------------------------------------------------------------ stall */
 
 /** @brief Nothing for 1 s, coming down for 0.2 s, down from 1.2 s on, over at once, at any polling rate. */
@@ -599,6 +676,9 @@ int main(int argc, char **argv)
     test_quick();
     test_bounce();
     test_press_timing();
+    test_pause();
+    test_pause_no_song();
+    test_pause_fall();
     test_stall_time();
     test_show_neutral();
     test_show_redraw();

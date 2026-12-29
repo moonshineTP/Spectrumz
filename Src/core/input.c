@@ -85,6 +85,32 @@ bool button_step(button_t *b, bool raw_down, uint32_t dt_ms)
     return raw_down;
 }
 
+/** @brief Stops the song when the button is held, plays on at the next press (see input.h). */
+bool pause_step(pause_t *p, bool song, bool pressed, bool down, uint32_t dt_ms)
+{
+    /* No song: nothing to stop. */
+    if (!song) {
+        *p = (pause_t){0};
+        return false;
+    }
+    if (pressed) {
+        /* A resting song plays on. This press is not timed, so holding it cannot stop the song again. */
+        const bool resumed = p->paused;
+        *p = (pause_t){.holding = !resumed};
+        return resumed;
+    }
+    /* Let go too early: only a touch. */
+    if (!down)
+        p->holding = false;
+    if (!p->holding)
+        return false;
+    p->ms += dt_ms;
+    if (p->ms < PAUSE_HOLD_MS)
+        return false;
+    *p = (pause_t){.paused = true};
+    return true;
+}
+
 /** @brief Follows whether the song stands still (see input.h). */
 uint8_t stall_step(stall_t *s, bool stalled, uint32_t dt_ms)
 {

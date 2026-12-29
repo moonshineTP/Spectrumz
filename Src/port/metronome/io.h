@@ -2,8 +2,8 @@
  * @file io.h
  * @brief Everything the demo takes from the kit or gives back to it, apart from the LCD.
  *
- * Real inputs (UC1): the USER button, which pauses the music (F7), and the gyroscope (F8), turned into Dam Dam's
- * terms by the core's input.h.
+ * Real inputs (UC1): the USER button, which stops the music when held (F7), and the gyroscope (F8),
+ * turned into Dam Dam's terms by the core's input.h.
  * Stubs for UC3, which comes later:
  *   - sound: io_beat() lights the green LED where the speaker will play the metronome's click;
  *   - the Link: the script in demo.c raises the events the App will send.
@@ -26,6 +26,7 @@ typedef struct {
     uint32_t change_ms; /* tick of the first such move */
     uint32_t presses;   /* debounced button presses since start-up */
     uint32_t press_ms;  /* tick at which the last one began, before its bounces */
+    bool down;          /* the button is down now, bounces removed */
 } io_input_t;
 
 /** @brief Starts the button, the gyroscope and the timer that samples it. After the LCD: both

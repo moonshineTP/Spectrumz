@@ -203,14 +203,14 @@ Both act in Dance only; the other Scenes ignore them. The rules live in `Src/cor
 
 | Input | Rule | Effect |
 |---|---|---|
-| USER button (F7) | a press counts once, after the level has held 20 ms | pauses the song; the next press resumes it from the same sample. Holding the button does nothing more. It never changes the Dance: the song's Meter alone picks that |
-| Standstill: the Play position does not move, because of a pause or an Underrun | up to 1.0 s nothing special; `STALL_FALL_MS` 200 for the fall; `STALL_MS` 1,200 in all | from 1.0 s Dam Dam goes stiff, falls to the ground and lowers its head. From 1.2 s it glares (`ART_HEAD_SULK`), and the notes and the glow are gone. Tilt is ignored from 1.0 s on. It dances again as soon as the sound goes on |
-| Tilt (F8) | turn rates below 2°/s are noise; the rest add up to an angle, held within ±30° and leaking back with a time constant of 3 s | the neck moves by 90 % of 72 × tan(angle), 37 px on the LCD at 30°; the feet, shadow and notes stay. The head never leaves the screen |
+| USER button (F7) | a press counts once, after the level has held 20 ms; `PAUSE_HOLD_MS` 1,000 for a hold | held for 1 s it stops the song; a shorter touch changes nothing. While the song rests, any press plays on at once from the same sample, and keeping that press down does not stop it again. The button never changes the Dance: the song's Meter alone picks that |
+| Standstill: the Play position does not move, because of a pause or an Underrun | up to 1.0 s nothing special, and the second of holding the button is this first second; `STALL_FALL_MS` 200 for the fall; `STALL_MS` 1,200 in all | from 1.0 s Dam Dam goes stiff, falls to the ground and lowers its head. From 1.2 s it glares (`ART_HEAD_SULK`), and the notes and the glow are gone. Tilt is ignored from 1.0 s on. It dances again as soon as the sound goes on |
+| Tilt (F8) | turn rates below 2°/s are noise; the rest add up to an angle, held within ±30° and leaking back with a time constant of 3 s | the neck moves by 90 % of 72 × tan(angle), 37 px on the LCD at 30°; the feet, shadow and notes stay. The head always keeps 2 px to the edge of the screen |
 | Tilt past 20° | on at 20°, off at 15° | the startled face, `ART_HEAD_PANIC` |
 
 The pause here is the rule of the screen and of the kit demo, which has no Link. How a Board tells the App that it is paused (Board state 4 in STATUS) belongs to the Link protocol and comes with the Virtual Board, in the pull request after this one.
 
-The kit has no gravity sensor, so a kit held tilted lets Dam Dam stand up again. The user chose the steering-wheel axis, the startled face, the pause and its 1.2 s limit on 29-12-2026.
+The kit has no gravity sensor, so a kit held tilted lets Dam Dam stand up again. The user chose the steering-wheel axis, the startled face, the pause and its 1.2 s limit on 29-12-2026, and the hold of 1 s that starts a pause on 30-12-2026: the cat begins to fall in the moment the music stops.
 
 ## Hole timing
 

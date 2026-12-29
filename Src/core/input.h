@@ -28,6 +28,9 @@
 #define STALL_MS 1200            /* the song has stood still this long when the cat glares (user, 29-12-2026) */
 #define STALL_FALL_MS 200        /* the last part of it: the cat comes down to the ground (user, 30-12-2026) */
 #define STALL_DONE 255           /* stall_step's value once the cat is down and glares */
+/* USER has to be held this long to stop the song (user, 30-12-2026): 1 s, so that the cat starts
+ * to fall in the very moment the music stops. */
+#define PAUSE_HOLD_MS (STALL_MS - STALL_FALL_MS)
 
 /** The kit's tilt. The angle is in millionths of a degree, so one 1 ms step loses nothing:
  *  thousandths of a degree a second times milliseconds is exactly that unit. */
@@ -41,6 +44,13 @@ typedef struct {
     bool down;     /* the accepted level */
     uint32_t held; /* how long the raw level has disagreed with it, ms */
 } button_t;
+
+/** The pause made with the USER button (F7). Start from all zeros: the song runs. */
+typedef struct {
+    bool paused;
+    bool holding; /* a press that began while the song ran is still down ... */
+    uint32_t ms;  /* ... for this long */
+} pause_t;
 
 /** How long the song has stood still. Start from all zeros: it runs. */
 typedef struct {
@@ -68,14 +78,26 @@ int32_t tilt_mdeg(const tilt_t *t);
 int16_t tilt_lean(const tilt_t *t);
 
 /**
- * @brief Feeds the raw button level. One press toggles pause and resume.
+ * @brief Feeds the raw button level; pause_step says what a press does.
  * @return true exactly once per press, when the pressed level has held BUTTON_STABLE_MS.
  */
 bool button_step(button_t *b, bool raw_down, uint32_t dt_ms);
 
 /**
+ * @brief The USER button's rule: held for PAUSE_HOLD_MS it stops the song, and the next press, however
+ *        short, plays on at once. A shorter touch of a running song changes nothing.
+ * @param song a song is on (the Dance); without one the button does nothing
+ * @param pressed button_step reported a press since the previous call
+ * @param down the button's accepted level now, button_t.down
+ * @param dt_ms time since the previous call
+ * @return true when a pause began or ended in this call; p->paused says which
+ */
+bool pause_step(pause_t *p, bool song, bool pressed, bool down, uint32_t dt_ms);
+
+/**
  * @brief Follows whether the song stands still, for whatever reason: a pause, or no data.
- * @param stalled no sample sounds now, although the song has not ended
+ * @param stalled no sample sounds now, although the song has not ended; also true while
+ *        pause_t.holding, so that the cat's fall begins when the held button stops the song
  * @param dt_ms time since the previous call
  * @return how far the cat has come down, for show_in_t's stall. 0 while the song runs and for the
  *         first STALL_MS - STALL_FALL_MS (1 s) after the first stalled call; then rising from 1 to
