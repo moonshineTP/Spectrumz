@@ -41,7 +41,7 @@ Bảng~\ref{tab:budget} đặt nhu cầu cạnh khả năng của phần cứng 
 \begin{tabularx}{\textwidth}{L{3.0cm}L{2.8cm}Y}
 \toprule\hrow \hd{Tài nguyên} & \hd{Có} & \hd{Spectrumz dùng}\\\midrule
 Link, App tới Board & 92{,}160 B/s & PCM 44{,}100 B/s cộng 0.6\% khung; BEATS một lần, 4~B mỗi nhịp\\
-\srow SRAM & 192~KB, thêm 64~KB CCM & Playout buffer $C = 32{,}768$ mẫu = 64~KB (đặt ở CCM); đệm DMA DAC 1~KB + UART 2~KB và heap/ngăn xếp FreeRTOS ($\le 45$~KB) nằm trong 192~KB SRAM chính\\
+\srow SRAM & 192~KB, thêm 64~KB CCM & Playout buffer $C = 32{,}768$ mẫu = 64~KB (đặt ở CCM); đệm DMA DAC 1~KB, đệm UART và ngăn xếp FreeRTOS nằm trong 192~KB SRAM chính (chưa đo; kiểm từ file \texttt{.map}\unverified)\\
 SDRAM & 8~MB & bộ nhớ khung RGB565 $240 \times 320 \times 2$~B = 150~KB mỗi khung (300~KB đệm đôi của TouchGFX, dưới 4\% SDRAM)\\
 \srow Thời gian & & callback DAC: 11.6~ms; STATUS: 20~ms; tick TouchGFX: một khung màn hình\\
 \bottomrule

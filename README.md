@@ -6,7 +6,6 @@
   <a href="https://github.com/moonshineTP/Spectrumz/actions/workflows/build.yml"><img src="https://github.com/moonshineTP/Spectrumz/actions/workflows/build.yml/badge.svg" alt="Build and test"/></a>
   <a href="https://moonshinetp.github.io/Spectrumz/App/"><img src="https://img.shields.io/badge/App-GitHub%20Pages-ff6b6b?logo=googlechrome&logoColor=white" alt="Open Spectrumz App"/></a>
   <img src="https://img.shields.io/badge/MCU-STM32F429I--DISC1-03234b?logo=stmicroelectronics&logoColor=white" alt="STM32F429I-DISC1"/>
-  <img src="https://img.shields.io/badge/Clock-RTC-2a201b" alt="RTC"/>
   <img src="https://img.shields.io/badge/Audio-PAM8403-3d312a" alt="PAM8403"/>
   <img src="https://img.shields.io/badge/LCD-ILI9341-0072b2" alt="ILI9341"/>
 </p>
@@ -26,7 +25,7 @@
 1. **Băng thông và điều khiển luồng bằng Credit:** Chuẩn UART 8N1 ở `921,600` baud đạt tốc độ truyền lý thuyết $R_L = 92{,}160\text{ B/s}$ và thông lượng hữu ích $\eta R_L \approx 91{,}600\text{ B/s}$ sau phần đầu khung, gấp **2.08 lần** tốc độ tiêu thụ $R_{\text{PCM}} = 44{,}100\text{ B/s}$ của PCM `22.05 kHz` mono 16-bit. Board cấp phép truyền cho App qua bản tin `STATUS` mỗi `20 ms`:
    $$K = \min\bigl(2(r + C),\; 2T\bigr), \qquad s + \text{len} \le K \;\Longrightarrow\; w - r \le C$$
    Bất biến $w - r \le C$ ngăn tràn Playout buffer dung lượng `64 KB` tương đương `32,768` mẫu và `1.49 s` âm thanh đặt trong vùng nhớ **CCM**, kể cả khi gói `STATUS` bị thất lạc. Đồng hồ DAC của Board quyết định biến $r$, nên Board giữ vai trò đồng hồ chủ và độ lệch thạch anh giữa Host với Board không tích tụ trong đệm.
-2. **Pha nhịp và luật lật khung số nguyên:** Board tra vị trí phát $n = r - H$ trong Beat map với hai mốc nhịp liền kề $b_i \le n < b_{i+1}$, đặt $\text{span} = b_{i+1} - b_i$ và $\text{into} = n - b_i$:
+2. **Pha nhịp và luật lật khung số nguyên:** Board tra vị trí phát chính xác $n = r - 2H + d$ với $r$ là số mẫu rời Playout buffer và $d = (2H - \text{NDTR}) \bmod H$ là số mẫu DMA đã đọc trong nửa đệm hiện tại, tìm hai mốc nhịp $b_i \le n < b_{i+1}$, đặt $\text{span} = b_{i+1} - b_i$ và $\text{into} = n - b_i$:
    $$\varphi = \frac{\text{into}}{\text{span}}, \qquad k = \left\lceil \frac{f \cdot \text{span}}{f_s} \right\rceil, \qquad j = \left\lfloor \frac{\text{into} \cdot k}{\text{span}} \right\rfloor, \qquad f = 6\text{ Hz}$$
    Phép tính số nguyên thuần bảo đảm Board, bản xem trước trên máy tính và App xuất ra cùng một khung hình, đạt tốc độ từ `6` đến dưới `9 Flip/s` với $B \le 180$ BPM và luôn đặt lần lật $j = 0$ trùng đầu nhịp.
 3. **Hiển thị hai lớp trên TouchGFX:** **Dam Dam** là ảnh pixel `64 × 72` phóng 3 lần lên `192 × 216` điểm ảnh, gồm hai lớp đầu và thân chồng nhau `14` hàng tại cổ, dịch chuyển bằng hai thành phần `Image` trong hàm `handleTickEvent`.
@@ -54,8 +53,8 @@ Minh họa một ô nhịp **Hào Hứng** với `M = 4`, 3 Flip mỗi nhịp v�
 |---:|---|---|---|
 | 1 | Phạm Gia Hưng | `20230036` | **UC1: Hoạt họa Dam Dam và App**, `WP1.1–WP1.4`: thiết kế pixel-art 2 lớp và bảng màu Theme 8 sắc; biên đạo 3 Dance số nguyên với $f = 6\text{ Hz}$; máy trạng thái 4 Scene gồm `Begin`, `Ready`, `Hole`, `Dance`; giao diện App, Board ảo AudioWorklet và triển khai GitHub Pages |
 | 2 | Nguyễn Khắc Duy | `202400100` | **UC2: Xử lý file Spectrumz**, `WP2.1–WP2.4`: giải mã âm thanh sang PCM `22.05 kHz` mono 16-bit; nhân đôi `44.1 kHz` để phân tích nhịp và tạo lưới Beat mark; lọc dải trầm dưới `200 Hz` ước lượng Meter và Downbeat; đóng gói nhị phân `SPZ1` sang `.spz` và xuất WAV |
-| 3 | Dương Thanh Minh | `20230047` | **UC3: Phần cứng và Firmware**, `WP3.1–WP3.4`: đấu nối trực tiếp `PA5`, `5V`, `GND` sang module `PAM8403` và loa thụ động không dùng breadboard; lập trình `USART1` DMA vòng và Credit `64 KB` CCM; `TIM7` kích `DAC` DMA vòng; khai thác LCD, nút bấm `PA0` và cảm biến Gyro `SPI5` trên kit |
-| 4 | Phạm Lâm Tùng | `20235867` | **UC4: Kiểm thử, Đo thực và Phân tích tín hiệu**, `WP4.1–WP4.4`: xây dựng bộ kiểm thử đơn vị, đối chiếu C–JS và 3 job CI; phân tích phổ Nyquist, SNR `74 dB` và chấm F-measure `±70 ms` cho `N1`; đo thông lượng VCP, độ trôi đồng hồ mẫu và độ ổn định 10 phút `0 Underrun` cho `N2`; quay chậm `240 fps` kiểm định đồng bộ hình–tiếng `±40 ms` cho `N3` |
+| 3 | Dương Thanh Minh | `20230047` | **UC3: Phần cứng và Firmware**, `WP3.1–WP3.4`: đấu nối trực tiếp `PA5`, `5V`, `GND` sang module `PAM8403` và loa thụ động không dùng breadboard theo giới hạn dòng 5 V của kit; lập trình `USART1` DMA vòng và Credit `64 KB` CCM; `TIM7` kích `DAC` DMA vòng; khai thác LCD, nút bấm `PA0` và cảm biến Gyro `SPI5` trên kit |
+| 4 | Phạm Lâm Tùng | `20235867` | **UC4: Kiểm thử, Đo thực và Phân tích tín hiệu**, `WP4.1–WP4.4`: xây dựng bộ 28 test Node, 14 ca test C và 3 job CI; phân tích phổ Nyquist, SNR `74 dB` và chấm F-measure `±70 ms` cho `N1`; đo thông lượng VCP, dòng chân 5 V, độ trôi đồng hồ mẫu và độ ổn định 10 phút `0 Underrun` cho `N2`; quay chậm `240 fps` kiểm định đồng bộ hình–tiếng `±40 ms` cho `N3` |
 
 ---
 
@@ -98,9 +97,9 @@ bash Report/build.sh
 |---|---|---|
 | `PA5`, `DAC_OUT2` | `L_IN` hoặc `R_IN` của PAM8403 | Tín hiệu `0–3 V` 12-bit, bật đệm nội DAC, đi qua tụ ghép AC sẵn trên module, SNR $\approx 74\text{ dB}$ |
 | `GND` | `GND` của PAM8403 | Nối trực tiếp bằng dây DuPont, chung mass một điểm để giảm nhiễu nền |
-| `5V` nguồn USB trên kit | `5V` / `VCC` của PAM8403 | Lấy nguồn trực tiếp từ rào chân trên kit, không qua breadboard |
+| `5V` nguồn USB trên kit | `5V` / `VCC` của PAM8403 | Giới hạn chân `5V` của kit là dưới `100 mA` theo UM1670 §7.4; đo dòng ở mức âm lượng tối đa trên bàn thử trước khi chốt cấp nguồn trực tiếp hay giới hạn âm lượng hoặc cấp nguồn rời |
 | `OUT+`, `OUT−` của PAM8403 | Hai cực loa thụ động `4–8 Ω` | Ngõ ra cầu H kéo loa trực tiếp |
-| `PA0` và `SPI5` gồm `PF7/8/9`, `PC1` | Nút bấm `USER` và cảm biến Gyro `L3GD20`/`I3G4250D` | Tích hợp sẵn trên kit, đáp ứng đầy đủ giao tiếp nút bấm và cảm biến không cần dây ngoài |
+| `PA0` và `SPI5` gồm `PF7/8/9`, `PC1` | Nút bấm `USER` và cảm biến Gyro `L3GD20`/`I3G4250D` | Hàn sẵn trên kit; chức năng phần mềm `F7` cho nút bấm và `F8` cho cảm biến đang chờ chủ dự án chốt để bổ sung vào đặc tả và firmware |
 | `PA9`, `PA10` của `USART1` | Cổng COM ảo ST-LINK | Nối sẵn trên bo qua cầu hàn `SB11`, `SB15`, cấu hình `921,600` baud 8N1 |
 | `LTDC`, `SPI5` | Màn hình ILI9341 `240 × 320` | Nối sẵn trên bo, DMA2D quét khung từ SDRAM |
 | `FMC` | SDRAM `8 MB` | Nối sẵn trên bo, lưu đệm đôi khung hình cho TouchGFX |
@@ -120,7 +119,7 @@ flowchart LR
   S -->|"Link: ST-LINK VCP, 921,600 baud<br/>khung 0xA5 + CRC-16"| L
 
   subgraph B["Board: STM32F429I-DISC1 180 MHz"]
-    L["USART1 DMA vòng<br/>link_feed và Playout buffer 64 KB CCM"] --> P["TIM7 90 MHz + DAC PA5 DMA vòng<br/>H = 256 mẫu, 11.6 ms, n = r - H"]
+    L["USART1 DMA vòng<br/>link_feed và Playout buffer 64 KB CCM"] --> P["TIM7 90 MHz + DAC PA5 DMA vòng<br/>H = 256 mẫu, 11.6 ms, n = r - 2H + d"]
     L --> M["beat_locate<br/>pha nhịp, k, j số nguyên"]
     P -->|"Play position n"| M
     M --> V["show_rig, show_place, show_shadow<br/>TouchGFX View 2 lớp và bóng"]
@@ -143,7 +142,7 @@ flowchart LR
 
 - **Ngân sách tài nguyên trên STM32F429I-DISC1:**
   - **Băng thông Link:** Thông lượng hữu ích `91.6 KB/s` so với dòng PCM `44.1 KB/s` tạo hệ số dư **2.08×**; đệm `64 KB` nạp đầy sau `0.72 s` và chịu gián đoạn tạm thời từ trình duyệt tới `1.49 s`.
-  - **Bộ nhớ RAM:** Playout buffer `64 KB` nằm trọn trong vùng **CCM** địa chỉ `0x10000000` do chỉ CPU truy cập; đệm DMA `3 KB` và ngăn xếp FreeRTOS không quá `45 KB` nằm trong `192 KB` SRAM chính; TouchGFX dùng `300 KB` đệm đôi RGB565 chiếm dưới `4%` dung lượng `8 MB` SDRAM.
+  - **Bộ nhớ RAM:** Playout buffer `64 KB` nằm trọn trong vùng **CCM** địa chỉ `0x10000000` do chỉ CPU truy cập; đệm DMA và ngăn xếp FreeRTOS nằm trong `192 KB` SRAM chính và đo từ tệp `.map` khi dựng firmware; TouchGFX dùng `300 KB` đệm đôi RGB565 chiếm dưới `4%` dung lượng `8 MB` SDRAM.
   - **Giao thức khung:** Mỗi khung gồm byte mở `0xA5`, `TYPE`, `LEN ≤ 1024`, dữ liệu tải và `CRC-16/CCITT-FALSE`. Chiều đi gồm `HELLO 0x01`, `START 0x02`, `BEATS 0x03`, `PCM 0x04` và `STOP 0x05`; chiều về gồm `HELLO_ACK 0x81`, `STATUS 0x82` mỗi `20 ms` và `LOG 0x83`. Chi tiết đặc tả tại [docs/protocol.md](docs/protocol.md), bảng thuật ngữ tại [CONTEXT.md](CONTEXT.md) và các quyết định kiến trúc tại [docs/adr/](docs/adr/).
 
 ---
@@ -180,7 +179,7 @@ uint32_t link_pcm_read(link_t *l, int16_t *dst, uint32_t n);
 /**
  * @brief Tra Play position n trong Beat map, tính pha nhịp và chỉ số Flip bằng số nguyên.
  * @param map     Beat map đã nạp trước khi phát
- * @param n       chỉ số mẫu đang phát ra loa, n = r - H
+ * @param n       chỉ số mẫu đang phát ra loa, n = r - 2H + d từ NDTR
  * @param cursor  con trỏ nhớ nhịp trước, O(1) khi phát xuôi và tìm nhị phân khi tua
  * @param out     kết quả beat, flip j, flips k, phase_q16
  * @return false khi n nằm ngoài khoảng Beat map
@@ -203,9 +202,9 @@ void show_shadow(const show_rig_t *rig, int16_t *cx, int16_t *cy, int16_t *rx, i
 
 | Tầng kiểm chứng | Phạm vi kiểm thử | Kết quả |
 |---|---|---|
-| **Đơn vị C11:** `test_link`, `test_core`, `test_scene` | CRC `0x29B1`, tách khung, bất biến Credit, `k` và `j` tại mép nhịp, cổ liền ở 3 Dance, 4 Scene và cung vòng nạp Q0.16 | **Đạt:** 7 nhóm và 5 ca scene |
-| **App và đối chiếu JS–C:** `App/tests/*.test.mjs` | Tệp `.spz`, luật chờ `3 s`, F-measure, mã băm từng khung `240 × 320` giữa JS và lõi C, Board ảo | **Đạt:** 28/28 test |
-| **CI GitHub Actions:** `windows-msys2`, `arm-core`, `app` | Biên dịch sạch trên Windows, biên dịch lõi cho Cortex-M4F với `-Werror`, thực thi 28 test Node | **Đạt:** 3/3 job xanh |
+| **Đơn vị C11:** `test_link`, `test_core`, `test_scene` | CRC `0x29B1`, tách khung, bất biến Credit, `k` và `j` tại mép nhịp, cổ liền ở 3 Dance, 4 Scene và cung vòng nạp Q0.16 | **Đạt:** 14 ca gồm 3 link, 6 core, 5 scene |
+| **App và đối chiếu JS–C:** `App/tests/*.test.mjs` | Tệp `.spz`, luật chờ `3 s`, F-measure, mã băm từng khung `240 × 320` giữa JS và lõi C, Board ảo | **Đạt cục bộ:** 28/28 test trên Windows |
+| **CI GitHub Actions:** `windows-msys2`, `arm-core`, `app` | Biên dịch sạch trên Windows, biên dịch lõi cho Cortex-M4F với `-Werror`, thực thi 28 test Node | **2/3 job xanh:** `windows-msys2`, `arm-core` đạt; `app` đang sửa lỗi treo `stream.test.mjs` |
 | **Firmware hiển thị sơ bộ trên kit thật** | Bản dựng HAL vẽ mèo bằng BSP/LTDC L8 trên STM32F429I-DISC1 cỡ `27,340 B`, kiểm tra bộ nhớ khung qua SWD | **Chạy cục bộ**, đang ghép audio DMA và TouchGFX |
 
 ### 2. Sáu tiêu chí nghiệm thu

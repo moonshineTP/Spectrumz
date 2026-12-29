@@ -82,7 +82,7 @@ Luồng Link (FreeRTOS) & theo hàng đợi, và mỗi 20~ms & \texttt{link\_fee
 \end{tabularx}
 \end{table}
 
-Play position được tính là $n = r - H$, tức số mẫu đã rời Playout buffer trừ nửa đệm DMA đang chờ phát. Beat map nằm trong RAM, 4 byte mỗi nhịp; một bài 10 phút ở 180 nhịp/phút cần 7.2~KB. Trên STM32F429, vùng CCM 64~KB (\texttt{0x10000000}) nối thẳng vào D-Bus của lõi Cortex-M4F và tách khỏi ma trận DMA. Vì cả \texttt{link\_pcm\_write} lẫn \texttt{link\_pcm\_read} đều do CPU thực hiện, đặt trọn Playout buffer 64~KB vào CCM giúp giữ sạch 192~KB SRAM chính cho các đệm DMA (USART1, DAC) và heap FreeRTOS.
+Play position được tính chính xác là $n = r - 2H + d$, với $r$ là số mẫu đã rời Playout buffer và $d = (2H - \text{NDTR}) \bmod H$ là số mẫu DMA đã đọc trong nửa đệm hiện tại. Beat map nằm trong RAM, 4 byte mỗi nhịp; một bài 10 phút ở 180 nhịp/phút cần 7.2~KB. Trên STM32F429, vùng CCM 64~KB (\texttt{0x10000000}) nối thẳng vào D-Bus của lõi Cortex-M4F và tách khỏi ma trận DMA. Vì cả \texttt{link\_pcm\_write} lẫn \texttt{link\_pcm\_read} đều do CPU thực hiện, đặt trọn Playout buffer 64~KB vào CCM giúp giữ sạch 192~KB SRAM chính cho các đệm DMA (USART1, DAC) và ngăn xếp FreeRTOS.
 
 \section{Dam Dam và ba Dance}
 Dam Dam là pixel art $64 \times 72$, phóng 3 lần thành $192 \times 216$ điểm ảnh trên LCD. Đầu và thân là hai lớp chồng nhau 14 hàng ở cổ. Đầu được lệch khỏi thân tối đa 4 điểm hình sang ngang, 4 điểm lên và 2 điểm xuống, và \texttt{show\_rig} kẹp độ lệch trong giới hạn ấy, nên cổ không bao giờ hở. Mỗi chuyển động của một lớp là một sóng sin hoặc sóng nảy, có chu kỳ tính bằng nhịp, biên độ tính bằng điểm ảnh và độ trễ pha. Bảng~\ref{tab:dance} nêu ba Dance, và Hình~\ref{fig:cat} cho một ô nhịp của Hào Hứng.

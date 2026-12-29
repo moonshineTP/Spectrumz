@@ -34,16 +34,16 @@
 \section{Bài toán và mô hình hóa}
 Phát âm thanh liên tục kèm hoạt họa đồng bộ nhịp qua một sợi cáp UART duy nhất đặt ra ba ràng buộc đồng thời: băng thông dây phải vượt tốc độ tiêu thụ mẫu, bộ đệm không được tràn khi đồng hồ hai bên lệch nhau, và mỗi lần đổi khung hình phải bám đúng mẫu đang ra loa.
 
-\textbf{Băng thông và điều khiển luồng bằng Credit.} UART không đồng bộ 8N1 ở 921{,}600 baud chở tối đa $R_L = 92{,}160$~B/s \cite{it4210:ch4}. Khung PCM mang 1{,}024 byte tải trong 1{,}030 byte cho hiệu suất $\eta = 99.4\%$ ($\eta R_L \approx 91{,}600$~B/s), gấp 2.08 lần tốc độ tiêu thụ $R_{\text{PCM}} = 2f_s = 44{,}100$~B/s của PCM 22.05~kHz mono 16 bit. Vì UART thiếu điều khiển luồng phần cứng, Board tự cấp phép cho App qua Credit $K$ theo số mẫu đã phát $r$, số mẫu đã nhận $w$, số byte App đã gửi $s$, dung lượng đệm $C$ mẫu và độ dài bài $T$ mẫu:
+\textbf{Băng thông và điều khiển luồng bằng Credit.} UART không đồng bộ 8N1 ở 921{,}600 baud chở tối đa $R_L = 92{,}160$~B/s \cite{it4210:ch4}. Khung PCM mang 1{,}024 byte tải trong 1{,}030 byte cho hiệu suất $\eta = 99.4\%$ ($\eta R_L \approx 91{,}600$~B/s), gấp 2.08 lần tốc độ tiêu thụ $R_{\text{PCM}} = 2f_s = 44{,}100$~B/s của PCM 22.05~kHz mono 16 bit. Vì UART thiếu điều khiển luồng phần cứng, Board tự cấp phép cho App qua Credit $K$ theo số mẫu $r$ đã rời Playout buffer sang đệm DMA, số mẫu $w$ đã nhận vào đệm, số byte $s$ App đã gửi, dung lượng đệm $C$ mẫu và độ dài bài $T$ mẫu:
 \[ K = \min\bigl(2(r + C),\, 2T\bigr), \qquad \text{App chỉ gửi khi } s + \text{len} \le K \;\Rightarrow\; w - r \le C. \]
 Bất biến $w - r \le C$ chặn tràn Playout buffer ngay cả khi STATUS thất lạc. Do đồng hồ DAC của Board quyết định $r$, Board trở thành đồng hồ chủ và độ lệch thạch anh giữa hai bên không tích tụ trong đệm. Với $C = 32{,}768$ mẫu (64~KB), đệm đầy sau 0.72~s và chịu được tab Chrome khựng tới 1.49~s.
 
-\textbf{Pha nhịp và luật lật khung số nguyên.} Board tra Play position $n = r - H$ trong Beat map, tìm hai Beat mark bao quanh $b_i \le n < b_{i+1}$, đặt $\text{span} = b_{i+1} - b_i$ và $\text{into} = n - b_i$:
+\textbf{Pha nhịp và luật lật khung số nguyên.} Board tra Play position $n = r - 2H + d$ (với $d = (2H - \text{NDTR}) \bmod H$ là số mẫu DMA đã đọc trong nửa hiện tại) trong Beat map, tìm hai Beat mark bao quanh $b_i \le n < b_{i+1}$, đặt $\text{span} = b_{i+1} - b_i$ và $\text{into} = n - b_i$:
 \[ \varphi = \frac{\text{into}}{\text{span}}, \qquad k = \left\lceil \frac{f\cdot\text{span}}{f_s} \right\rceil, \qquad j = \left\lfloor \frac{\text{into}\cdot k}{\text{span}} \right\rfloor, \qquad f = 6~\text{Hz}. \]
 Ở tempo $B \le 180$ nhịp/phút, tốc độ lật $R_{\text{Flip}} = kB/60$ thỏa $f \le R_{\text{Flip}} < f + B/60$, tức từ 6 tới dưới 9 Flip/s; lần lật $j = 0$ luôn trùng đầu nhịp. Phép tính thuần số nguyên giúp Board, bản xem trước PC và App vẽ ra cùng một khung hình, còn khi Underrun thì $n$ đứng yên nên \damdam{} dừng cùng tiếng nhạc.
 
 \section{Giải pháp: Phân tích và Thiết kế}
-\textbf{Phân tích ranh giới và ngân sách.} App trên Chrome dùng Web Audio API giải mã nhạc, nhân đôi mẫu lên 44.1~kHz khi gọi \texttt{web-audio-beat-detector} 8.2.39 (tránh bước nhảy phân số ở 22.05~kHz) để rải Beat map từ hai phía \cite{w3c:webaudio,npm:wabd}. Trên Board STM32F429I-DISC1 (180~MHz, 192~KB SRAM + 64~KB CCM, 8~MB SDRAM) \cite{st:um1670}, Playout buffer 64~KB nằm trọn trong CCM (do chỉ CPU truy cập), giữ sạch SRAM chính cho đệm DMA (3~KB) và FreeRTOS ($\le 45$~KB); TouchGFX dùng 300~KB đệm đôi RGB565 trong SDRAM ($< 4\%$).
+\textbf{Phân tích ranh giới và ngân sách.} App trên Chrome dùng Web Audio API giải mã nhạc, nhân đôi mẫu lên 44.1~kHz khi gọi \texttt{web-audio-beat-detector} 8.2.39 (tránh bước nhảy phân số ở 22.05~kHz) để rải Beat map từ hai phía \cite{w3c:webaudio,npm:wabd}. Trên Board STM32F429I-DISC1 (180~MHz, 192~KB SRAM + 64~KB CCM, 8~MB SDRAM) \cite{st:um1670}, Playout buffer 64~KB nằm trọn trong CCM (do chỉ CPU truy cập), giữ sạch SRAM chính cho đệm DMA và ngăn xếp FreeRTOS (chưa đo từ file \texttt{.map}); TouchGFX dùng 300~KB đệm đôi RGB565 trong SDRAM ($< 4\%$).
 
 \textbf{Thiết kế kiến trúc và giao thức Link.} Hệ thống chia ba tầng theo một chiều dữ liệu chính (Hình~\ref{fig:arch}). File Spectrumz (\texttt{SPZ1}, 20 byte thông tin bài, mảng Beat mark, PCM s16le) là dữ liệu trên Link sau khi bỏ khung. Mỗi khung gồm \texttt{0xA5}, loại, độ dài $\le 1{,}024$~B, tải và CRC-16/CCITT-FALSE (\texttt{0x1021}). Khi Play, App gửi \texttt{HELLO}, \texttt{START}, toàn bộ \texttt{BEATS} rồi \texttt{PCM} trong Credit; Board trả \texttt{HELLO\_ACK} và \texttt{STATUS} mỗi 20~ms. Board phát ở mốc muộn hơn giữa đệm đầy và 3~s sau \texttt{START} (đếm 66{,}150 mẫu im lặng trên đồng hồ DAC). Khung sai CRC bị bỏ kèm \texttt{LOG}; App gửi \texttt{HELLO} mỗi 1~s giữ sống Link và ngắt sau 3~s im lặng.
 
@@ -67,9 +67,9 @@ Bất biến $w - r \le C$ chặn tràn Playout buffer ngay cả khi STATUS th�
 \begin{table}[H]\centering\footnotesize\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{0.95}\caption{Các tầng kiểm thử đã chạy ngày \docdate}\label{tab:tests}
 \begin{tabularx}{\textwidth}{L{3.2cm}YL{2.5cm}}
 \toprule\hrow \hd{Phép thử} & \hd{Phạm vi kiểm chứng} & \hd{Kết quả}\\\midrule
-\texttt{test\_link}, \texttt{test\_core}, \texttt{test\_scene} & CRC \texttt{0x29B1}; tách khung; đệm không tràn dưới Credit; $k$, $j$ đúng từng mẫu; tua; Dance giữ cổ liền; 4 Scene và vòng nạp Q0.16 & \okmark{} 7 nhóm + 5 ca\\
-\srow Test Node của App & khung, file, vòng đệm, luật chờ 3~s, F-measure; đối chiếu mã băm JS--C; phát, dừng và mất Link qua Board ảo & \okmark{} 28 test qua\\
-CI GitHub Actions & dựng sạch và test C trên Windows; biên dịch lõi cho Cortex-M4F với \texttt{-Werror}; 28 test Node của App & \okmark{} 3 job xanh\\
+\texttt{test\_link}, \texttt{test\_core}, \texttt{test\_scene} & CRC \texttt{0x29B1}; tách khung; đệm không tràn dưới Credit; $k$, $j$ đúng từng mẫu; tua; Dance giữ cổ liền; 4 Scene và vòng nạp Q0.16 & \okmark{} 14 ca (3+6+5)\\
+\srow Test Node của App & khung, file, vòng đệm, luật chờ 3~s, F-measure; đối chiếu mã băm JS--C; phát, dừng và mất Link qua Board ảo & \okmark{} 28 test (cục bộ)\\
+CI GitHub Actions & dựng sạch và 14 ca test C trên Windows; biên dịch lõi Cortex-M4F với \texttt{-Werror}; 28 test Node của App & \pendmark{} 2/3 xanh (\texttt{app} treo)\\
 \srow Board, first light & firmware HAL thử nghiệm vẽ mèo bằng BSP/LTDC L8 trên Board thật; kiểm bộ nhớ khung qua SWD (27{,}340~B) & \pendmark{} cục bộ\\
 \bottomrule
 \end{tabularx}
@@ -89,7 +89,7 @@ N5 Một cáp & một cáp USB cấp nguồn, nạp và chở nhạc & \okmark{}
 \end{table}
 
 \section{Kết luận}
-Spectrumz chứng minh kiến trúc chia việc theo hạn chót giúp tối giản xử lý tín hiệu trên vi điều khiển mà vẫn giữ trọn phần nhúng cốt lõi (DMA vòng, cấp Credit, FreeRTOS, TouchGFX và đồng bộ hình--tiếng số nguyên). Tới ngày \docdate, App đã vận hành trên GitHub Pages cùng Board ảo, lõi C11 và CI đạt 100\% xanh, và kit thật đã hiển thị được mèo lần đầu. Hai rủi ro lớn nhất tới buổi vấn đáp là hoàn thiện firmware phát tiếng (USART1/DAC DMA) và ghép TouchGFX Designer; nhóm dựng phần âm thanh trên nền HAL trước rồi tích hợp vào TouchGFX, đồng thời giữ Board ảo làm phương án dự phòng và USB CDC (0.8~MB/s) làm lộ trình mở rộng băng thông mà không đổi giao thức.
+Spectrumz chứng minh kiến trúc chia việc theo hạn chót giúp tối giản xử lý tín hiệu trên vi điều khiển mà vẫn giữ trọn phần nhúng cốt lõi (DMA vòng, cấp Credit, FreeRTOS, TouchGFX và đồng bộ hình--tiếng số nguyên). Tới ngày \docdate, App đã vận hành trên GitHub Pages cùng Board ảo, lõi C11 (14 ca) và 28 test App cục bộ đều qua, CI xanh hai job C/ARM (job \texttt{app} đang sửa treo \texttt{stream.test.mjs}), và kit thật đã hiển thị được mèo lần đầu. Hai rủi ro lớn nhất tới buổi vấn đáp là hoàn thiện firmware phát tiếng (USART1/DAC DMA) và ghép TouchGFX Designer; nhóm dựng phần âm thanh trên nền HAL trước rồi tích hợp vào TouchGFX, đồng thời giữ Board ảo làm phương án dự phòng và USB CDC (0.8~MB/s) làm lộ trình mở rộng băng thông mà không đổi giao thức.
 
 \input{../common/refs}
 

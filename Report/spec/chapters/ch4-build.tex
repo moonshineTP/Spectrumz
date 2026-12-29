@@ -44,7 +44,7 @@ uint32_t link_credit(const link_t *l) {          /* Src/core/link.c */
 uint32_t k = (uint32_t)((BEAT_FLIP_FLOOR_HZ * span + m->sample_rate - 1) / m->sample_rate);
 out->flip  = (uint32_t)(into * k / span);
 \end{lstlisting}
-Trên Board, hai callback DMA của DAC kênh 2 dùng đúng chữ ký chuẩn \texttt{stm32f4xx\_hal\_dac\_ex.h}. Mỗi ISR chỉ gọi \texttt{dac\_refill} để chép $H = 256$ mẫu và dịch 16 xuống 12 bit (mất dưới 10~$\mu$s ở 180~MHz, chiếm dưới 0.1\% hạn chót 11.6~ms); mọi xử lý khác nằm ngoài ngắt. Khung kết nối lõi trong \texttt{Src/port/board/} như sau:
+Trên Board, hai callback DMA của DAC kênh 2 dùng đúng chữ ký chuẩn \texttt{stm32f4xx\_hal\_dac\_ex.h}. Mỗi ISR chỉ gọi \texttt{dac\_refill} để chép $H = 256$ mẫu và dịch 16 xuống 12 bit (thời gian ngắt chưa đo trên Board, sẽ kiểm bằng bộ đếm chu kỳ DWT ở bàn thử); mọi xử lý khác nằm ngoài ngắt. Đoạn sau là khung dự kiến cho \texttt{Src/port/board/} (thư mục chưa tạo, chưa chạy trên Board\unverified):
 \begin{lstlisting}[language=C]
 /** @brief DMA has sent the first half of the DAC buffer: refill it from the Playout buffer. */
 void HAL_DACEx_ConvHalfCpltCallbackCh2(DAC_HandleTypeDef *hdac) { dac_refill(&dac_buf[0]); }

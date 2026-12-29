@@ -20,14 +20,14 @@ Link là UART không đồng bộ 8N1. Mỗi byte đi kèm một bit start và m
 Link chở bài hát nhanh gấp đôi tốc độ phát. Phần dư ấy gánh khung BEATS, STATUS và những lần tab Chrome khựng lại. Stereo hoặc 44.1~kHz cần 176{,}400 B/s, gần gấp đôi $R_L$, và đó là lý do file Spectrumz là 22.05~kHz một kênh.
 
 \section{Điều khiển luồng bằng Credit}\label{sec:credit}
-UART không có điều khiển luồng, nên Board tự cấp phép cho App. Gọi $w$ là số mẫu Board đã nhận, $r$ là số mẫu đã phát, $s$ là số byte PCM App đã gửi, cả ba tính từ lúc bắt đầu bài, và $T$ là số mẫu của cả bài. Board báo Credit
+UART không có điều khiển luồng, nên Board tự cấp phép cho App. Gọi $w$ là số mẫu Board đã nhận vào Playout buffer, $r$ là số mẫu đã rời Playout buffer sang đệm DMA, $s$ là số byte PCM App đã gửi, cả ba tính từ lúc bắt đầu bài, và $T$ là số mẫu của cả bài. Board báo Credit
 \[ K = \min\bigl(2(r + C),\; 2T\bigr), \]
 còn App chỉ gửi một khung khi $s + \text{len} \le K$. Từ đó $w \le s/2 \le r + C$, tức $w - r \le C$: Playout buffer \textbf{không bao giờ tràn}, dù STATUS đến muộn hay mất. $K$ chỉ tăng theo $r$, nên một STATUS bị mất chỉ làm App chờ thêm 20~ms tới STATUS kế tiếp.
 
 Nhờ cách cấp phép này, Board trở thành bên kéo dữ liệu. Đồng hồ của DAC quyết định $r$, còn App chạy theo. Vì vậy đồng hồ của máy tính và của Board lệch nhau bao nhiêu cũng không dồn lại trong đệm. Độ sâu $C/f_s$ là một đánh đổi. Đệm càng sâu thì càng chịu được lâu tab khựng, nhưng tiếng ra càng muộn sau khi bấm Play. Với $C = 32{,}768$ mẫu, con số là 1.49~s.
 
 \section{Pha nhịp và luật lật khung}\label{sec:flip}
-Board không tìm nhịp. Nó tra Play position $n$ (với $n = r - H$ sau khi trừ nửa đệm DMA đang chờ phát) trong Beat map, tìm hai Beat mark bao quanh $b_i \le n < b_{i+1}$. Gọi $\text{span} = b_{i+1} - b_i$ là độ dài nhịp tính bằng mẫu và $\text{into} = n - b_i$. Pha nhịp và hai chỉ số của Flip là
+Board không tìm nhịp. Nó tra Play position $n = r - 2H + d$ (với $d = (2H - \text{NDTR}) \bmod H$ là số mẫu DMA đã đọc trong nửa đệm hiện tại) trong Beat map, tìm hai Beat mark bao quanh $b_i \le n < b_{i+1}$. Gọi $\text{span} = b_{i+1} - b_i$ là độ dài nhịp tính bằng mẫu và $\text{into} = n - b_i$. Pha nhịp và hai chỉ số của Flip là
 \[ \varphi = \frac{\text{into}}{\text{span}}, \qquad k = \left\lceil \frac{f\cdot\text{span}}{f_s} \right\rceil, \qquad j = \left\lfloor \frac{\text{into}\cdot k}{\text{span}} \right\rfloor = \lfloor \varphi k \rfloor. \]
 Khi tempo không đổi, $\text{span} = 60 f_s/B$, cho $k = \lceil 60f/B \rceil$. Flip thứ $j$ rơi đúng lúc $\varphi = j/k$, và Flip $j = 0$ trùng đầu nhịp, nên cú nhún luôn khớp tiếng trống. Tốc độ lật là $R_{\text{Flip}} = kB/60$ Flip mỗi giây. Từ $60f/B \le k < 60f/B + 1$ suy ra
 \[ f \le R_{\text{Flip}} < f + B/60, \]

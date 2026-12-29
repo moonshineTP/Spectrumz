@@ -41,10 +41,10 @@
 
 \begin{center}
 \setlength{\fboxsep}{3pt}%
-\budgetbox{20}{file mã nguồn}\hfill
-\budgetbox{2{,}600}{dòng LOC}\hfill
-\budgetbox{26}{nhánh}\hfill
-\budgetbox{26}{unit tests}\hfill
+\budgetbox{23}{file \texttt{js+core}}\hfill
+\budgetbox{3{,}439}{dòng LOC}\hfill
+\budgetbox{26}{nhánh trần}\hfill
+\budgetbox{42}{test (28+14)}\hfill
 \budgetbox{0}{breadboard}
 \end{center}
 
@@ -105,9 +105,9 @@ PAM8403 không breadboard; USART1 DMA, Credit 64~KB CCM, TIM7/DAC, LCD, PA0, Gyr
 \srow \textbf{UC4 · Kiểm thử}\newline {\scriptsize Phạm Lâm Tùng\newline 20235867} &
 Test C--JS và CI; F-measure $\pm 70$~ms; đo VCP, trôi clock, tải 10 phút; quay 240~fps. &
 3\textsuperscript{*} & 280\textsuperscript{*} & 5 & 6 & N2 0 Underrun;\newline N3 $\pm 40$~ms\\\midrule
-\textbf{Tổng / Trần} &
-Còn dư 2 file, 40 LOC, 5 nhánh, 2 test. &
-\textbf{18/20} & \textbf{2560/2600} & \textbf{21/26} & \textbf{24/26} & \textbf{0 breadboard}\\
+\textbf{Thực tế đo trên nhánh} &
+Đo bằng \texttt{wc -l App/js/* Src/core/*}; tổng 28 test Node + 14 ca C. &
+\textbf{23} & \textbf{3{,}439} & \textbf{21/26} & \textbf{42} & \textbf{0 breadboard}\\
 \bottomrule
 \end{tabularx}}\par\vspace{2pt}
 \parbox{\textwidth}{\raggedright\scriptsize \textsuperscript{*}File/LOC của UC4 gồm mô-đun chấm nhịp, cấu hình CI, kịch bản giả lập; tệp test ngoài trần 20 file; trần nhánh tính cả \texttt{main}.\par}
@@ -123,7 +123,7 @@ Mỗi Use Case tách thành bốn gói việc (Work Package) trên nhánh \textt
 
 \begin{table}[H]\centering
 \caption{16 gói việc, 4 gói mỗi thành viên (25\% khối lượng)}\label{tab:wbs}
-{\footnotesize\renewcommand{\arraystretch}{1.13}\setlength{\tabcolsep}{4pt}
+{\footnotesize\renewcommand{\arraystretch}{1.04}\setlength{\tabcolsep}{4pt}
 \begin{tabularx}{\textwidth}{@{}L{0.78cm}YL{3.65cm}L{3.8cm}@{}}
 \toprule\hrow
 \hd{Mã} & \hd{Nội dung gói việc} & \hd{Đầu ra} & \hd{Nghiệm thu}\\\midrule
@@ -146,21 +146,21 @@ Mỗi Use Case tách thành bốn gói việc (Work Package) trên nhánh \textt
 \srow \texttt{WP2.4} & Đóng gói, đọc file \texttt{SPZ1}; xuất WAV và Beat mark cho bản PC. &
 \texttt{App/js/spz.js}\newline (buildSpz, parseSpz, toWav) & Ghi--đọc bảo toàn header, nhịp và PCM.\\\midrule
 \rowcolor{damblue!13}\multicolumn{4}{@{}l@{}}{\textbf{UC3 · Mạch \& Vật lý}\hspace{1.2em}\textbf{Dương Thanh Minh} · 20230047}\\
-\texttt{WP3.1} & Đấu nối không breadboard: 1 cáp USB ST-LINK và 3 dây DuPont (\texttt{PA5}, \texttt{5V}, \texttt{GND}) vào PAM8403 và loa. &
-Sơ đồ đấu nối;\newline cụm kit + PAM8403 + loa & N5 một cáp USB; tụ ghép chặn DC.\\
+\texttt{WP3.1} & Đấu nối không breadboard: 1 cáp USB ST-LINK và 3 dây DuPont (\texttt{PA5}, \texttt{5V}, \texttt{GND}) vào PAM8403 và loa (kiểm dòng 5~V $< 100$~mA theo UM1670 §7.4). &
+Sơ đồ đấu nối;\newline cụm kit + PAM8403 + loa & N5 một cáp USB; dòng chân 5~V $< 100$~mA.\\
 \srow \texttt{WP3.2} & USART1 (\texttt{PA9/PA10}) nhận DMA vòng 921{,}600 baud, tách khung CRC-16, đệm 64~KB CCM, cấp Credit mỗi 20~ms. &
 \texttt{Src/core/link.c},\newline \texttt{Src/port/board/} & $w - r \le C$ giữ vững; nhịp gửi không tràn cổng VCP.\\
 \texttt{WP3.3} & TIM7 kích \texttt{DAC\_OUT2} (\texttt{PA5}) qua DMA vòng $2H = 512$ mẫu; chờ khởi phát 3~s. &
-Ngắt DMA âm thanh trong\newline \texttt{Src/port/board/} & ISR $< 10~\mu$s (hạn 11.6~ms); tiếng ra 3.0--3.5~s (N6).\\
-\srow \texttt{WP3.4} & LCD ILI9341 trên FreeRTOS CMSIS-OS2, nút \texttt{PA0} và Gyro \texttt{SPI5}. &
-Luồng GUI và ngoại vi\newline \texttt{Src/port/board/},\newline \texttt{Src/port/pc/} & Đủ màn hình, nút, Gyro; biên dịch 0 cảnh báo.\\\midrule
+Ngắt DMA âm thanh trong\newline \texttt{Src/port/board/} & Đo thời gian ISR bằng DWT (hạn 11.6~ms); tiếng ra 3.0--3.5~s (N6).\\
+\srow \texttt{WP3.4} & LCD ILI9341 trên FreeRTOS CMSIS-OS2, nút \texttt{PA0} (F7) và Gyro \texttt{SPI5} (F8, chờ chốt ngưỡng). &
+Luồng GUI và ngoại vi\newline \texttt{Src/port/board/},\newline \texttt{Src/port/pc/} & Đủ màn hình, nút F7, cảm biến F8; biên dịch 0 cảnh báo.\\\midrule
 \rowcolor{damblue!13}\multicolumn{4}{@{}l@{}}{\textbf{UC4 · Kiểm thử \& Đo}\hspace{1.2em}\textbf{Phạm Lâm Tùng} · 20235867}\\
 \texttt{WP4.1} & Bộ unit test: CRC-16, nhiễu \texttt{0xA5}, bất biến Credit, 1{,}000 mã băm khung C--JS. &
-\texttt{Src/tests/}, \texttt{App/tests/},\newline \texttt{.github/workflows/}\newline \texttt{build.yml} & Tổng $\le 24$ test; 3 job CI Windows, ARM, Node xanh.\\
+\texttt{Src/tests/}, \texttt{App/tests/},\newline \texttt{.github/workflows/}\newline \texttt{build.yml} & 28 test Node + 14 ca C qua; 3 job CI Windows, ARM, Node xanh.\\
 \srow \texttt{WP4.2} & Phân tích Nyquist 11.025~kHz và SNR DAC 12 bit ($\approx 74$~dB); chấm F-measure trên bộ bài chuẩn. &
 \texttt{App/js/check.js};\newline bảng điểm N1 & F-measure $\ge 0.80$ trong $\pm 70$~ms (N1).\\
-\texttt{WP4.3} & Đo thực bàn thử: thông lượng VCP, trôi clock sau 60~s, phát liên tục 10 phút. &
-Nhật ký đo\newline (\texttt{STATUS}, đồng hồ Host) & $\ge 52.9$~KB/s; trôi $< 200$~ppm; 0 Underrun (N2).\\
+\texttt{WP4.3} & Đo thực bàn thử: thông lượng VCP, trôi clock sau 60~s, dòng chân 5~V PAM8403, phát liên tục 10 phút. &
+Nhật ký đo\newline (\texttt{STATUS}, đồng hồ Host, dòng 5~V) & $\ge 52.9$~KB/s; trôi $< 200$~ppm; dòng 5~V $< 100$~mA; 0 Underrun (N2).\\
 \srow \texttt{WP4.4} & Quay 240 khung/s thu tiếng loa và LCD trên bài nhịp gõ; đo lệch pha hình--tiếng. &
 Băng đo 240~fps;\newline mục Kết quả trong \texttt{README.md} & Tiếng trống và Flip $j = 0$ lệch trong $\pm 40$~ms (N3).\\
 \bottomrule
@@ -172,7 +172,7 @@ Mỗi thành viên trả lời câu hỏi thuộc Use Case mình và bọc lót 
 
 \begin{table}[H]\centering
 \caption{Phân vai vấn đáp tại phòng 803-B1 và cặp bọc lót chéo}\label{tab:viva}
-{\small\renewcommand{\arraystretch}{1.1}\setlength{\tabcolsep}{4pt}
+{\small\renewcommand{\arraystretch}{1.04}\setlength{\tabcolsep}{4pt}
 \begin{tabularx}{\textwidth}{@{}L{3.25cm}YL{3.25cm}L{3.0cm}@{}}
 \toprule\hrow
 \hd{Thành viên} & \hd{Câu hỏi chính} & \hd{Bằng chứng} & \hd{Bọc lót}\\\midrule

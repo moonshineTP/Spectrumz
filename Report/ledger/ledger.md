@@ -22,7 +22,7 @@ Nhóm Hug, IT4210 Hệ nhúng. Vấn đáp **31-12-2026 14:00 +07, phòng 803-B1
 | PCM 22.05 kHz mono | 44,100 B/s (16 bit) | Link 921,600 baud 8N1 | 92,160 B/s (hữu ích 91.6 KB/s, dư 2.08×) |
 | Playout buffer (CCM) | 64 KB (32,768 mẫu, 1.49 s) | Đầy đệm; chờ khởi phát | 0.72 s; 3 s (66,150 mẫu im lặng) |
 | Nửa đệm DAC H = 256 | hạn chót 11.6 ms (TIM7 90 MHz) | Flip & quét LCD | 6–9 Flip/s (B ≤ 180); LCD ≈ 16 ms / ±40 ms |
-| Kiểm thử tự động | C: 7 nhóm + 5 ca scene | App & CI | 28 test Node qua; CI 3 job xanh |
+| Kiểm thử tự động | C: 14 ca (3 link + 6 core + 5 scene) | App & CI | 28 test cục bộ; CI 2/3 xanh (`app` treo) |
 
 ## Câu hỏi hay bị hỏi nhất (xếp theo xác suất bị hỏi cao → thấp)
 
@@ -31,7 +31,7 @@ Nhóm Hug, IT4210 Hệ nhúng. Vấn đáp **31-12-2026 14:00 +07, phòng 803-B1
 | **1. Board chỉ là cái loa?** | Không: Board gánh mọi tác vụ thời gian thực có hạn chót cứng gồm DAC qua DMA vòng (11.6 ms/nửa đệm), nhận USART1 DMA, tách khung + CRC-16, cấp Credit, luồng FreeRTOS CMSIS-OS2, TouchGFX và tính pha nhịp khóa theo mẫu đã phát (§1.2–1.7). |
 | **2. Board đã phát tiếng & chạy TouchGFX chưa? Dự phòng?** | Chưa ghép xong: mới có bản first light (HAL/BSP vẽ mèo trên Board thật, 27,340 B); USART1 DMA + DAC TIM7 DMA đang dựng trên nền HAL rồi chuyển vào TouchGFX. Dự phòng demo: Board ảo trên App (chạy chung giao thức) và bản xem trước SDL2. |
 | **3. UART không có flow control, sao đệm không tràn?** | Board gửi Credit `K = min(2(r + C), 2T)` trong STATUS mỗi 20 ms; App chỉ gửi khi `s + len ≤ K`, suy ra `w − r ≤ C` nên đệm 64 KB không bao giờ tràn dù STATUS mất (§1.4). |
-| **4. Đồng hồ máy tính lệch Board thì sao?** | Đồng hồ DAC của Board quyết định `r`, kéo tốc độ gửi của App qua Credit; lệch thạch anh không dồn vào đệm, còn pha nhịp đếm theo mẫu đã phát `n = r − H` (§1.4–1.5). |
+| **4. Đồng hồ máy tính lệch Board thì sao?** | Đồng hồ DAC của Board quyết định `r` (mẫu rời Playout buffer), kéo tốc độ gửi của App qua Credit; lệch thạch anh không dồn vào đệm, còn pha nhịp đếm chính xác theo `n = r − 2H + d` lấy từ `NDTR` (§1.4–1.5). |
 | **5. Sao không bám nhịp trên chip?** | Xử lý DSP âm thanh trên MCU tốn công hơn trọng tâm phần nhúng; tính ngoại tuyến trên App nhìn nhịp từ hai phía nên đúng ngay ô nhịp đầu và giúp Board chỉ cần số nguyên. |
 | **6. Sao 22.05 kHz mono, 921,600 baud, 64 KB CCM?** | Stereo 44.1 kHz cần 176.4 KB/s vượt quá 92.16 KB/s của VCP; 22.05 kHz mono cần 44.1 KB/s nên còn dư 2.08× cho khung và tab khựng. Đệm 64 KB là lũy thừa của 2 (index bằng phép AND), đặt trọn vào CCM 64 KB (chỉ CPU truy cập) để dành 192 KB SRAM cho DMA/FreeRTOS. |
 | **7. Sao dùng TouchGFX và chỉ 6 Flip/s?** | Chương 6 học phần dạy TouchGFX; vì widget `Image` chỉ dời nguyên khối nên `show_place` dời cả đầu và thân nửa độ nghiêng (cổ chồng 14 hàng không hở). Sàn `f = 6` Hz cho 6–9 Flip/s, `j = 0` trùng đầu nhịp, đủ mượt cho pixel art. |
