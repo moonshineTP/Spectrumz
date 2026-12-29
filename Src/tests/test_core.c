@@ -6,6 +6,7 @@
  * <prefix>_m4.bin, each an ARGB8888 strip (240 x 320 per frame) of every Flip over two
  * bars at 120 BPM, for Sim/tools/strip_preview.py. Same pixel format as the Renode dump.
  */
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -127,64 +128,124 @@ static void test_dances(void)
                 }
 }
 
-/** @brief Counts opaque pixels of one art layer that the framebuffer does not hold where (x, y) puts it. */
-static int layer_misses(const show_fb_t fb, const char (*layer)[ART_W + 1], int rows, int first_row,
-                        int x, int y)
+/** @brief Screen edge of canvas column c, or of canvas row r, of the resting cat at 2.7 px per art px. */
+static int col_x(int c) { return 120 + (int)lround((c - ART_W / 2) * 2.7); }
+static int row_y(int r) { return 269 + (int)lround((r - ART_H) * 2.7); }
+
+/** @brief Screen pixels of the resting cat's layer that differ from its art, from canvas row `top` + first_row on. */
+static int layer_misses(const show_fb_t fb, const char (*layer)[ART_W + 1], int rows, int first_row, int top)
 {
     int misses = 0;
-    /* Compare each opaque art pixel with the top-left screen pixel of its ZOOM block. */
+    /* Every screen pixel of each opaque art pixel's block carries its tone. */
     for (int r = first_row; r < rows; ++r)
         for (int c = 0; c < ART_W; ++c) {
             char ch = layer[r][c];
             if (ch == '.')
                 continue;
             int tone = SHOW_ART_BASE + (ch <= '9' ? ch - '0' : ch - 'a' + 10);
-            misses += fb[y + r * SHOW_ZOOM][x + c * SHOW_ZOOM] != tone;
+            for (int y = row_y(top + r); y < row_y(top + r + 1); ++y)
+                for (int x = col_x(c); x < col_x(c + 1); ++x)
+                    misses += fb[y][x] != tone;
         }
     return misses;
 }
 
-/** @brief show_place follows the rig, keeps the head on the body, and matches the L8 raster at rest. */
+/** @brief show_place follows the rig at 90 %, keeps the head on the body, and matches the L8 raster at rest. */
 static void test_place(void)
 {
-    /* Rest pose: the head image at the canvas top, the body image ART_BODY_Y rows below it. */
+    /* The cat is drawn at 90 % of the rig's zoom, its art columns mirrored about the centre. */
+    CHECK(SHOW_CAT_NUM * 100 == 90 * SHOW_ZOOM * SHOW_CAT_DEN);
+    for (int c = 0; c <= ART_W; ++c)
+        CHECK(col_x(c) + col_x(ART_W - c) == SHOW_W);
+    /* Rest pose: both images on the canvas grid, the feet still on the ground line y 269. */
     int16_t bx0, by0, hx0, hy0, bx, by, hx, hy;
     show_rig_t rest = show_rig(DANCE_HAO_HUNG, NULL, 4);
     show_place(&rest, &bx0, &by0, &hx0, &hy0);
-    CHECK(bx0 == hx0 && by0 - hy0 == ART_BODY_Y * SHOW_ZOOM);
-    /* Absolute rest anchors, with the cat lifted 20 px off the footer. */
-    CHECK(bx0 == 24 && by0 == 155 && hx0 == 24 && hy0 == 53);
+    CHECK(bx0 == col_x(0) && hx0 == col_x(0) && by0 == row_y(ART_BODY_Y) && hy0 == row_y(0));
+    CHECK(bx0 == 34 && by0 == 166 && hx0 == 34 && hy0 == 75);
 
-    /* A pose moves both images by body.x/y plus lean/2, and the head further by its offset. */
-    static const int16_t leans[] = {0, 9, -7, 12};
+    /* A pose moves both images by body.x/y plus lean/2, and the head further by its offset, all at
+     * 90 %: 5 -> 5, -7 -> -6, the leans to 8, -6, 11; the head's -12 and 6 are cut to -10 and 5. */
+    static const int16_t leans[] = {0, 9, -7, 12}, halves[] = {0, 4, -3, 5};
     for (unsigned i = 0; i < sizeof leans / sizeof leans[0]; ++i) {
         show_rig_t rig = {.body = {.x = 5, .y = -7, .lean = leans[i]}, .head = {.x = -12, .y = 6}};
         show_place(&rig, &bx, &by, &hx, &hy);
-        CHECK(bx - bx0 == 5 + leans[i] / 2 && by - by0 == -7);
-        CHECK(hx - hx0 == 5 + leans[i] / 2 - 12 && hy - hy0 == -7 + 6);
+        CHECK(bx - bx0 == 5 + halves[i] && by - by0 == -6);
         /* Lean never changes the head-minus-body offset, so the slack still holds. */
-        CHECK((hx - bx) - (hx0 - bx0) == -12 && (hy - by) - (hy0 - by0) == 6);
+        CHECK((hx - bx) - (hx0 - bx0) == -10 && (hy - by) - (hy0 - by0) == 5);
     }
+    /* The largest offsets show_rig allows stay inside the art's own slack at 2.7 px. */
+    show_rig_t far = {.head = {.x = show_slack_x, .y = (int16_t)-show_slack_up}};
+    show_place(&far, &bx, &by, &hx, &hy);
+    CHECK(hx - bx <= ART_SLACK_X * 2.7 && hy0 - by0 - (hy - by) <= ART_SLACK_Y * 2.7);
 
-    /* The raster at rest draws both layers exactly where show_place says: the whole head, and
-     * the body rows the head does not cover. */
+    /* The raster at rest draws both layers exactly on that grid: the whole head, and the body
+     * rows the head does not cover. */
     static show_fb_t fb;
     show_t s = {0};
     show_update(&s, fb, NULL, 4);
-    CHECK(layer_misses(fb, ART_HEAD, ART_HEAD_H, 0, hx0, hy0) == 0);
-    CHECK(layer_misses(fb, ART_BODY, ART_BODY_H, ART_HEAD_H - ART_BODY_Y, bx0, by0) == 0);
+    CHECK(layer_misses(fb, ART_HEAD, ART_HEAD_H, 0, 0) == 0);
+    CHECK(layer_misses(fb, ART_BODY, ART_BODY_H, ART_HEAD_H - ART_BODY_Y, ART_BODY_Y) == 0);
+}
+
+/** @brief Pixels enclosed by the cat that are not cat: a gap at the neck would show up here. */
+static int holes(const show_fb_t fb)
+{
+    static uint8_t outside[SHOW_H][SHOW_W];
+    static int todo[SHOW_W * SHOW_H];
+    int top = 0, n = 0;
+    memset(outside, 0, sizeof outside);
+    /* Flood from the frame's corner; the cat never touches it. */
+    outside[0][0] = 1;
+    todo[top++] = 0;
+    while (top) {
+        static const int step[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        int at = todo[--top];
+        for (int k = 0; k < 4; ++k) {
+            int y = at / SHOW_W + step[k][0], x = at % SHOW_W + step[k][1];
+            if (y < 0 || x < 0 || y >= SHOW_H || x >= SHOW_W || outside[y][x] || fb[y][x] >= SHOW_ART_BASE)
+                continue;
+            outside[y][x] = 1;
+            todo[top++] = y * SHOW_W + x;
+        }
+    }
+    for (int y = 0; y < SHOW_H; ++y)
+        for (int x = 0; x < SHOW_W; ++x)
+            n += !outside[y][x] && fb[y][x] < SHOW_ART_BASE;
+    return n;
+}
+
+/** @brief In every Dance the cat keeps at least 38 px from either side of the screen, 50 from the top, in one piece. */
+static void test_margins(void)
+{
+    static show_fb_t fb;
+    for (uint8_t meter = 2; meter <= 4; ++meter)
+        for (uint32_t j = 0; j < 12 * 6; ++j) {
+            beat_pos_t p = {.beat = j / 6, .count = (int32_t)(j / 6), .flip = j % 6, .flips = 6,
+                            .bar_beat = (uint8_t)(j / 6 % meter)};
+            show_t s = {0};
+            show_update(&s, fb, &p, meter);
+            int near = 0;
+            for (int y = 0; y < SHOW_H; ++y)
+                for (int x = 0; x < SHOW_W; ++x)
+                    near += fb[y][x] >= SHOW_ART_BASE && (x < 38 || x >= SHOW_W - 38 || y < 50);
+            CHECK(near == 0);
+            CHECK(holes(fb) == 0);
+            /* Neither does the lowered, sulking head open a gap. */
+            show_update_in(&s, fb, &p, meter, &(show_in_t){.stall = true});
+            CHECK(holes(fb) == 0);
+        }
 }
 
 /** @brief show_shadow: rest place and size, shrinking with height down to 1 px, following body.x + lean/2. */
 static void test_shadow(void)
 {
-    int16_t cx, cy, rx, ry, cx1, cy1, rx1 = 0, ry1 = 0, bx, by, hx, hy;
+    int16_t cx, cy, rx, ry, cx1, cy1, rx1 = 0, ry1 = 0;
     /* Rest: centred under the cat, on the ground line at the feet bottom. */
     show_rig_t rest = show_rig(DANCE_HAO_HUNG, NULL, 4);
     show_shadow(&rest, &cx, &cy, &rx, &ry);
-    show_place(&rest, &bx, &by, &hx, &hy);
-    CHECK(cx == 120 && cy == 269 && cy == hy + ART_H * SHOW_ZOOM);
-    CHECK(rx == 52 && ry == 6);
+    CHECK(cx == 120 && cy == 269 && cy == row_y(ART_H));
+    CHECK(rx == 47 && ry == 5);
 
     /* Rising shrinks both half-axes, never below 1 px, and never moves the ground line. */
     int16_t prx = rx, pry = ry;
@@ -201,10 +262,10 @@ static void test_shadow(void)
     show_shadow(&dip, &cx1, &cy1, &rx1, &ry1);
     CHECK(rx1 == rx && ry1 == ry && cy1 == cy);
 
-    /* The centre follows body.x + lean/2, as the Board's rigid body image does. */
+    /* The centre follows body.x + lean/2 at 90 %, as the Board's rigid body image does: 6 - 8/2. */
     show_rig_t slide = {.body = {.x = 7, .lean = -9}};
     show_shadow(&slide, &cx1, &cy1, &rx1, &ry1);
-    CHECK(cx1 == cx + 7 + (-9) / 2);
+    CHECK(cx1 == cx + 6 - 4);
 }
 
 /** @brief The Theme sits in Palette slots 0..7 by rank, the fade ramps in 8..15, then the cat tones. */
@@ -360,6 +421,7 @@ int main(int argc, char **argv)
     test_edges_and_seek();
     test_dances();
     test_place();
+    test_margins();
     test_shadow();
     test_theme();
     test_notes();

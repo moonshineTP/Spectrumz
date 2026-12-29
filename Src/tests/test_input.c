@@ -1,9 +1,11 @@
 /**
  * @file test_input.c
- * @brief Host tests for input.h (tilt, startled face, button) and for what show_update_in does with them.
+ * @brief Host tests for input.h (tilt, startled face, button, stall) and for what show_update_in does
+ *        with them.
  *
  * Optional argv[1] = dump prefix: writes <prefix>_tilt.bin, an ARGB8888 strip of 240 x 320 frames
- * for Sim/tools/strip_preview.py (--per-row 5): one row per Dance, tilted -30, -15, 0, 15, 30 degrees.
+ * for Sim/tools/strip_preview.py (--per-row 5): one row per Dance, tilted -30, -15, 0, 15, 30 degrees;
+ * and <prefix>_stall.bin (--per-row 3): one row per Dance, playing, stalled, playing again.
  */
 #include <math.h>
 #include <stdio.h>
@@ -211,6 +213,36 @@ static void test_press_timing(void)
     CHECK(hold(&b, true, 66, 33) == 1);
 }
 
+/* ------------------------------------------------------------------ stall */
+
+/** @brief A stall counts after 1.2 s and is over at once, at any polling rate and for any length. */
+static void test_stall_time(void)
+{
+    static const uint32_t steps[] = {1, 10, 33, 100, 1199, 1200, 5000};
+    CHECK(STALL_MS == 1200);
+    for (unsigned i = 0; i < sizeof steps / sizeof steps[0]; ++i) {
+        stall_t s = {0};
+        CHECK(!stall_step(&s, false, steps[i]));
+        /* The first stalled call starts at 0, however long ago the previous one was. */
+        CHECK(!stall_step(&s, true, steps[i]));
+        for (uint32_t ms = steps[i]; ms < 6000; ms += steps[i])
+            CHECK(stall_step(&s, true, steps[i]) == (ms >= 1200));
+        CHECK(!stall_step(&s, false, steps[i]));
+        /* The next stall starts from the beginning. */
+        CHECK(!stall_step(&s, true, steps[i]));
+    }
+    /* Many short gaps never add up to a stall; an endless pause never wraps around. */
+    stall_t s = {0};
+    for (int k = 0; k < 100; ++k) {
+        for (int j = 0; j < 36; ++j)
+            CHECK(!stall_step(&s, true, 33));
+        CHECK(!stall_step(&s, false, 33));
+    }
+    stall_step(&s, true, 33);
+    for (int k = 0; k < 5; ++k)
+        CHECK(stall_step(&s, true, UINT32_MAX) && stall_step(&s, true, 33) && stall_step(&s, true, 0));
+}
+
 /* ------------------------------------------------------------------ show_update_in */
 
 /** @brief Beat position on beat `beat`, Flip `flip` of 3. */
@@ -237,11 +269,10 @@ static int cat_pixels(const show_fb_t fb, int y1)
     return n;
 }
 
-/** @brief Without inputs every frame is show_update's; so it is with neutral or unknown ones. */
+/** @brief Without inputs, or with all of them zero, every frame is show_update's. */
 static void test_show_neutral(void)
 {
     static show_fb_t want, got;
-    static const show_in_t neutral[] = {{0, false, -1}, {0, false, -7}, {0, false, 3}, {0, false, 127}};
     for (uint8_t meter = 0; meter <= 4; ++meter)
         for (uint32_t j = 0; j < 24; ++j) {
             beat_pos_t p = at(j / 3, j % 3, meter);
@@ -249,27 +280,25 @@ static void test_show_neutral(void)
             CHECK(show_update(&s, want, &p, meter));
             draw(got, &p, meter, NULL);
             CHECK(memcmp(want, got, sizeof want) == 0);
-            for (unsigned i = 0; i < sizeof neutral / sizeof neutral[0]; ++i) {
-                draw(got, &p, meter, &neutral[i]);
-                CHECK(memcmp(want, got, sizeof want) == 0);
-            }
+            draw(got, &p, meter, &(show_in_t){0});
+            CHECK(memcmp(want, got, sizeof want) == 0);
         }
 }
 
-/** @brief It redraws on a Flip or when lean, panic or dance changed, and at no other time. */
+/** @brief It redraws on a Flip or when lean, panic or stall changed, and at no other time. */
 static void test_show_redraw(void)
 {
     static show_fb_t fb;
     show_t s = {0};
     beat_pos_t p = at(4, 1, 4), next = at(4, 2, 4);
-    show_in_t in = {0, false, -1};
+    show_in_t in = {0};
     CHECK(show_update_in(&s, fb, &p, 4, &in) && !show_update_in(&s, fb, &p, 4, &in));
     CHECK(!show_update_in(&s, fb, &p, 4, NULL) && !show_update(&s, fb, &p, 4));
     in.lean = 5;
     CHECK(show_update_in(&s, fb, &p, 4, &in) && !show_update_in(&s, fb, &p, 4, &in));
     in.panic = true;
     CHECK(show_update_in(&s, fb, &p, 4, &in) && !show_update_in(&s, fb, &p, 4, &in));
-    in.dance = DANCE_VO_TU;
+    in.stall = true;
     CHECK(show_update_in(&s, fb, &p, 4, &in) && !show_update_in(&s, fb, &p, 4, &in));
     CHECK(show_update_in(&s, fb, &next, 4, &in) && !show_update_in(&s, fb, &next, 4, &in));
     /* Letting go of all of them is a change too, also outside the Beat map. */
@@ -282,24 +311,25 @@ static void test_show_head_room(void)
 {
     static show_fb_t rest, fb;
     static const int16_t leans[] = {-32768, -60, -41, -20, 20, 41, 60, 32767};
-    for (int dance = 0; dance < 3; ++dance)
+    for (uint8_t meter = 2; meter <= 4; ++meter)
         for (uint32_t j = 0; j < 36; ++j) {
-            beat_pos_t p = at(j / 3, j % 3, 4);
-            draw(rest, &p, 4, &(show_in_t){0, false, (int8_t)dance});
+            beat_pos_t p = at(j / 3, j % 3, meter);
+            draw(rest, &p, meter, NULL);
             /* Rows above the body hold only the head: every one of its pixels must survive. */
-            show_rig_t rig = show_rig((show_dance_t)dance, &p, 4);
+            show_rig_t rig = show_rig(show_dance(meter), &p, meter);
             int16_t bx, by, hx, hy;
             show_place(&rig, &bx, &by, &hx, &hy);
             for (unsigned i = 0; i < sizeof leans / sizeof leans[0]; ++i) {
-                draw(fb, &p, 4, &(show_in_t){leans[i], false, (int8_t)dance});
+                draw(fb, &p, meter, &(show_in_t){leans[i], false, false});
                 CHECK(cat_pixels(fb, by) == cat_pixels(rest, by));
             }
         }
-    /* At rest 41 px moves the ears by exactly 41 px, and the largest lean touches the edge. */
+    /* At rest a lean of 41 moves the ears by 37 px, 90 % of it, and stays off the edge; only an
+     * impossible lean touches it. */
     int first[3] = {SHOW_W, SHOW_W, SHOW_W}, last[3] = {-1, -1, -1};
     static const int16_t three[] = {0, 41, 32767};
     for (int i = 0; i < 3; ++i) {
-        draw(fb, NULL, 4, &(show_in_t){three[i], false, -1});
+        draw(fb, NULL, 4, &(show_in_t){three[i], false, false});
         for (int y = 0; y < 150; ++y)
             for (int x = 0; x < SHOW_W; ++x)
                 if (fb[y][x] >= SHOW_ART_BASE) {
@@ -307,7 +337,26 @@ static void test_show_head_room(void)
                     last[i] = x > last[i] ? x : last[i];
                 }
     }
-    CHECK(first[1] == first[0] + 41 && last[1] == last[0] + 41 && last[2] == SHOW_W - 1);
+    CHECK(first[1] == first[0] + 37 && last[1] == last[0] + 37 && last[2] == SHOW_W - 1);
+}
+
+/** @brief Even at 30 degrees either way, in any Dance, the cat stays clear of the screen's sides. */
+static void test_show_tilt_clear(void)
+{
+    static show_fb_t fb;
+    for (int side = -1; side <= 1; side += 2) {
+        tilt_t t = standing_at(side * TILT_MAX_MDEG);
+        for (uint8_t meter = 2; meter <= 4; ++meter)
+            for (uint32_t j = 0; j < 12 * 6; ++j) {
+                beat_pos_t p = {.beat = j / 6, .count = (int32_t)(j / 6), .flip = j % 6, .flips = 6,
+                                .bar_beat = (uint8_t)(j / 6 % meter)};
+                draw(fb, &p, meter, &(show_in_t){tilt_lean(&t), t.panic, false});
+                int edge = 0;
+                for (int y = 0; y < SHOW_H; ++y)
+                    edge += fb[y][0] >= SHOW_ART_BASE || fb[y][SHOW_W - 1] >= SHOW_ART_BASE;
+                CHECK(edge == 0);
+            }
+    }
 }
 
 /** @brief Feet, shadow, glow and footer stay where they are, and so do the notes beside the cat. */
@@ -322,9 +371,9 @@ static void test_show_feet_stay(void)
             show_place(&rig, &bx, &by, &hx, &hy);
             draw(rest, &p, meter, NULL);
             for (int lean = -41; lean <= 41; lean += 82) {
-                draw(fb, &p, meter, &(show_in_t){(int16_t)lean, false, -1});
+                draw(fb, &p, meter, &(show_in_t){(int16_t)lean, false, false});
                 /* From the cat's last art row down, nothing moved. */
-                int sole = by + (ART_BODY_H - 1) * SHOW_ZOOM;
+                int sole = by + 100; /* 37 art rows of 2.7 px */
                 CHECK(memcmp(rest[sole], fb[sole], sizeof fb - (size_t)sole * SHOW_W) == 0);
                 /* Elsewhere a pixel may differ only where the cat is, or was. */
                 for (int y = 0; y < sole; ++y)
@@ -339,8 +388,8 @@ static void test_show_panic(void)
 {
     static show_fb_t calm, wide;
     int changed = 0;
-    draw(calm, NULL, 4, &(show_in_t){30, false, -1});
-    draw(wide, NULL, 4, &(show_in_t){30, true, -1});
+    draw(calm, NULL, 4, &(show_in_t){30, false, false});
+    draw(wide, NULL, 4, &(show_in_t){30, true, false});
     for (int y = 0; y < SHOW_H; ++y)
         for (int x = 0; x < SHOW_W; ++x) {
             changed += calm[y][x] != wide[y][x];
@@ -350,27 +399,106 @@ static void test_show_panic(void)
     CHECK(changed > 0);
 }
 
-/** @brief The button's Dance moves the cat; the bar dots, Flips and notes still follow the Meter. */
-static void test_show_dance_choice(void)
+/** @brief Pixels in [y0, y1) that carry any of the glow's and the notes' slots. */
+static int glow_and_notes(const show_fb_t fb, int y0, int y1)
 {
-    static show_fb_t meter_picks, chosen;
-    beat_pos_t p = at(3, 1, 4);
-    draw(meter_picks, &p, 4, NULL);
-    /* Choosing the Dance the Meter would pick changes nothing; another one moves the cat only. */
-    draw(chosen, &p, 4, &(show_in_t){0, false, DANCE_HAO_HUNG});
-    CHECK(memcmp(meter_picks, chosen, sizeof chosen) == 0);
-    draw(chosen, &p, 4, &(show_in_t){0, false, DANCE_VO_TU});
-    CHECK(memcmp(meter_picks, chosen, sizeof chosen) != 0);
-    CHECK(memcmp(meter_picks[SHOW_GLOW_Y], chosen[SHOW_GLOW_Y], sizeof chosen - SHOW_GLOW_Y * SHOW_W) == 0);
+    int n = 0;
+    for (int y = y0; y < y1; ++y)
+        for (int x = 0; x < SHOW_W; ++x)
+            n += fb[y][x] == THEME_SNOW || fb[y][x] == THEME_HOLLY ||
+                 (fb[y][x] >= SHOW_FADE_SNOW && fb[y][x] < SHOW_FADE_HOLLY + SHOW_FADE_STEPS);
+    return n;
+}
+
+/** @brief Stalled: glaring face 5 px lower, no glow, no notes; body, shadow, dots and Flips as they were. */
+static void test_show_stall(void)
+{
+    static show_fb_t before, fb;
+    static const int16_t leans[] = {0, -41, 25};
+    for (uint8_t meter = 2; meter <= 4; ++meter)
+        for (uint32_t j = 0; j < 36; ++j) {
+            beat_pos_t p = at(j / 3, j % 3, meter);
+            show_in_t in = {leans[j % 3], j % 3 == 1, false};
+            show_t s = {0};
+            CHECK(show_update_in(&s, fb, &p, meter, &in));
+            memcpy(before, fb, sizeof fb);
+            /* It goes stiff in the pose it had, and nothing the kit does redraws it. */
+            CHECK(show_update_in(&s, fb, &p, meter, &(show_in_t){7, false, true}));
+            CHECK(!show_update_in(&s, fb, &p, meter, &(show_in_t){-41, true, true}));
+            CHECK(!show_update_in(&s, fb, &p, meter, &(show_in_t){33, false, true}));
+            CHECK(glow_and_notes(before, 0, SHOW_GLOW_Y + SHOW_GLOW_H) > 0);
+            CHECK(glow_and_notes(fb, 0, SHOW_GLOW_Y + SHOW_GLOW_H) == 0);
+            /* The footer with its dots and Flips is untouched. */
+            int foot = SHOW_GLOW_Y + SHOW_GLOW_H;
+            CHECK(memcmp(before[foot], fb[foot], sizeof fb - (size_t)foot * SHOW_W) == 0);
+
+            /* Where the head belongs: the pose's own place, at the lowest slack, cut to 5 px. */
+            show_rig_t rig = show_rig(show_dance(meter), &p, meter);
+            int16_t bx, by, hx, hy, up;
+            show_place(&rig, &bx, &by, &hx, &up);
+            rig.head.y = show_slack_down;
+            show_place(&rig, &bx, &by, &hx, &hy);
+            /* The body below the lowered head's last row has not moved by a pixel. */
+            for (int y = hy + 130; y < SHOW_GLOW_Y; ++y)
+                for (int x = 0; x < SHOW_W; ++x)
+                    CHECK((fb[y][x] >= SHOW_ART_BASE || before[y][x] >= SHOW_ART_BASE) ? fb[y][x] == before[y][x] : true);
+            CHECK(hy - by == 75 - 166 + 5 && hy >= up);
+
+            /* Playing on from the same place gives the very same frame as before. */
+            CHECK(show_update_in(&s, fb, &p, meter, &in));
+            CHECK(memcmp(before, fb, sizeof fb) == 0);
+        }
+    /* At rest the head is ART_HEAD_SULK, pixel for pixel, 5 px below its usual place. */
+    draw(fb, NULL, 4, &(show_in_t){.stall = true});
+    int misses = 0;
+    for (int r = 0; r < ART_HEAD_H; ++r)
+        for (int c = 0; c < ART_W; ++c) {
+            char ch = ART_HEAD_SULK[r][c];
+            int x = 120 + (int)lround((c - 32) * 2.7), y = 269 + (int)lround((r - 72) * 2.7) + 5;
+            misses += ch != '.' && fb[y][x] != SHOW_ART_BASE + (ch <= '9' ? ch - '0' : ch - 'a' + 10);
+        }
+    CHECK(misses == 0);
 }
 
 /* ------------------------------------------------------------------ dump */
+
+/** @brief Appends fb to f, Palette indices expanded to little-endian ARGB8888 (bytes B, G, R, A). */
+static void write_frame(FILE *f, const show_fb_t fb)
+{
+    static uint32_t row[SHOW_W];
+    for (int y = 0; y < SHOW_H; ++y) {
+        for (int x = 0; x < SHOW_W; ++x)
+            row[x] = 0xFF000000u | show_palette[fb[y][x]];
+        fwrite(row, sizeof row, 1, f);
+    }
+}
+
+/** @brief Writes the stall strip: per Dance, playing, stalled, playing again. */
+static void dump_stall(const char *path)
+{
+    static show_fb_t fb;
+    FILE *f = fopen(path, "wb");
+    if (!f) {
+        perror(path);
+        ++failures;
+        return;
+    }
+    for (uint8_t meter = 2; meter <= 4; ++meter) {
+        show_t s = {0};
+        beat_pos_t p = at(5, 1, meter);
+        for (int k = 0; k < 3; ++k) {
+            show_update_in(&s, fb, &p, meter, &(show_in_t){.stall = k == 1});
+            write_frame(f, fb);
+        }
+    }
+    fclose(f);
+    printf("%s: 9 frames\n", path);
+}
 
 /** @brief Writes the tilt strip: one row per Meter's Dance, five angles each, face included. */
 static void dump_tilt(const char *path)
 {
     static show_fb_t fb;
-    static uint32_t row[SHOW_W];
     FILE *f = fopen(path, "wb");
     if (!f) {
         perror(path);
@@ -382,13 +510,8 @@ static void dump_tilt(const char *path)
             /* Angle to lean and face through input.c, as the kit does it. */
             tilt_t t = standing_at(deg * MDEG);
             beat_pos_t p = at(5, 1, meter);
-            draw(fb, &p, meter, &(show_in_t){tilt_lean(&t), t.panic, -1});
-            /* Expand Palette indices to little-endian ARGB8888 (bytes B, G, R, A). */
-            for (int y = 0; y < SHOW_H; ++y) {
-                for (int x = 0; x < SHOW_W; ++x)
-                    row[x] = 0xFF000000u | show_palette[fb[y][x]];
-                fwrite(row, sizeof row, 1, f);
-            }
+            draw(fb, &p, meter, &(show_in_t){tilt_lean(&t), t.panic, false});
+            write_frame(f, fb);
         }
     fclose(f);
     printf("%s: 15 frames\n", path);
@@ -406,17 +529,21 @@ int main(int argc, char **argv)
     test_quick();
     test_bounce();
     test_press_timing();
+    test_stall_time();
     test_show_neutral();
     test_show_redraw();
     test_show_head_room();
+    test_show_tilt_clear();
     test_show_feet_stay();
     test_show_panic();
-    test_show_dance_choice();
-    /* The dump is for eyes, not a check. */
+    test_show_stall();
+    /* The dumps are for eyes, not checks. */
     if (argc > 1) {
         char path[256];
         snprintf(path, sizeof path, "%s_tilt.bin", argv[1]);
         dump_tilt(path);
+        snprintf(path, sizeof path, "%s_stall.bin", argv[1]);
+        dump_stall(path);
     }
     if (failures)
         printf("%d check(s) failed\n", failures);

@@ -133,6 +133,7 @@ Liveness (docs/protocol.md, 10ff629): the App sends HELLO after 1 s without any 
 | Flying "z"s | Begin | one leaves the head top, (146, 108), at ×1 every second and flies 2.5 s, so 2 or 3 are in the air; each arcs out right and up into the wordmark's "z" slot, growing to ×3. The wordmark's own "z" first appears when the first one lands, 2.5 s into Begin; later ones merge into it | Holly |
 | Status line | Begin, Ready | centred under the wordmark, top at y 90: dot, 5 px gap, text | Begin "○ Chưa kết nối": hollow Stone dot; Ready "● Đã kết nối": Holly dot; text Sand |
 | Footer with hint line | Begin, Ready | full-width Mocha band, y 286–320, one 15 px line centred: "Mở App, bấm Kết nối" / "Chọn bài, bấm Nạp Spectrumz" | Sand on Mocha |
+| Dam Dam | Dance | 2.7 screen pixels per art pixel, 90 % of zoom 3 (172 × 194), x 34–206, head top y 75, feet y 269. Rigs still count in zoom-3 pixels and are scaled when drawn, so an art pixel is 2 or 3 pixels wide. Shadow rx 47, ry 5 on y 269 | art tones: `ART_HEAD`, `ART_BODY`; `ART_HEAD_PANIC` and `ART_HEAD_SULK` replace the head only |
 | Ring | Hole | centre (120, 160), radius 48, 6 px wide; arc = min(t / 3 s, buffered / buffer bytes) | Stone track, Holly arc, Snow percent |
 | Footer, beat dots, Flips | Dance | half-width footer (FOOT_W 120) | Mocha, Snow / Holly / Stone, Sand / Ash |
 | Glow line | Dance | x 60–179, y 276–285, exactly as long as the footer box and resting on it; brightest at the centre, 3 steps dimmer at both ends, fading upward | Holly and its fade ramp |
@@ -142,15 +143,16 @@ The footer changes width on purpose. Begin and Ready need the full 240 px for a 
 
 ## Button and Tilt
 
-Both act in Dance only; the other Scenes ignore them. The rules live in `Src/core/input.{h,c}`, so the kit, Renode and the App's virtual board behave alike, and the Link protocol does not know about either.
+Both act in Dance only; the other Scenes ignore them. The rules live in `Src/core/input.{h,c}`, so the kit, Renode and the App's virtual board behave alike.
 
 | Input | Rule | Effect |
 |---|---|---|
-| USER button (F7) | a press counts once, after the level has held 20 ms | the next Dance: Vô Tư → Du Dương → Hào Hứng → Vô Tư. The song's Meter keeps its beat dots |
-| Tilt (F8) | turn rates below 2°/s are noise; the rest add up to an angle, held within ±30° and leaking back with a time constant of 3 s | the neck moves by 72 × tan(angle), 41 px at 30°; the feet, shadow and notes stay. The head never leaves the screen |
+| USER button (F7) | a press counts once, after the level has held 20 ms | pauses the song; the next press resumes it from the same sample. Holding the button does nothing more. It never changes the Dance: the song's Meter alone picks that |
+| Standstill of 1.2 s or more | the Play position has not moved for `STALL_MS`, because of a pause or an Underrun; a shorter gap changes nothing | Dam Dam freezes with its head down and glares (`ART_HEAD_SULK`); no notes, no glow, and Tilt is ignored. It dances again as soon as the sound goes on |
+| Tilt (F8) | turn rates below 2°/s are noise; the rest add up to an angle, held within ±30° and leaking back with a time constant of 3 s | the neck moves by 90 % of 72 × tan(angle), 37 px on the LCD at 30°; the feet, shadow and notes stay. The head never leaves the screen |
 | Tilt past 20° | on at 20°, off at 15° | the startled face, `ART_HEAD_PANIC` |
 
-The kit has no gravity sensor, so a kit held tilted lets Dam Dam stand up again. The user chose the steering-wheel axis and the startled face on 29-12-2026.
+The kit has no gravity sensor, so a kit held tilted lets Dam Dam stand up again. The user chose the steering-wheel axis, the startled face, the pause and its 1.2 s limit on 29-12-2026.
 
 ## Hole timing
 

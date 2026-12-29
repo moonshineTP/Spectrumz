@@ -31,19 +31,15 @@ _Static_assert(SHOW_FADE_HOLLY + SHOW_FADE_STEPS <= SHOW_ART_BASE, "fade ramps o
 _Static_assert(SHOW_ART_BASE + ART_COLORS <= SHOW_PALETTE_SIZE, "cat tones overflow the Palette");
 
 /* Screen layout: a compact footer (half the screen wide, 34 px tall) sits at the bottom
- * centre and holds the bar dots and Flip segments; the 64x72 art at 3x (192x216) stands
- * CAT_LIFT px above it, with its shadow on the ground in between. */
-#define ZOOM SHOW_ZOOM
+ * centre and holds the bar dots and Flip segments; the 64x72 art at 2.7x (172x194) stands on
+ * the ground line above it, with its shadow on that line. */
 #define FOOT_W (SHOW_W / 2)
 #define FOOT_H 34
 #define FOOT_X ((SHOW_W - FOOT_W) / 2)
 #define FOOT_Y (SHOW_H - FOOT_H)
-#define CAT_LIFT 20
-#define CAT_X ((SHOW_W - ART_W * ZOOM) / 2)
-#define CAT_Y (FOOT_Y - (ART_H - 1) * ZOOM - CAT_LIFT)
-#define GROUND_Y (CAT_Y + ART_H * ZOOM) /* feet bottom at rest; the shadow stays on it */
-#define SHADOW_RX 52 /* shadow half-width at rest, px: about the body's base, tuned by eye */
-#define SHADOW_RY 6  /* shadow half-height at rest, px */
+#define GROUND_Y (FOOT_Y - 17) /* feet bottom at rest; the shadow stays on it */
+#define SHADOW_RX 47 /* shadow half-width at rest, px: about the body's base, tuned by eye */
+#define SHADOW_RY 5  /* shadow half-height at rest, px */
 #define DOTS_Y (FOOT_Y + 12)
 #define DOT_R 4
 #define DOT_PITCH 20
@@ -61,7 +57,7 @@ _Static_assert(SHOW_ART_BASE + ART_COLORS <= SHOW_PALETTE_SIZE, "cat tones overf
 _Static_assert(SHOW_GLOW_Y + SHOW_GLOW_H == FOOT_Y, "the glow ends on the footer");
 _Static_assert(SHOW_GLOW_X == FOOT_X && SHOW_GLOW_W == FOOT_W, "the glow is as long as the footer");
 _Static_assert(SHOW_GLOW_H == GLOW_BAND * (SHOW_FADE_STEPS + 1), "one band per brightness step");
-#define HEAD_ROOM 51 /* px from the head art at rest (columns 9..54) to either screen edge */
+#define HEAD_FIRST 9 /* the head art's leftmost column; column 54, its mirror image, is the last */
 #define HEAD_LAST (ART_HEAD_H - 1) /* the head's ruff row; the head hangs on the body here */
 
 /* ------------------------------------------------------------------ choreography */
@@ -145,10 +141,10 @@ static int32_t motion_px(const motion_t *m, int32_t count, uint32_t phi, int32_t
     return m->amp * boost_q4 * s / (16 << 14);
 }
 
-/* Largest head-minus-body offset the art allows with no gap at the ruff, in screen pixels. */
-const int16_t show_slack_x = ART_SLACK_X * ZOOM;
-const int16_t show_slack_up = ART_SLACK_Y * ZOOM;
-const int16_t show_slack_down = ART_SLACK_DOWN * ZOOM;
+/* Largest head-minus-body offset the art allows with no gap at the ruff, in pixels at SHOW_ZOOM. */
+const int16_t show_slack_x = ART_SLACK_X * SHOW_ZOOM;
+const int16_t show_slack_up = ART_SLACK_Y * SHOW_ZOOM;
+const int16_t show_slack_down = ART_SLACK_DOWN * SHOW_ZOOM;
 
 /** @brief Clamps v into [lo, hi]. */
 static int16_t clamp16(int32_t v, int32_t lo, int32_t hi)
@@ -188,12 +184,39 @@ show_rig_t show_rig(show_dance_t dance, const beat_pos_t *p, uint8_t meter)
     return r;
 }
 
-/** @brief Adds the kit's tilt to the pose's lean and stops it where the head would leave the screen. */
-static void tilt_rig(show_rig_t *rig, int32_t lean)
+/* ------------------------------------------------------------------ on the screen */
+
+/** @brief n / d to the nearest integer, halves away from zero, so -n gives exactly minus the result. */
+static int round_div(int32_t n, int32_t d)
 {
-    /* The head sits body.x + lean + head.x away from its rest place. */
-    const int32_t off = rig->body.x + rig->head.x;
-    rig->body.lean = clamp16(rig->body.lean + lean, -HEAD_ROOM - off, HEAD_ROOM - off);
+    return (int)((n < 0 ? n - d / 2 : n + d / 2) / d);
+}
+
+/** @brief Screen x where canvas column col of the cat begins at rest; columns 32 +- k mirror. */
+static int cat_x(int col)
+{
+    return SHOW_W / 2 + round_div((col - ART_W / 2) * SHOW_CAT_NUM, SHOW_CAT_DEN);
+}
+
+/** @brief Screen y where canvas row `row` of the cat begins at rest; the feet end on the ground line. */
+static int cat_y(int row)
+{
+    return GROUND_Y + round_div((row - ART_H) * SHOW_CAT_NUM, SHOW_CAT_DEN);
+}
+
+/** @brief A rig in screen pixels of the drawn cat, from pixels at SHOW_ZOOM. */
+static show_rig_t on_screen(const show_rig_t *rig)
+{
+    /* The body rounds to the nearest pixel; the head's own offset is cut towards 0, so the
+     * art's slack at the neck is never used up by rounding. */
+    const int32_t num = SHOW_CAT_NUM, den = SHOW_CAT_DEN * SHOW_ZOOM;
+    show_rig_t r = {0};
+    r.body.x = (int16_t)round_div(rig->body.x * num, den);
+    r.body.y = (int16_t)round_div(rig->body.y * num, den);
+    r.body.lean = (int16_t)round_div(rig->body.lean * num, den);
+    r.head.x = (int16_t)(rig->head.x * num / den);
+    r.head.y = (int16_t)(rig->head.y * num / den);
+    return r;
 }
 
 /** @brief Screen top-left of the body and head layer images for a pose, lean/2 folded in (see show.h). */
@@ -201,22 +224,24 @@ void show_place(const show_rig_t *rig, int16_t *body_x, int16_t *body_y, int16_t
                 int16_t *head_y)
 {
     /* Rigid images cannot shear, so both slide by half the lean: the body's mean shift. */
-    int half = rig->body.lean / 2;
+    const show_rig_t r = on_screen(rig);
+    const int x = cat_x(0) + r.body.x + r.body.lean / 2;
     /* The body image starts ART_BODY_Y canvas rows down; the head image at the canvas top,
-     * moved with the body and then by its own clamped offset. */
-    *body_x = (int16_t)(CAT_X + rig->body.x + half);
-    *body_y = (int16_t)(CAT_Y + rig->body.y + ART_BODY_Y * ZOOM);
-    *head_x = (int16_t)(CAT_X + rig->body.x + half + rig->head.x);
-    *head_y = (int16_t)(CAT_Y + rig->body.y + rig->head.y);
+     * moved with the body and then by its own offset. */
+    *body_x = (int16_t)x;
+    *body_y = (int16_t)(cat_y(ART_BODY_Y) + r.body.y);
+    *head_x = (int16_t)(x + r.head.x);
+    *head_y = (int16_t)(cat_y(0) + r.body.y + r.head.y);
 }
 
 /** @brief Shadow ellipse for a pose: centre on the ground under the feet, shrinking as the cat rises (see show.h). */
 void show_shadow(const show_rig_t *rig, int16_t *cx, int16_t *cy, int16_t *rx, int16_t *ry)
 {
     /* Height above the ground; a dip (body.y > 0) keeps the full shadow. */
-    int h = rig->body.y < 0 ? -rig->body.y : 0;
+    const show_rig_t r = on_screen(rig);
+    int h = r.body.y < 0 ? -r.body.y : 0;
     /* Centre under the body as the rigid images place it, on the fixed ground line. */
-    *cx = (int16_t)(CAT_X + ART_W * ZOOM / 2 + rig->body.x + rig->body.lean / 2);
+    *cx = (int16_t)(SHOW_W / 2 + r.body.x + r.body.lean / 2);
     *cy = (int16_t)GROUND_Y;
     /* The higher the hop, the smaller the shadow, never below one pixel. */
     *rx = (int16_t)(SHADOW_RX - h / 2 > 1 ? SHADOW_RX - h / 2 : 1);
@@ -336,14 +361,15 @@ static int tone_of(char ch)
     return SHOW_ART_BASE + (ch <= '9' ? ch - '0' : ch - 'a' + 10);
 }
 
-/** @brief Draws one art row with its column 0 at screen x: a ZOOM x ZOOM block per opaque pixel. */
-static void draw_art_row(show_fb_t fb, const char *row, int x, int y)
+/** @brief Draws canvas row r of one art layer, dx and dy screen pixels from its rest place. */
+static void draw_art_row(show_fb_t fb, const char *row, int r, int dx, int dy)
 {
-    /* Transparent pixels ('.') leave what is behind them. */
+    /* One block per opaque pixel, 2 or 3 px a side; '.' leaves what is behind it. */
+    const int y = cat_y(r), h = cat_y(r + 1) - y;
     for (int c = 0; c < ART_W; ++c) {
         int t = tone_of(row[c]);
         if (t >= 0)
-            fill_rect(fb, x + c * ZOOM, y, ZOOM, ZOOM, (uint8_t)t);
+            fill_rect(fb, cat_x(c) + dx, y + dy, cat_x(c + 1) - cat_x(c), h, (uint8_t)t);
     }
 }
 
@@ -356,24 +382,21 @@ static int lean_at(int lean, int dist, int span)
 /**
  * @brief Draws the rig as two overlapping layers: the body first, sheared about the feet,
  *        then the head as one block hung on the body's ruff row plus its own offset.
- * @param head the head art to draw: the calm or the startled face
+ * @param px the pose in screen pixels (on_screen)
+ * @param head the head art to draw: the calm, the startled or the sulking face
  */
-static void draw_cat(show_fb_t fb, const show_rig_t *rig, const char (*head)[ART_W + 1])
+static void draw_cat(show_fb_t fb, const show_rig_t *px, const char (*head)[ART_W + 1])
 {
-    /* Same anchors as the Board's TouchGFX images; the raster takes back their lean/2 and
-     * shears instead, so the PC preview keeps the true per-row lean. */
-    int16_t bx, by, hx, hy;
-    show_place(rig, &bx, &by, &hx, &hy);
-    const int half = rig->body.lean / 2;
+    /* Unlike the rigid images of show_place, the raster shears row by row, so the feet stay. */
     const int span = ART_H - 1 - HEAD_LAST;
     /* Body rows below the ruff shear about the feet; rows behind the head move with the ruff. */
     for (int r = 0; r < ART_BODY_H; ++r) {
-        int dist = ART_H - 1 - (ART_BODY_Y + r < HEAD_LAST ? HEAD_LAST : ART_BODY_Y + r);
-        draw_art_row(fb, ART_BODY[r], bx - half + lean_at(rig->body.lean, dist, span), by + r * ZOOM);
+        int row = ART_BODY_Y + r, dist = ART_H - 1 - (row < HEAD_LAST ? HEAD_LAST : row);
+        draw_art_row(fb, ART_BODY[r], row, px->body.x + lean_at(px->body.lean, dist, span), px->body.y);
     }
     /* Head on top, carried by the ruff row's full lean. */
     for (int r = 0; r < ART_HEAD_H; ++r)
-        draw_art_row(fb, head[r], hx - half + rig->body.lean, hy + r * ZOOM);
+        draw_art_row(fb, head[r], r, px->body.x + px->body.lean + px->head.x, px->body.y + px->head.y);
 }
 
 /** @brief Draws the glow line above the footer. */
@@ -432,14 +455,15 @@ bool show_update(show_t *s, show_fb_t fb, const beat_pos_t *p, uint8_t meter)
 /** @brief Redraws fb on a Flip or when an input changed; returns true when fb changed (see show.h). */
 bool show_update_in(show_t *s, show_fb_t fb, const beat_pos_t *p, uint8_t meter, const show_in_t *in)
 {
-    /* No input means no tilt, the calm face and the Meter's own Dance; an unknown Dance too. */
-    show_in_t now = in ? *in : (show_in_t){0, false, -1};
-    if (now.dance < 0 || now.dance >= (int)(sizeof DANCES / sizeof DANCES[0]))
-        now.dance = -1;
+    /* No input means no tilt, the calm face and a song that runs. */
+    show_in_t now = in ? *in : (show_in_t){0, false, false};
+    /* A stalled cat is stiff: its lean stays as last drawn, and tilting cannot startle it. */
+    if (now.stall && s->drawn)
+        now = (show_in_t){s->in.lean, s->in.panic, true};
 
     /* Same Flip and same inputs as last time: nothing to draw. */
     bool valid = p != NULL;
-    bool same_in = s->in.lean == now.lean && s->in.panic == now.panic && s->in.dance == now.dance;
+    bool same_in = s->in.lean == now.lean && s->in.panic == now.panic && s->in.stall == now.stall;
     if (s->drawn && same_in && s->valid == valid && (!valid || (s->beat == p->beat && s->flip == p->flip)))
         return false;
     s->drawn = true;
@@ -452,20 +476,31 @@ bool show_update_in(show_t *s, show_fb_t fb, const beat_pos_t *p, uint8_t meter,
 
     /* Background, the glow line on the footer, the shadow, the notes over it, the dancing cat
      * in front of them, then the bar dots (only with a known Meter) and the Flips. */
-    show_rig_t rig = show_rig(now.dance < 0 ? show_dance(meter) : (show_dance_t)now.dance, p, meter);
-    tilt_rig(&rig, now.lean);
+    show_rig_t rig = show_rig(show_dance(meter), p, meter);
+    /* A stalled cat hangs its head as low as the neck allows. */
+    if (now.stall)
+        rig.head.y = show_slack_down;
+    /* The kit's tilt adds to the Dance's lean. */
+    rig.body.lean = clamp16(rig.body.lean + now.lean, INT16_MIN, INT16_MAX);
+    show_rig_t px = on_screen(&rig);
+    /* The head sits body.x + lean + head.x from its rest place; stop it at the screen's edge. */
+    const int room = cat_x(HEAD_FIRST), off = px.body.x + px.head.x;
+    px.body.lean = clamp16(px.body.lean, -room - off, room - off);
     show_note_t notes[SHOW_NOTES];
     show_notes(p, meter, notes);
     fill_rect(fb, 0, 0, SHOW_W, SHOW_H, BG);
-    draw_glow(fb);
+    if (!now.stall)
+        draw_glow(fb);
     fill_rect(fb, FOOT_X, FOOT_Y, FOOT_W, FOOT_H, FLOOR);
     /* The raster shears the body in place, so its feet, and the shadow, skip the lean/2
      * that the Board's rigid body image slides by. */
     int16_t sx, sy, srx, sry;
+    rig.body.lean = 0;
     show_shadow(&rig, &sx, &sy, &srx, &sry);
-    ellipse(fb, sx - rig.body.lean / 2, sy, srx, sry, SHADOW);
-    draw_notes(fb, notes);
-    draw_cat(fb, &rig, now.panic ? ART_HEAD_PANIC : ART_HEAD);
+    ellipse(fb, sx, sy, srx, sry, SHADOW);
+    if (!now.stall)
+        draw_notes(fb, notes);
+    draw_cat(fb, &px, now.stall ? ART_HEAD_SULK : now.panic ? ART_HEAD_PANIC : ART_HEAD);
     if (meter)
         draw_bar(fb, valid ? p->bar_beat : -1, meter);
     draw_flips(fb, valid ? p->flip : 0, valid ? p->flips : 0);

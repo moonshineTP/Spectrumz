@@ -26,7 +26,11 @@
 
 #define SHOW_W 240
 #define SHOW_H 320
-#define SHOW_ZOOM 3 /* screen pixels per art pixel; TouchGFX layer images use the same zoom */
+#define SHOW_ZOOM 3 /* a rig counts in pixels at this zoom: 3 screen pixels per art pixel */
+/* The dancing cat is drawn at 27/10 = 2.7 screen pixels per art pixel, 90 % of SHOW_ZOOM, so that
+ * it stays clear of the screen's edges (user, 29-12-2026). An art pixel is 2 or 3 pixels wide. */
+#define SHOW_CAT_NUM 27
+#define SHOW_CAT_DEN 10
 #define SHOW_PALETTE_SIZE 32
 #define SHOW_ART_BASE 16 /* Palette index of the first cat tone; 0..15 hold UI colors */
 
@@ -70,7 +74,7 @@ typedef uint8_t show_fb_t[SHOW_H][SHOW_W];
 
 typedef enum { DANCE_VO_TU, DANCE_DU_DUONG, DANCE_HAO_HUNG } show_dance_t;
 
-/** One layer's pose in screen pixels; lean is the shift of the row farthest from the pivot. */
+/** One layer's pose in pixels at SHOW_ZOOM; lean is the shift of the row farthest from the pivot. */
 typedef struct {
     int16_t x, y, lean;
 } show_layer_t;
@@ -81,7 +85,7 @@ typedef struct {
     show_layer_t body, head;
 } show_rig_t;
 
-/** Head-minus-body offset limits in screen pixels: |head.x| <= slack_x,
+/** Head-minus-body offset limits in pixels at SHOW_ZOOM: |head.x| <= slack_x,
  *  -slack_up <= head.y <= slack_down. show_rig clamps to them. */
 extern const int16_t show_slack_x, show_slack_up, show_slack_down;
 
@@ -96,11 +100,11 @@ typedef struct {
 /** Note art: one row per byte, most significant bit on the left. */
 extern const uint8_t show_note_art[2][SHOW_NOTE_H];
 
-/** What the kit's inputs do to the Dance (features F7 and F8; core/input.h makes the values). */
+/** What the kit's inputs and a stalled song do to the Dance (core/input.h makes the values). */
 typedef struct {
-    int16_t lean; /* the kit's tilt: extra sideways shift of the neck, px, + is right */
+    int16_t lean; /* the kit's tilt: extra sideways shift of the neck, px at SHOW_ZOOM, + is right */
     bool panic;   /* draw the startled face */
-    int8_t dance; /* a show_dance_t the button chose; negative: the Meter picks it */
+    bool stall;   /* the song has stood still too long: go stiff and glare */
 } show_in_t;
 
 /** What the framebuffer shows now. Start from all zeros: nothing drawn yet. */
@@ -122,12 +126,15 @@ show_rig_t show_rig(show_dance_t dance, const beat_pos_t *p, uint8_t meter);
 /**
  * @brief Screen top-left of the body and head layer images for a rig pose, lean/2 folded in.
  *
- * Each image is a full layer of Src/art/damdam.h at SHOW_ZOOM: the body image starts at
- * canvas row ART_BODY_Y, the head image at row 0. Rigid images cannot shear, so both slide
+ * Each image is a full layer of Src/art/damdam.h at SHOW_CAT_NUM / SHOW_CAT_DEN: the body image
+ * starts at canvas row ART_BODY_Y, the head image at row 0. Its art columns begin at
+ * round((col - ART_W / 2) * 2.7) from the canvas centre and its rows at round((row - ART_H) * 2.7)
+ * from the feet, halves away from zero, so left and right mirror exactly and both layers share
+ * one grid. Rigid images cannot shear, so both slide
  * by body.lean / 2, the body's mean shift under the lean (ADR 0006); the L8 raster takes
  * that back and shears row by row. At rest they land exactly where the raster draws them.
- * The head-minus-body offset is (rig->head.x, rig->head.y), which show_rig keeps inside the
- * art's slack, so placing the two images opens no gap at the neck. The Board's TouchGFX
+ * The head-minus-body offset is (rig->head.x, rig->head.y) scaled and cut towards 0, which stays
+ * inside the art's slack, so placing the two images opens no gap at the neck. The Board's TouchGFX
  * View moves its two Image widgets to these points.
  */
 void show_place(const show_rig_t *rig, int16_t *body_x, int16_t *body_y, int16_t *head_x,
@@ -169,11 +176,14 @@ int show_glow(int x, int y);
 bool show_update(show_t *s, show_fb_t fb, const beat_pos_t *p, uint8_t meter);
 
 /**
- * @brief show_update with the kit's inputs: also redraws when lean, panic or dance changed.
+ * @brief show_update with the kit's inputs: also redraws when lean, panic or stall changed.
  *
  * The lean shears the cat about its feet, on top of the Dance's own lean, and stops where the
- * head would leave the screen; feet, shadow and notes stay put. The bar dots and the note
- * colours follow the Meter even when the button chose another Dance.
+ * head would leave the screen; feet, shadow and notes stay put.
+ *
+ * A stall keeps the lean of the last frame drawn, whatever the kit does, lowers the head by its
+ * slack, swaps in the glaring face, and takes the glow and the notes away. The caller keeps
+ * passing the beat position where the song stands, and the Dance goes on from it.
  * @param in inputs, or NULL for none: then every frame is exactly show_update's.
  */
 bool show_update_in(show_t *s, show_fb_t fb, const beat_pos_t *p, uint8_t meter, const show_in_t *in);

@@ -25,6 +25,7 @@
 #define TILT_PANIC_ON_MDEG 20000 /* the startled face appears here ... */
 #define TILT_PANIC_OFF_MDEG 15000 /* ... and stays until here, so it cannot flicker */
 #define BUTTON_STABLE_MS 20      /* a level counts once it has held this long */
+#define STALL_MS 1200            /* a shorter gap in the song is nothing special (user, 29-12-2026) */
 
 /** The kit's tilt. The angle is in millionths of a degree, so one 1 ms step loses nothing:
  *  thousandths of a degree a second times milliseconds is exactly that unit. */
@@ -38,6 +39,12 @@ typedef struct {
     bool down;     /* the accepted level */
     uint32_t held; /* how long the raw level has disagreed with it, ms */
 } button_t;
+
+/** How long the song has stood still. Start from all zeros: it runs. */
+typedef struct {
+    bool stalled;
+    uint32_t ms; /* since the first stalled call, at most STALL_MS */
+} stall_t;
 
 /**
  * @brief Adds one gyroscope reading.
@@ -59,9 +66,18 @@ int32_t tilt_mdeg(const tilt_t *t);
 int16_t tilt_lean(const tilt_t *t);
 
 /**
- * @brief Feeds the raw button level.
+ * @brief Feeds the raw button level. One press toggles pause and resume.
  * @return true exactly once per press, when the pressed level has held BUTTON_STABLE_MS.
  */
 bool button_step(button_t *b, bool raw_down, uint32_t dt_ms);
+
+/**
+ * @brief Follows whether the song stands still, for whatever reason: a pause, or no data.
+ * @param stalled no sample sounds now, although the song has not ended
+ * @param dt_ms time since the previous call
+ * @return true once the song has stood still for STALL_MS after the first stalled call, false as
+ *         soon as it runs again. show_in_t takes it as its stall.
+ */
+bool stall_step(stall_t *s, bool stalled, uint32_t dt_ms);
 
 #endif
