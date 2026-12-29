@@ -12,8 +12,47 @@ Spectrumz uses libraries rather than hand-rolled code ([ADR 0005](docs/adr/0005-
 |---|---|---|---|
 | STMicroelectronics BSP **Font12** glyphs (7 × 12), for the "Spectrumz" wordmark | BSD-3-Clause, © 2014 STMicroelectronics | `App/index.html` (inline SVG) | 9 glyphs redrawn as SVG rectangles; the notice sits in an SVG comment |
 | [web-audio-beat-detector](https://github.com/chrisguttandin/web-audio-beat-detector) 8.2.39 | MIT | `App/js/convert.js` | loaded at run time from jsDelivr; not vendored |
+| Six dance instrumentals by Kevin MacLeod, listed [below](#test-samples) | CC BY 4.0 | `Samples/L2-instrumental/` | test audio downloaded from incompetech.com |
+| Ten Vietnamese vocal tracks by Linh Hương Linux, listed [below](#test-samples) | CC0 1.0 and CC BY 4.0 | `Samples/L3-vpop/` | test audio downloaded from Internet Archive |
+| Six non-English vocal tracks, listed [below](#test-samples) | CC BY 3.0 and CC BY-SA 3.0 | `Samples/L4-jpop/` | test audio downloaded from Jamendo |
 
 The Board firmware (`Src/port/board/`) will add STM32CubeF4 HAL/BSP, FreeRTOS (MIT) and TouchGFX (ST Software License Agreement) through STM32CubeMX. Their notices travel with the generated project and will be listed here when it lands.
+
+## Test samples
+
+### Level 2: CC BY 4.0
+
+"Casa Bossa Nova", "Devonshire Waltz Moderato", "Frost Waltz", "Glee Club Polka", "Samba Isobel" and "Starting Out Waltz Allegretto" by Kevin MacLeod ([incompetech.com](https://incompetech.com)), licensed under [Creative Commons: By Attribution 4.0](http://creativecommons.org/licenses/by/4.0/). The files outside `source/` are 45 s excerpts, re-encoded.
+
+### Level 3: Vietnamese vocal (CC0 1.0 and CC BY 4.0)
+
+All ten tracks are by Linh Hương Linux, published in the Internet Archive prior-art vault under the licence shown per track. The files outside `source/` are 45 s excerpts from 30 s, re-encoded and therefore modified. For CC BY 4.0 tracks, attribution is given below and the modified excerpts remain under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); CC0 tracks are offered under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) with credit retained.
+
+| Song | Style | Licence | Source |
+|---|---|---|---|
+| Trang Sách Cũ | V-Pop ballad, female vocal | CC BY 4.0 | [lh26-voc-0001](https://archive.org/details/linhhuong-prior-art-lh26-voc-0001) |
+| Chủ Nhật Hóa Người Lạ | V-Pop ballad, female vocal | CC BY 4.0 | [lh26-voc-0010](https://archive.org/details/linhhuong-prior-art-lh26-voc-0010) |
+| Bên Em Nhưng Anh Nhớ Ai | 2-Step / UK garage sad-pop | CC0 1.0 | [lh26-pop-1002](https://archive.org/details/linhhuong-prior-art-lh26-pop-1002) |
+| Quán Nhỏ Đêm Mưa | slow vocal jazz ballad | CC0 1.0 | [lh27-jazz-1001](https://archive.org/details/linhhuong-prior-art-lh27-jazz-1001) |
+| Cà Phê Sáng Phố Cổ | bossa nova jazz | CC0 1.0 | [lh27-jazz-1002](https://archive.org/details/linhhuong-prior-art-lh27-jazz-1002) |
+| Đèn Vàng Góc Phố | midnight swing jazz, male vocal | CC0 1.0 | [lh27-jazz-1005](https://archive.org/details/linhhuong-prior-art-lh27-jazz-1005) |
+| Ánh Nến Đêm Đông | winter Christmas ballad | CC0 1.0 | [lh26-xmas-1002](https://archive.org/details/linhhuong-prior-art-lh26-xmas-1002) |
+| Mở Cửa Đón Xuân Sang | spring pop | CC0 1.0 | [lh27-spring-1001](https://archive.org/details/linhhuong-prior-art-lh27-spring-1001) |
+| Pháo Hoa Đêm Giao Thừa | synth-pop | CC0 1.0 | [lh27-spring-1002](https://archive.org/details/linhhuong-prior-art-lh27-spring-1002) |
+| Gió Mùa Đông Bắc Về | acoustic indie-pop duet | CC0 1.0 | [lh27-spring-1003](https://archive.org/details/linhhuong-prior-art-lh27-spring-1003) |
+
+### Level 4: non-English vocal (CC BY 3.0 and CC BY-SA 3.0)
+
+All six tracks come from Jamendo under the licence shown per track. The files outside `source/` are 45 s excerpts from 30 s, re-encoded and therefore modified. Excerpts of CC BY 3.0 tracks remain under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/); excerpts of CC BY-SA 3.0 tracks are shared under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
+
+| Song | Artist | Language and style | Licence | Source |
+|---|---|---|---|---|
+| personne a part moi | Udigrudi | French, indie rock | CC BY 3.0 | [1237273](https://www.jamendo.com/track/1237273) |
+| En tu mente | Loon Attic | Spanish, rock/pop | CC BY-SA 3.0 | [74363](https://www.jamendo.com/track/74363) |
+| CHANTAGEM_EMOCIONAL [Qualidade Alta] | GRUPO SEQUENCIAL | Portuguese, pop/samba | CC BY 3.0 | [1397387](https://www.jamendo.com/track/1397387) |
+| 3376 ft STUF - 日曜日 | SMOKESEMPAI 3376 | Japanese, hip-hop/trap | CC BY-SA 3.0 | [1719037](https://www.jamendo.com/track/1719037) |
+| Icarus Part 2. (이카루스) | NABAN | Korean, heavy metal | CC BY-SA 3.0 | [1548588](https://www.jamendo.com/track/1548588) |
+| Образование (remastered) | Russian Rednecks | Russian, punk / industrial / country | CC BY 3.0 | [1386589](https://www.jamendo.com/track/1386589) |
 
 ## BSD-3-Clause, for STMicroelectronics Font12
 
