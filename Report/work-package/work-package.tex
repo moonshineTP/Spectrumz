@@ -1,0 +1,187 @@
+% Spectrumz: phân rã 4 Use Case, 16 gói công việc và ngân sách tối giản cho 4 thành viên.
+% Dựng từ thư mục này: latexmk -pdf -outdir=build work-package.tex
+\documentclass[a4paper,10pt]{article}
+\input{../common/style}
+\input{../common/team}
+\hypersetup{pdftitle={Spectrumz: phân rã công việc}, pdfauthor={Nhóm \teamname}}
+\usepackage[left=1.55cm,right=1.55cm,top=1.35cm,bottom=1.35cm,headsep=3.2mm]{geometry}
+\usepackage{titlesec}
+
+\titleformat{\section}{\large\bfseries\color{damblue}}{\thesection}{0.55em}{}
+\titlespacing*{\section}{0pt}{1.1ex}{0.45ex}
+\setlength{\parskip}{0.3em}
+\setlength{\intextsep}{4pt}
+\setlength{\textfloatsep}{6pt}
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.3pt}
+\fancyhead[L]{\footnotesize Spectrumz: phân rã Use Case và gói công việc}
+\fancyhead[R]{\footnotesize \thepage/\pageref{LastPage}}
+\captionsetup{skip=4pt}
+
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
+\newcommand{\budgetbox}[2]{%
+  \fcolorbox{damblue!30}{damblue!6}{%
+    \begin{minipage}[c][1.08cm][c]{0.166\textwidth}\centering
+      {\large\bfseries\color{damblue}#1}\\[-1.5pt]{\scriptsize #2}%
+    \end{minipage}}}
+
+\begin{document}
+
+\begin{keybox}[top=6pt,bottom=6pt]
+\begin{minipage}[c]{0.085\textwidth}\includegraphics[width=\linewidth]{damdam-one.png}\end{minipage}\hfill
+\begin{minipage}[c]{0.895\textwidth}
+\spzwordmark[0.050cm]\hfill{\small \coursecode{} \coursename{} · lớp \classcode{} · nhóm \teamname}\\[2pt]
+{\large\bfseries Phân rã 4 Use Case và 16 gói việc}\\[1.5pt]
+{\footnotesize Ngân sách tối giản · Cập nhật \docdate{} · Giảng viên: \lecturer}
+\end{minipage}
+\end{keybox}
+
+\textbf{Nguyên tắc chia việc.} Bốn Use Case chia theo ranh giới dữ liệu và phần cứng; mỗi thành viên chủ một Use Case và bốn gói việc, đúng 25\% khối lượng. Trần toàn dự án:
+
+\begin{center}
+\setlength{\fboxsep}{3pt}%
+\budgetbox{23}{file \texttt{js+core}}\hfill
+\budgetbox{3{,}439}{dòng LOC}\hfill
+\budgetbox{26}{nhánh trần}\hfill
+\budgetbox{42}{test (28+14)}\hfill
+\budgetbox{0}{breadboard}
+\end{center}
+
+\vspace{0pt plus 1fill}
+\section{Sơ đồ phụ thuộc và trần ngân sách}
+Sản phẩm của Use Case trước là đầu vào của Use Case sau; nhờ hai hợp đồng dùng chung, bốn người triển khai song song trên bốn nhánh độc lập (Hình~\ref{fig:wp-dag}).
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}[
+  font=\footnotesize,
+  uc/.style={draw=damblue!75, line width=0.7pt, rounded corners=3pt, fill=damblue!5,
+             text width=3.2cm, minimum height=2.75cm, align=flush left, inner sep=4pt},
+  arr/.style={-{Stealth[length=2.1mm,width=1.5mm]}, line width=0.65pt, draw=damblue},
+  arrd/.style={-{Stealth[length=2.1mm,width=1.5mm]}, line width=0.65pt, draw=damblue!70, dashed},
+  lbl/.style={font=\scriptsize, inner sep=1.2pt}
+]
+  \node[uc] (uc2) at (-7.095, 0) {\textbf{\color{damblue}UC2 · Duy}\\[1pt]
+    \footnotesize Giải mã audio,\\ dò nhịp, Meter,\\ đóng gói \texttt{.spz}.};
+  \node[uc] (uc1) at (-2.365, 0) {\textbf{\color{damblue}UC1 · Hưng}\\[1pt]
+    \footnotesize Dam Dam 2 lớp,\\ 3 Dance, 4 Scene,\\ App, F7/F8.};
+  \node[uc] (uc3) at (2.365, 0) {\textbf{\color{damblue}UC3 · Minh}\\[1pt]
+    \footnotesize Mạch âm thanh,\\ loa; USART1,\\ TIM7/DAC, LCD.};
+  \node[uc] (uc4) at (7.095, 0) {\textbf{\color{damblue}UC4 · Tùng}\\[1pt]
+    \footnotesize Test C--JS, CI;\\ F-measure $\pm 70$~ms;\\ VCP, clock, 240~fps.};
+
+  \draw[arr] (uc2.east) -- node[lbl, above=1pt]{\texttt{.spz}} (uc1.west);
+  \draw[arr] (uc1.east) -- node[lbl, above=1pt]{Link} (uc3.west);
+  \draw[arr] (uc3.east) -- node[lbl, above=1pt]{Loa/LCD} (uc4.west);
+
+  \draw[arrd, rounded corners=3pt] (uc1.south) -- ++(0,-0.95) -| (uc3.south);
+  \node[lbl] at ($(uc1.south)!0.5!(uc3.south)+(0,-1.15)$)
+    {Lõi số nguyên \texttt{show/scene} \& Board ảo};
+  \draw[arrd, rounded corners=3pt] (uc2.south) -- ++(0,-2.55) -| (uc4.south);
+  \node[lbl] at ($(uc2.south)!0.5!(uc4.south)+(0,-2.75)$)
+    {Chuỗi Beat mark \& phổ âm thanh chuẩn (N1)};
+\end{tikzpicture}
+\caption{Chuỗi bàn giao bốn Use Case; nét đứt là hai hợp đồng kiểm chứng song song.}\label{fig:wp-dag}
+\end{figure}
+
+\vspace{0pt plus 1fill}
+Bảng~\ref{tab:uc-budget} khóa trần từng Use Case; nhóm dùng thư viện chuẩn (Web Audio, Web Serial, HAL/FreeRTOS) và nối DuPont trực tiếp, không breadboard.
+
+\begin{table}[H]\centering
+\caption{Bốn Use Case và ngân sách tối giản (số dùng / trần)}\label{tab:uc-budget}
+{\small\renewcommand{\arraystretch}{1.3}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{@{}L{2.8cm}YR{0.95cm}R{1.72cm}R{1.1cm}R{0.95cm}L{2.15cm}@{}}
+\toprule\hrow
+\hd{Use Case} & \hd{Phạm vi} & \hd{File} & \hd{LOC} & \hd{Nhánh} & \hd{Test} & \hd{Đạt}\\\midrule
+\textbf{UC1 · Hoạt họa}\newline {\scriptsize Phạm Gia Hưng\newline 20230036} &
+Dam Dam 2 lớp, 3 Dance, 4 Scene, App, Board ảo, F7 nút \texttt{PA0}, F8 Gyro \texttt{SPI5}. &
+6 & 920 & 5 & 6 & N4 $\ge 6$ Flip/s;\newline khớp 4 Scene\\
+\srow \textbf{UC2 · File .spz}\newline {\scriptsize Nguyễn Khắc Duy\newline 202400100} &
+PCM 22.05~kHz mono, dò nhịp 44.1~kHz, ước lượng Meter, đóng gói \texttt{SPZ1}, xuất WAV. &
+3 & 540 & 5 & 6 & N1 $F \ge 0.80$;\newline \texttt{.spz} toàn vẹn\\
+\textbf{UC3 · Mạch}\newline {\scriptsize Dương Thanh Minh\newline 20230047} &
+PAM8403\unverified{} nối thẳng/lọc RC chưa chốt; USART1 DMA, Credit 64~KB CCM, TIM7/DAC, nền LCD/FreeRTOS. &
+6 & 820 & 5 & 6 & N5 một cáp USB;\newline N6 3.0--3.5~s\\
+\srow \textbf{UC4 · Kiểm thử}\newline {\scriptsize Phạm Lâm Tùng\newline 20235867} &
+Test C--JS và CI; F-measure $\pm 70$~ms; đo VCP, trôi clock, tải 10 phút; quay 240~fps. &
+3\textsuperscript{*} & 280\textsuperscript{*} & 5 & 6 & N2 0 Underrun;\newline N3 $\pm 40$~ms\\\midrule
+\textbf{Thực tế đo trên nhánh} &
+Đo bằng \texttt{wc -l App/js/* Src/core/*}; tổng 28 test Node + 14 ca C. &
+\textbf{23} & \textbf{3{,}439} & \textbf{21/26} & \textbf{42} & \textbf{0 breadboard}\\
+\bottomrule
+\end{tabularx}}\par\vspace{2pt}
+\parbox{\textwidth}{\raggedright\scriptsize \textsuperscript{*}File/LOC của UC4 gồm mô-đun chấm nhịp, cấu hình CI, kịch bản giả lập; tệp test ngoài trần 20 file; trần nhánh tính cả \texttt{main}.\par}
+\end{table}
+
+\vspace{0pt plus 1fill}
+\noindent{\setlength{\fboxsep}{7pt}\colorbox{damblue!5}{\parbox{\dimexpr\textwidth-2\fboxsep\relax}{\footnotesize
+\textbf{Mã nghiệm thu.} N1 F-measure $\ge 0.80$ trong $\pm 70$~ms; N2 0 Underrun trong 10 phút; N3 Flip $j = 0$ lệch tiếng trong $\pm 40$~ms; N4 $\ge 6$ Flip/s; N5 một cáp USB; N6 tiếng ra sau 3.0--3.5~s.}}\par}
+
+\newpage
+\section{Phân rã 16 gói công việc}
+Mỗi Use Case tách thành bốn gói việc (Work Package) trên nhánh \texttt{wp/*}, có đầu ra kiểm đếm được và điều kiện nghiệm thu riêng (Bảng~\ref{tab:wbs}).
+
+\begin{table}[H]\centering
+\caption{16 gói việc, 4 gói mỗi thành viên (25\% khối lượng)}\label{tab:wbs}
+{\footnotesize\renewcommand{\arraystretch}{1.04}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{@{}L{0.78cm}YL{3.65cm}L{3.8cm}@{}}
+\toprule\hrow
+\hd{Mã} & \hd{Nội dung gói việc} & \hd{Đầu ra} & \hd{Nghiệm thu}\\\midrule
+\rowcolor{damblue!13}\multicolumn{4}{@{}l@{}}{\textbf{UC1 · Hoạt họa \& App}\hspace{1.2em}\textbf{Phạm Gia Hưng} · 20230036}\\
+\texttt{WP1.1} & Pixel-art Dam Dam 2 lớp, khóa cổ 14 hàng, Palette 8 màu. &
+\texttt{Src/art/damdam.h},\newline \texttt{App/style.css} & Không hở cổ khi lệch $\pm 4$~px; màu CSS khớp C.\\
+\srow \texttt{WP1.2} & Ba điệu Dance số nguyên (\emph{Vô Tư} 2/4, \emph{Du Dương} 3/4, \emph{Hào Hứng} 4/4); luật lật sàn $f = 6$~Hz. &
+\texttt{Src/core/show.c},\newline \texttt{App/js/show.js} & N4: 6--9 Flip/s ở $B \le 180$; $j = 0$ trùng đầu nhịp.\\
+\texttt{WP1.3} & Máy trạng thái 4 Scene (\texttt{Begin}, \texttt{Ready}, \texttt{Hole}, \texttt{Dance}) đồng bộ hai phía. &
+\texttt{Src/core/scene.c},\newline \texttt{App/index.html} & Chu kỳ nghỉ 30~s khép kín; vòng nạp 3~s đơn điệu.\\
+\srow \texttt{WP1.4} & Giao diện App, Board ảo AudioWorklet, Pages; F7 nút \texttt{USER} \texttt{PA0} đổi Dance và F8 Gyro \texttt{SPI5} nghiêng mèo (tích phân suy giảm + deadzone). &
+\texttt{App/js/main.js},\newline \texttt{board-mock.js},\newline \texttt{Src/port/board/} & App chạy Chrome; F7 20/20 ($\le 100$~ms); F8 0 trôi 60~s.\\\midrule
+\rowcolor{damblue!13}\multicolumn{4}{@{}l@{}}{\textbf{UC2 · File Spectrumz}\hspace{1.2em}\textbf{Nguyễn Khắc Duy} · 202400100}\\
+\texttt{WP2.1} & Giải mã mp3, wav, flac, ogg, m4a về PCM 22.05~kHz mono 16 bit. &
+\texttt{App/js/convert.js}\newline (decodeMono, toS16) & Đọc đủ 5 định dạng; không tràn \texttt{int16}.\\
+\srow \texttt{WP2.2} & Nhân đôi mẫu lên 44.1~kHz cho bộ dò nhịp; rải lưới Beat mark kèm mốc đóng bài. &
+\texttt{App/js/convert.js}\newline (detectTempo, beatGrid) & Sai số làm tròn không tích lũy; nhịp cuối đủ chu kỳ.\\
+\texttt{WP2.3} & Lọc bass biquad $< 200$~Hz; ước lượng Meter/Downbeat từ trọng âm. &
+\texttt{App/js/meter.js}\newline (bassAccents, estimateMeter) & Nhận đúng 2/4, 3/4, 4/4 trên bài bass rõ.\\
+\srow \texttt{WP2.4} & Đóng gói, đọc file \texttt{SPZ1}; xuất WAV và Beat mark cho bản PC. &
+\texttt{App/js/spz.js}\newline (buildSpz, parseSpz, toWav) & Ghi--đọc bảo toàn header, nhịp và PCM.\\\midrule
+\rowcolor{damblue!13}\multicolumn{4}{@{}l@{}}{\textbf{UC3 · Mạch \& Vật lý}\hspace{1.2em}\textbf{Dương Thanh Minh} · 20230047}\\
+\texttt{WP3.1} & Mạch âm thanh chưa chốt (dự kiến PAM8403\unverified{} nối thẳng hay lọc RC sẽ chốt sau khi đo bàn thử): PA5 ở P2-21, nguồn 5~V $< 100$~mA (UM1670 §7.4); nếu vượt thì giới hạn âm lượng hoặc cấp nguồn rời và sửa N5. &
+Sơ đồ đấu nối;\newline cụm kit + ampli + loa & Dòng chân 5~V $< 100$~mA hoặc cấp nguồn rời.\\
+\srow \texttt{WP3.2} & USART1 (\texttt{PA9/PA10}) nhận DMA vòng 921{,}600 baud, tách khung CRC-16, đệm 64~KB CCM, cấp Credit mỗi 20~ms. &
+\texttt{Src/core/link.c},\newline \texttt{Src/port/board/} & $w - r \le C$ giữ vững; nhịp gửi không tràn cổng VCP.\\
+\texttt{WP3.3} & TIM7 kích \texttt{DAC\_OUT2} (\texttt{PA5}) qua DMA vòng $2H = 512$ mẫu; chờ khởi phát 3~s. &
+Ngắt DMA âm thanh trong\newline \texttt{Src/port/board/} & Đo thời gian ISR bằng DWT (hạn 11.6~ms); tiếng ra 3.0--3.5~s (N6).\\
+\srow \texttt{WP3.4} & Nền LCD ILI9341 trên FreeRTOS CMSIS-OS2 và cấu hình sẵn \texttt{PA0}/\texttt{SPI5} trong CubeMX cho UC1. &
+Luồng GUI và cấu hình\newline \texttt{Src/port/board/},\newline \texttt{Src/port/pc/} & Màn hình chạy trên FreeRTOS; biên dịch 0 cảnh báo.\\\midrule
+\rowcolor{damblue!13}\multicolumn{4}{@{}l@{}}{\textbf{UC4 · Kiểm thử \& Đo}\hspace{1.2em}\textbf{Phạm Lâm Tùng} · 20235867}\\
+\texttt{WP4.1} & Bộ unit test: CRC-16, nhiễu \texttt{0xA5}, bất biến Credit, 1{,}000 mã băm khung C--JS. &
+\texttt{Src/tests/}, \texttt{App/tests/},\newline \texttt{.github/workflows/}\newline \texttt{build.yml} & 28 test Node + 14 ca C qua; 3 job CI Windows, ARM, Node xanh.\\
+\srow \texttt{WP4.2} & Phân tích Nyquist 11.025~kHz và SNR DAC 12 bit ($\approx 74$~dB); chấm F-measure trên bộ bài chuẩn. &
+\texttt{App/js/check.js};\newline bảng điểm N1 & F-measure $\ge 0.80$ trong $\pm 70$~ms (N1).\\
+\texttt{WP4.3} & Đo thực bàn thử: thông lượng VCP, trôi clock sau 60~s, dòng chân 5~V mạch ampli (dự kiến PAM8403\unverified), phát liên tục 10 phút. &
+Nhật ký đo\newline (\texttt{STATUS}, đồng hồ Host, dòng 5~V) & $\ge 52.9$~KB/s; trôi $< 200$~ppm; dòng 5~V $< 100$~mA; 0 Underrun (N2).\\
+\srow \texttt{WP4.4} & Quay 240 khung/s thu tiếng loa và LCD trên bài nhịp gõ; đo lệch pha hình--tiếng. &
+Băng đo 240~fps;\newline mục Kết quả trong \texttt{README.md} & Tiếng trống và Flip $j = 0$ lệch trong $\pm 40$~ms (N3).\\
+\bottomrule
+\end{tabularx}}
+\end{table}
+
+\section{Vấn đáp và bọc lót chéo}
+Mỗi thành viên trả lời câu hỏi thuộc Use Case mình và bọc lót một Use Case liền kề (Bảng~\ref{tab:viva}).
+
+\begin{table}[H]\centering
+\caption{Phân vai vấn đáp tại phòng 803-B1 và cặp bọc lót chéo}\label{tab:viva}
+{\small\renewcommand{\arraystretch}{1.04}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{@{}L{3.25cm}YL{3.25cm}L{3.0cm}@{}}
+\toprule\hrow
+\hd{Thành viên} & \hd{Câu hỏi chính} & \hd{Bằng chứng} & \hd{Bọc lót}\\\midrule
+\textbf{Phạm Gia Hưng}\newline {\scriptsize UC1} & Luật lật khung số nguyên $k, j$; khóa cổ 14 hàng; 4 Scene; Board ảo; F7 nút \texttt{PA0} đổi Dance; F8 Gyro \texttt{SPI5} tích phân suy giảm + deadzone. & \texttt{Src/core/show.c}, \texttt{scene.c};\newline demo App \& kit. & Nguyễn Khắc Duy\newline (nhịp $\to$ hình)\\
+\srow \textbf{Nguyễn Khắc Duy}\newline {\scriptsize UC2} & Vì sao 22.05~kHz mono rồi nhân đôi 44.1~kHz khi dò nhịp; cấu trúc \texttt{SPZ1}; lọc bass $< 200$~Hz tìm Meter. & \texttt{App/js/convert.js}, \texttt{spz.js}, \texttt{meter.js};\newline file \texttt{.spz}. & Phạm Lâm Tùng\newline (phổ \& F-measure)\\
+\textbf{Dương Thanh Minh}\newline {\scriptsize UC3} & TIM7, DAC PA5 (P2-21) + mạch ampli (dự kiến PAM8403\unverified); USART1 DMA, đệm 64~KB CCM, luật Credit; nền LCD/FreeRTOS. & Kit thật, sơ đồ chân;\newline \texttt{Src/core/link.c}, \texttt{Src/port/board/}. & Phạm Gia Hưng\newline (giao thức Link)\\
+\srow \textbf{Phạm Lâm Tùng}\newline {\scriptsize UC4} & Vì sao JS khớp C (1{,}000 mã băm khung); SNR 74~dB của DAC 12 bit; quy trình đo VCP, 0 Underrun, 240~fps. & \texttt{parity.test.mjs}, \texttt{check.js};\newline kịch bản đo N1--N6. & Dương Thanh Minh\newline (đo ngoại vi thực)\\
+\bottomrule
+\end{tabularx}}
+\end{table}
+
+\end{document}

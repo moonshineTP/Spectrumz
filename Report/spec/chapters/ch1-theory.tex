@@ -1,35 +1,35 @@
 % Chương 1: Lý thuyết. Cung cấp: luật lấy mẫu, băng thông Link, luật Credit, luật pha nhịp, CRC.
 \chapter{Lý thuyết}
-Sáu cơ chế dưới đây gánh toàn bộ Spectrumz. Mỗi mục nêu một luật, rồi một con số mà các chương sau dùng lại. Phần nhúng đi theo đúng các chương 3 đến 6 của học phần \cite{it4210:ch3,it4210:ch4,it4210:ch5,it4210:ch6}.
+Để phát âm thanh liên tục và lật khung hình đúng nhịp chỉ qua một sợi cáp UART, hệ thống phải giữ đồng thời ba ràng buộc: đường truyền nhanh hơn tốc độ tiêu thụ mẫu, bộ đệm không tràn khi đồng hồ hai bên lệch nhau, và mỗi cú nhún bám sát mẫu đang phát ra loa. Chương này trình bày bảy cơ sở lý thuyết và ngoại vi chi phối các ràng buộc đó, từ lấy mẫu âm thanh, DAC--DMA, UART đến FreeRTOS và TouchGFX \cite{it4210:ch3,it4210:ch4,it4210:ch5,it4210:ch6}.
 
 \section{Âm thanh số: lấy mẫu và lượng tử hóa}
-Một tín hiệu chỉ chứa tần số dưới $f_s/2$ được khôi phục trọn vẹn từ các mẫu lấy cách nhau $1/f_s$. Spectrumz chọn $f_s = 22{,}050$~Hz, nên dải tiếng giữ được lên tới 11{,}025~Hz, đủ cho tiếng bass, giọng hát và giai điệu, chỉ mất quãng cao nhất của tiếng cymbal. Mỗi mẫu 16 bit một kênh chiếm 2 byte, vậy dòng PCM cần
+Một tín hiệu chỉ chứa tần số dưới $f_s/2$ sẽ khôi phục trọn vẹn từ các mẫu cách nhau $1/f_s$. Spectrumz chọn $f_s = 22{,}050$~Hz. Dải tiếng giữ được lên tới 11{,}025~Hz: đủ cho tiếng bass, giọng hát và giai điệu, chỉ mất quãng cao nhất của tiếng cymbal. Mỗi mẫu 16 bit một kênh chiếm 2 byte, vậy dòng PCM cần
 \[ R_{\text{PCM}} = 2 f_s = 44{,}100 \text{ B/s}. \]
-DAC của STM32F429 có 12 bit, nên Board bỏ 4 bit thấp của mỗi mẫu. Mẫu có dấu $v \in [-32768, 32767]$ thành mã không dấu $d = (v + 32768) \gg 4$, và điện áp ra là $U = d \cdot U_{\text{ref}}/4096$ theo công thức DAC của bài giảng \cite[tr.~6--11]{it4210:ch5}. Tỉ số tín hiệu trên nhiễu lượng tử của $N$ bit xấp xỉ $6.02N + 1.76$~dB, nên 12 bit cho khoảng 74~dB. Con số này vượt xa tạp âm của một ampli nhỏ và loa thụ động, nên 12 bit đã đủ cho chuỗi loa của Spectrumz.
+DAC của STM32F429 có 12 bit. Board bỏ 4 bit thấp của mỗi mẫu: mẫu có dấu $v \in [-32768, 32767]$ thành mã không dấu $d = (v + 32768) \gg 4$, và điện áp ra là $U = d \cdot U_{\text{ref}}/4096$ theo công thức DAC của bài giảng \cite[tr.~6--11]{it4210:ch5}. Tỉ số tín hiệu trên nhiễu lượng tử của $N$ bit xấp xỉ $6.02N + 1.76$~dB, tức khoảng 74~dB với 12 bit. Mức này vượt xa tạp âm của một ampli nhỏ và loa thụ động, đủ cho chuỗi loa của Spectrumz.
 
 \section{Timer, DAC và DMA vòng}
-Một bộ định thời cơ bản phát sự kiện cập nhật đều đặn, và sự kiện ấy kích DAC chuyển đổi một mẫu. Với tần số xung timer $f_{\text{TIM}}$, hệ số chia $P$ và chu kỳ $A$,
+Một bộ định thời cơ bản phát sự kiện cập nhật đều đặn để kích DAC chuyển đổi từng mẫu. Với tần số xung timer $f_{\text{TIM}}$, hệ số chia $P$ và chu kỳ $A$,
 \[ f_s' = \frac{f_{\text{TIM}}}{(P+1)(A+1)}, \qquad A + 1 = \operatorname{round}\!\left(\frac{f_{\text{TIM}}}{f_s}\right) \text{ khi } P = 0. \]
-Phép làm tròn để lại sai số tần số dưới $1/(2(A+1))$, cỡ $10^{-4}$, tức chưa tới 30~ms trên một bài dài 4 phút.
+Trên STM32F429 ở xung APB1 timer $f_{\text{TIM}} = 90$~MHz, $A + 1 = 4{,}082$. Phép làm tròn để lại sai số tần số dưới $1/(2(A+1)) \approx 1.2 \times 10^{-4}$, tức chưa tới 30~ms trên một bài dài 4 phút.
 
 DMA ở chế độ vòng đọc mãi một bộ đệm $2H$ mẫu, không cần CPU \cite[tr.~26--28]{it4210:ch5}. HAL gọi hàm callback nửa đầu khi DMA vừa đọc xong nửa đầu, và callback đầy khi xong nửa sau. Mỗi callback chép $H$ mẫu mới vào đúng nửa vừa được đọc, trong khi DMA đọc nửa kia. Hạn chót của mỗi callback vì thế là $H/f_s$, tức 11.6~ms khi $H = 256$. CPU chỉ chạm vào âm thanh mỗi $H$ mẫu một lần thay vì $f_s$ lần mỗi giây.
 
 \section{UART và băng thông của Link}\label{sec:uart}
-Link là UART không đồng bộ 8N1, nên mỗi byte đi kèm một bit start và một bit stop, tức 10 bit trên dây \cite{it4210:ch4}. Ở 921{,}600 baud, Link chở tối đa $R_L = 92{,}160$ B/s. Một khung PCM mang 1{,}024 byte dữ liệu trong 1{,}030 byte trên dây, nên hiệu suất khung là $\eta = 99.4\%$ và
+Link là UART không đồng bộ 8N1. Mỗi byte đi kèm một bit start và một bit stop, tức 10 bit trên dây \cite{it4210:ch4}. Ở 921{,}600 baud, Link chở tối đa $R_L = 92{,}160$ B/s. Một khung PCM mang 1{,}024 byte dữ liệu trong 1{,}030 byte trên dây, cho hiệu suất khung $\eta = 99.4\%$, thông lượng hữu ích $\eta R_L \approx 91{,}600$ B/s và
 \[ \frac{\eta R_L}{R_{\text{PCM}}} = \frac{0.994 \times 92{,}160}{44{,}100} \approx 2.08. \]
 Link chở bài hát nhanh gấp đôi tốc độ phát. Phần dư ấy gánh khung BEATS, STATUS và những lần tab Chrome khựng lại. Stereo hoặc 44.1~kHz cần 176{,}400 B/s, gần gấp đôi $R_L$, và đó là lý do file Spectrumz là 22.05~kHz một kênh.
 
 \section{Điều khiển luồng bằng Credit}\label{sec:credit}
-UART không có điều khiển luồng, nên Board tự cấp phép cho App. Gọi $w$ là số mẫu Board đã nhận, $r$ là số mẫu đã phát, $s$ là số byte PCM App đã gửi, cả ba tính từ lúc bắt đầu bài, và $T$ là số mẫu của cả bài. Board báo Credit
+UART không có điều khiển luồng, nên Board tự cấp phép cho App. Gọi $w$ là số mẫu Board đã nhận vào Playout buffer, $r$ là số mẫu đã rời Playout buffer sang đệm DMA, $s$ là số byte PCM App đã gửi, cả ba tính từ lúc bắt đầu bài, và $T$ là số mẫu của cả bài. Board báo Credit
 \[ K = \min\bigl(2(r + C),\; 2T\bigr), \]
-còn App chỉ gửi một khung khi $s + \text{len} \le K$. Từ đó $w \le s/2 \le r + C$, tức $w - r \le C$: Playout buffer \textbf{không bao giờ tràn}, dù STATUS đến muộn hay mất. $K$ chỉ tăng theo $r$, nên một STATUS bị mất chỉ làm App chờ thêm 20~ms tới STATUS kế tiếp \cite{spz:protocol}.
+còn App chỉ gửi một khung khi $s + \text{len} \le K$. Từ đó $w \le s/2 \le r + C$, tức $w - r \le C$: Playout buffer \textbf{không bao giờ tràn}, dù STATUS đến muộn hay mất. $K$ chỉ tăng theo $r$, nên một STATUS bị mất chỉ làm App chờ thêm 20~ms tới STATUS kế tiếp.
 
 Nhờ cách cấp phép này, Board trở thành bên kéo dữ liệu. Đồng hồ của DAC quyết định $r$, còn App chạy theo. Vì vậy đồng hồ của máy tính và của Board lệch nhau bao nhiêu cũng không dồn lại trong đệm. Độ sâu $C/f_s$ là một đánh đổi. Đệm càng sâu thì càng chịu được lâu tab khựng, nhưng tiếng ra càng muộn sau khi bấm Play. Với $C = 32{,}768$ mẫu, con số là 1.49~s.
 
 \section{Pha nhịp và luật lật khung}\label{sec:flip}
-Board không tìm nhịp. Nó tra Play position $n$ trong Beat map, tìm hai Beat mark bao quanh $b_i \le n < b_{i+1}$, rồi gọi $\text{span} = b_{i+1} - b_i$ là độ dài nhịp tính bằng mẫu và $\text{into} = n - b_i$. Pha nhịp và hai chỉ số của Flip là
+Board không tìm nhịp. Nó tra Play position $n = r - 2H + d$ (với $d = (2H - \text{NDTR}) \bmod H$ là số mẫu DMA đã đọc trong nửa đệm hiện tại) trong Beat map, tìm hai Beat mark bao quanh $b_i \le n < b_{i+1}$. Gọi $\text{span} = b_{i+1} - b_i$ là độ dài nhịp tính bằng mẫu và $\text{into} = n - b_i$. Pha nhịp và hai chỉ số của Flip là
 \[ \varphi = \frac{\text{into}}{\text{span}}, \qquad k = \left\lceil \frac{f\cdot\text{span}}{f_s} \right\rceil, \qquad j = \left\lfloor \frac{\text{into}\cdot k}{\text{span}} \right\rfloor = \lfloor \varphi k \rfloor. \]
-Khi tempo không đổi, $\text{span} = 60 f_s/B$, nên $k = \lceil 60f/B \rceil$, đúng công thức của bản v1.7. Flip thứ $j$ rơi đúng lúc $\varphi = j/k$, và Flip $j = 0$ trùng đầu nhịp, nên cú nhún luôn khớp tiếng trống. Tốc độ lật là $R_{\text{Flip}} = kB/60$ Flip mỗi giây. Từ $60f/B \le k < 60f/B + 1$ suy ra
+Khi tempo không đổi, $\text{span} = 60 f_s/B$, cho $k = \lceil 60f/B \rceil$. Flip thứ $j$ rơi đúng lúc $\varphi = j/k$, và Flip $j = 0$ trùng đầu nhịp, nên cú nhún luôn khớp tiếng trống. Tốc độ lật là $R_{\text{Flip}} = kB/60$ Flip mỗi giây. Từ $60f/B \le k < 60f/B + 1$ suy ra
 \[ f \le R_{\text{Flip}} < f + B/60, \]
 nên với $f = 6$~Hz và $B \le 180$ nhịp mỗi phút, Dam Dam đổi khung từ 6 tới dưới 9 lần mỗi giây. Lõi tính $k$ và $j$ hoàn toàn bằng số nguyên, nên Board, bản giả lập trên PC và bản xem trước trong App ra đúng cùng một khung hình. Play position chỉ đếm mẫu đã thật sự phát. Khi Underrun xảy ra, $n$ đứng yên và Dam Dam đứng chờ cùng tiếng nhạc.
 

@@ -28,10 +28,9 @@ Hai nửa chia việc theo một luật dễ nhớ: **việc nào phải xong đ
 | Tài liệu | Dài | Khi nào đọc |
 |---|---|---|
 | [`ledger/ledger.md`](ledger/ledger.md) (bản PDF: `ledger/ledger.pdf`) | 1 trang | **Đọc đầu tiên** nếu sắp vấn đáp: đường dẫn, số liệu, câu hỏi khó kèm trả lời |
+| [`work-package/work-package.pdf`](work-package/work-package.pdf) | 2 trang | Phân rã 4 Use Case thành 16 gói công việc, trần ngân sách tối giản và phân vai trả lời vấn đáp |
 | [`report/report.pdf`](report/report.pdf) | 4 trang | Muốn hiểu cả hệ thống trong 10 phút; trang cuối chính là sổ tra cứu |
 | [`spec/spec.pdf`](spec/spec.pdf) | 12 trang | Cần lý do và công thức đầy đủ, đi theo đúng thứ tự lý thuyết, phân tích, thiết kế, hiện thực, kiểm thử, triển khai |
-
-Bản tiền khả thi cũ (Dam Dam v1.7, chiếc loa USB tự tìm nhịp) nằm ở `prefeasibility/`. Spectrumz nối tiếp nó: bản đặc tả giải thích cái gì được giữ và cái gì đổi.
 
 ## Năm ý cần nắm trước khi đọc mã
 
