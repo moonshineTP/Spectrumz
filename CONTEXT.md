@@ -1,6 +1,6 @@
 ---
 title: Spectrumz context
-updated: 28-12-2026
+updated: 29-12-2026
 tags: [spectrumz, glossary]
 ---
 
@@ -100,8 +100,12 @@ The pixel-art cat the Board draws on its LCD.
 _Avoid_: mascot, pet, sprite, mèo
 
 **Palette**:
-The fixed set of colors, baked into the firmware, that every Dam Dam frame uses.
+The fixed set of colors, baked into the firmware, that every Dam Dam frame uses. It holds the Theme plus Dam Dam's own tones.
 _Avoid_: dải màu, color range
+
+**Theme**:
+The eight UI colours, ranked by screen share, that the Board's screens and the App share: Espresso, Mocha, Snow, Sand, Stone, Ash, Ink and Holly (the Downbeat red).
+_Avoid_: colour scheme, skin, bảng màu
 
 **Flip** (lật khung):
 One change of Dam Dam's frame, timed by Beat phase.

@@ -1,6 +1,6 @@
 ---
 title: Link protocol and Spectrumz file
-updated: 28-12-2026
+updated: 29-12-2026
 tags: [spectrumz, protocol, link]
 ---
 
@@ -75,6 +75,16 @@ sequenceDiagram
 ```
 
 **Credit** is cumulative: the total PCM bytes, counted from START, that the Board can hold right now. A lost STATUS costs nothing, because the next one carries a newer Credit. The **Play position** counts only samples actually sounded, so an Underrun pauses it and Beat phase stays locked to the sound.
+
+## Liveness
+
+The App sends HELLO whenever 1 s passes without it sending any frame: while idle, after the last PCM, and after done. HELLO never changes the Board's state, except that it takes the Board from its Begin screen to Ready. Each HELLO gets a HELLO_ACK.
+
+| Side | Silent for | Then |
+|---|---|---|
+| Board, idle or loading | 3 s with no valid frame | drops any stream and shows Begin |
+| Board, playing | 3 s with no valid frame | plays out the Playout buffer, then shows Begin |
+| App, connected | 3 s with no HELLO_ACK or STATUS | shows Begin with "mất kết nối Board" |
 
 ## Lost PCM frame
 
