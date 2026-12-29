@@ -22,5 +22,7 @@ __pycache__/
 Thumbs.db
 .DS_Store
 
-# Local test songs; some are commercial recordings
-samples/
+# Test samples are public, except the commercial recordings of levels 3 and 4
+!Samples/scripts/
+Samples/L3-vpop/*/
+Samples/L4-jpop/*/
