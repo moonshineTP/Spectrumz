@@ -40,10 +40,10 @@ The green LED lights on every beat of a Dance, where the metronome would click. 
 
 | Input | In Dance | Elsewhere |
 |---|---|---|
-| **USER button** (`PA0`, feature F7) | held for 1 s it stops the metronome and the cat; the next press, however short, plays on from the same beat. A shorter touch of a running song changes nothing | nothing |
+| **USER button** (`PA0`, feature F7) | one press stops the metronome and the cat at once, the next one plays on from the same beat; how long the button stays down makes no difference | nothing |
 | **Tilt** (gyroscope on `SPI5`, feature F8): turn the kit like a steering wheel | the cat leans the same way, up to 30°; past 20° it is startled | nothing |
 
-When the held button stops the song, Dam Dam comes stiffly down to the ground at once, and 0.2 s later it glares. On the final Board an empty Playout buffer does the same after 1.0 s.
+A song that stands still for 1.0 s brings Dam Dam stiffly down to the ground, and from 1.2 s it glares. Here only a pause can cause that; on the final Board an empty Playout buffer can as well.
 
 Let the kit rest for one second after start-up: that second gives the gyroscope its zero. If the kit moves meanwhile, the second starts again. A gyroscope knows how fast the kit turns, not how far, so the angle leaks back to upright within a few seconds.
 
@@ -93,10 +93,10 @@ Earlier runs on the same kit still stand for what has not changed since:
 | Tilt after 69 s at rest (F8), 29-12-2026 21:37 | no drift | 0.000° at most |
 | Tilt to both sides, by hand, 30-12-2026 01:45 to 01:50 | | from 30° right to 16° left; the user saw nothing wrong |
 | Tilt to the panel (F8) | 100 ms | 56 ms at worst when nudged; 168 ms once while turning to 30°. So the limit is not shown to hold; the user saw the delay and accepted it. The clock may have run on after the lean had come back before a frame took it, and it now stops there |
-| N4 in use: 48 songs in a row, 576 s, with tilts of up to 30° and two pauses, 30-12-2026 01:55, commit `f7e77b9` | at least 6 | 6.000 at 90 and 120 BPM, 6.667 at 100; 0 of 3,584 Flips missed |
-| USER button under its first rule, a press to pause, same run | 100 ms | 4 presses, 2 pauses, 2 resumes; 21 ms at worst |
+| N4 in use, 30-12-2026 01:55, commit `f7e77b9`: 48 songs in a row, 576 s, with tilts of up to 30° and two pauses | at least 6 | 6.000 at 90 and 120 BPM, 6.667 at 100; 0 of 3,584 Flips missed |
+| USER button, by hand, same run | 100 ms | 4 presses, 2 pauses, 2 resumes; 21 ms at worst |
 
-In Renode, with this rule of the button: 10 holds made 10 pauses, 10 presses made 10 resumes, 10 touches of up to 0.95 s changed nothing, and a press in Begin did nothing. The slowest answer came 53 ms after the hold's 1 s or the press's first contact, and no Flip was missed. The cat fell and glared as described. Still to do by hand on the kit: the same holds, presses and touches of USER.
+In Renode, 30-12-2026 02:39 +07: a press in Begin does nothing; in Dance 20 presses with bouncing edges made 10 pauses and 10 resumes, each within 21 ms of the first contact, and holding the button changed nothing. The cat glared between 1.20 s and 1.24 s after the press. Still to do by hand on the kit: 20 presses of USER on this image.
 
 `demo_stats` in `main.c` holds these numbers; `build.py` prints its address. Read it while the demo runs:
 

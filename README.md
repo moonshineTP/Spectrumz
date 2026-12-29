@@ -37,7 +37,7 @@
 2. **Kết nối và phát qua một cáp:** Lọc cổng ST-LINK mã nhà cung cấp `0x0483` qua Web Serial, bắt tay bằng `HELLO` và `HELLO_ACK`, phát luồng theo Credit với thời gian chờ nạp `3 s` tương đương `66,150` mẫu im lặng trên đồng hồ DAC.
 3. **Điệu nhảy khóa theo trường canh:** một ô nhịp có `M` phách thì Dam Dam đi qua đúng `M` nút tư thế, tới nút nào đúng phách nấy, giữa hai nút là đường cong Bézier. **Vô Tư** cho `2/4` lắc đầu hai bên; **Du Dương** cho `3/4` lượn như sóng; **Hào Hứng** cho `4/4` nảy mỗi phách. Nhịp lạ ghép từ nhóm 2 và 3 phách: `5/4 = 3+2`, `6/8 = 3+3`, `7/8 = 2+2+3`.
 4. **Board ảo và chấm bám nhịp:** Mô phỏng trọn giao thức ngay trên trình duyệt khi không có phần cứng, tích hợp công cụ tính F-measure trong cửa sổ `±70 ms`.
-5. **Tương tác trực tiếp trên kit:** Nút nhấn `USER` tại `PA0` (`F7`) giữ `1 s` thì dừng bài, nhấn một lần thì phát tiếp đúng chỗ cũ, chạm ngắn khi đang phát không đổi gì: `10` lần giữ cho `10` lần dừng, `10` lần nhấn cho `10` lần phát tiếp, Board đáp lại trong `100 ms`; bài vừa dừng thì mèo rơi xuống đất, `0.2 s` sau thì lườm; cảm biến Gyroscope `L3GD20`/`I3G4250D` trên `SPI5` (`F8`) dùng bộ tích phân suy giảm kèm vùng chết để nghiêng thân mèo theo chiều nghiêng trái/phải của kit, phản hồi không quá `100 ms` và không trôi quá ngưỡng khi đặt yên `60 s`.
+5. **Tương tác trực tiếp trên kit:** Nút nhấn `USER` tại `PA0` (`F7`) tạm dừng bài, nhấn lần nữa thì phát tiếp đúng chỗ cũ: `20` lần nhấn cho `10` lần dừng và `10` lần phát tiếp, mỗi lần không quá `100 ms`; nhạc đứng từ `1.2 s` trở lên thì mèo sững lại và lườm; cảm biến Gyroscope `L3GD20`/`I3G4250D` trên `SPI5` (`F8`) dùng bộ tích phân suy giảm kèm vùng chết để nghiêng thân mèo theo chiều nghiêng trái/phải của kit, phản hồi không quá `100 ms` và không trôi quá ngưỡng khi đặt yên `60 s`.
 
 Minh họa một ô nhịp **Hào Hứng** với `M = 4`, 3 Flip mỗi nhịp và chấm đỏ đánh dấu Downbeat:
 
@@ -52,10 +52,10 @@ Minh họa một ô nhịp **Hào Hứng** với `M = 4`, 3 Flip mỗi nhịp v�
 
 | STT | Họ tên | MSSV | Use Case chủ trì và phạm vi công việc |
 |---:|---|---|---|
-| 1 | Phạm Gia Hưng | `20230036` | **UC1: Hoạt họa Dam Dam, App và Tương tác kit**, `WP1.1–WP1.4`: thiết kế pixel-art 2 lớp và bảng màu Theme 8 sắc; biên đạo Dance số nguyên cho Meter 2 tới 7, mỗi phách một nút, với $f = 6\text{ Hz}$; máy trạng thái 4 Scene gồm `Begin`, `Ready`, `Hole`, `Dance`; giao diện App, Board ảo AudioWorklet, GitHub Pages; chức năng `F7` nút `USER` `PA0` giữ `1 s` để dừng, nhấn để phát tiếp và `F8` Gyro `SPI5` nghiêng mèo |
+| 1 | Phạm Gia Hưng | `20230036` | **UC1: Hoạt họa Dam Dam, App và Tương tác kit**, `WP1.1–WP1.4`: thiết kế pixel-art 2 lớp và bảng màu Theme 8 sắc; biên đạo Dance số nguyên cho Meter 2 tới 7, mỗi phách một nút, với $f = 6\text{ Hz}$; máy trạng thái 4 Scene gồm `Begin`, `Ready`, `Hole`, `Dance`; giao diện App, Board ảo AudioWorklet, GitHub Pages; chức năng `F7` nút `USER` `PA0` tạm dừng/phát tiếp và `F8` Gyro `SPI5` nghiêng mèo |
 | 2 | Nguyễn Khắc Duy | `202400100` | **UC2: Xử lý file Spectrumz**, `WP2.1–WP2.4`: giải mã âm thanh sang PCM `22.05 kHz` mono 16-bit; nhân đôi `44.1 kHz` để phân tích nhịp và tạo lưới Beat mark; lọc dải trầm dưới `200 Hz` ước lượng Meter và Downbeat; đóng gói nhị phân `SPZ1` sang `.spz` và xuất WAV |
 | 3 | Dương Thanh Minh | `20230047` | **UC3: Phần cứng và Firmware**, `WP3.1–WP3.4`: đấu nối mạch âm thanh sau chân `P2-21` `PA5`, dự kiến module `PAM8403` chưa xác nhận, chốt nối thẳng hay lọc RC sau đo bàn thử theo giới hạn `100 mA` chân `5V`; lập trình `USART1` DMA vòng và Credit `64 KB` CCM; `TIM7` kích `DAC` DMA vòng; dựng nền LCD và FreeRTOS CMSIS-OS2 trên kit |
-| 4 | Phạm Lâm Tùng | `20235867` | **UC4: Kiểm thử, Đo thực và Phân tích tín hiệu**, `WP4.1–WP4.4`: xây dựng bộ 39 test Node, 43 ca test C và 3 job CI; phân tích phổ Nyquist, SNR `74 dB` và chấm F-measure `±70 ms` cho `N1`; đo thông lượng VCP, dòng chân 5 V, độ trôi đồng hồ mẫu và độ ổn định 10 phút `0 Underrun` cho `N2`; quay chậm `240 fps` kiểm định đồng bộ hình–tiếng `±40 ms` cho `N3` |
+| 4 | Phạm Lâm Tùng | `20235867` | **UC4: Kiểm thử, Đo thực và Phân tích tín hiệu**, `WP4.1–WP4.4`: xây dựng bộ 39 test Node, 40 ca test C và 3 job CI; phân tích phổ Nyquist, SNR `74 dB` và chấm F-measure `±70 ms` cho `N1`; đo thông lượng VCP, dòng chân 5 V, độ trôi đồng hồ mẫu và độ ổn định 10 phút `0 Underrun` cho `N2`; quay chậm `240 fps` kiểm định đồng bộ hình–tiếng `±40 ms` cho `N3` |
 
 ---
 
@@ -108,7 +108,7 @@ Mạch âm thanh chưa chốt: nối thẳng hay qua lọc RC sẽ quyết đị
 | `P1-63`, `P1-64`, `P2-11`, `P2-29`, `P2-63`, `P2-64` | `GND` mạch khuếch đại | Nối chung mass một điểm để giảm nhiễu nền |
 | `P1-1`, `P1-2`, nguồn `5V` | `5V` / `VCC` mạch khuếch đại | Giới hạn dưới `100 mA` theo UM1670 mục 7.4; đo dòng ở bàn thử trước khi chốt cấp nguồn trực tiếp hay nguồn rời |
 | `OUT+`, `OUT−` mạch khuếch đại | Hai cực loa thụ động `4–8 Ω` | Ngõ ra kéo loa |
-| `PA0` và `SPI5` gồm `PF7/8/9`, `PC1` | Nút `USER` và cảm biến Gyro `L3GD20`/`I3G4250D` trên kit | `F7`: giữ nút `USER` `1 s` thì dừng, nhấn thì phát tiếp (`10` lần giữ: `10` dừng; `10` lần nhấn: `10` phát tiếp; đáp lại `≤ 100 ms`); `F8`: Gyro tích phân suy giảm kèm vùng chết nghiêng thân mèo (`≤ 100 ms`, `0` trôi trong `60 s` yên) |
+| `PA0` và `SPI5` gồm `PF7/8/9`, `PC1` | Nút `USER` và cảm biến Gyro `L3GD20`/`I3G4250D` trên kit | `F7`: nút `USER` tạm dừng/phát tiếp (`20` lần nhấn: `10` dừng, `10` phát tiếp, `≤ 100 ms`); `F8`: Gyro tích phân suy giảm kèm vùng chết nghiêng thân mèo (`≤ 100 ms`, `0` trôi trong `60 s` yên) |
 | `PA9`, `PA10` của `USART1` | Cổng COM ảo ST-LINK | Nối sẵn trên bo qua cầu hàn `SB11`, `SB15`, cấu hình `921,600` baud 8N1 |
 | `LTDC`, `SPI5` | Màn hình ILI9341 `240 × 320` | Nối sẵn trên bo, DMA2D quét khung từ SDRAM |
 | `FMC` | SDRAM `8 MB` | Nối sẵn trên bo, lưu đệm đôi khung hình cho TouchGFX |
@@ -211,7 +211,7 @@ void show_shadow(const show_rig_t *rig, int16_t *cx, int16_t *cy, int16_t *rx, i
 
 | Tầng kiểm chứng | Phạm vi kiểm thử | Kết quả |
 |---|---|---|
-| **Đơn vị C11:** `test_link`, `test_core`, `test_scene`, `test_input` | CRC `0x29B1`, tách khung, bất biến Credit, `k` và `j` tại mép nhịp, mỗi phách đúng một nút, cổ liền ở Meter 2 tới 7, 4 Scene, cung vòng nạp Q0.16, nút `USER` giữ `1 s`, độ nghiêng và cú rơi `1.2 s` | **Đạt:** 43 ca gồm 3 link, 12 core, 6 scene, 22 input |
+| **Đơn vị C11:** `test_link`, `test_core`, `test_scene`, `test_input` | CRC `0x29B1`, tách khung, bất biến Credit, `k` và `j` tại mép nhịp, mỗi phách đúng một nút, cổ liền ở Meter 2 tới 7, 4 Scene, cung vòng nạp Q0.16, nút `USER`, độ nghiêng và luật `1.2 s` | **Đạt:** 40 ca gồm 3 link, 12 core, 6 scene, 19 input |
 | **App và đối chiếu JS–C:** `App/tests/*.test.mjs` | Tệp `.spz`, luật chờ `3 s`, F-measure, mã băm từng khung `240 × 320` giữa JS và lõi C, Board ảo | **Đạt:** 39/39 test trên Windows và trên CI |
 | **CI GitHub Actions:** `windows-msys2`, `arm-core`, `app` | Biên dịch sạch trên Windows, biên dịch lõi cho Cortex-M4F với `-Werror`, thực thi 39 test Node | **3/3 job xanh** |
 | **Demo UC1 trên kit thật:** `Src/port/metronome/` | Bốn Scene và các Dance theo bài nhịp gõ không tiếng, vẽ bằng BSP/LTDC; nút `USER` và Gyro; số đo đọc qua SWD | **Đạt `N4`** ngày 30-12-2026: ít nhất `6.000 Flip/s` ở Meter 2 tới 7, sót `0/452`; Gyro không trôi sau `69 s` yên; chờ ghép Link, DAC và TouchGFX |

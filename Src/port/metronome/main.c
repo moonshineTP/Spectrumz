@@ -68,11 +68,11 @@ volatile struct {
     int32_t lean;                   /* the same tilt in pixels at the neck */
     uint32_t worst_input_ms;        /* longest time from a change of tilt to the panel, in Dance */
     uint32_t presses;               /* USER button presses, bounces removed */
-    uint32_t pauses;                /* times the held button stopped the metronome */
+    uint32_t pauses;                /* presses that stopped the metronome */
     uint32_t resumes;               /* presses that let it go on */
     uint32_t paused;                /* 1 while it stands still */
-    uint32_t worst_press_ms;        /* longest delay of the button's effect: after the first contact
-                                     * for playing on, after PAUSE_HOLD_MS more for a pause */
+    uint32_t worst_press_ms;        /* longest time from a press's first contact to its effect: the
+                                     * last frame before a pause, or the metronome running again */
     uint32_t stalled;               /* 1 while the cat glares: paused for longer than STALL_MS */
     uint32_t gyro_reads;            /* 100 more every second, or the angle is wrong */
 } demo_stats;
@@ -200,7 +200,6 @@ int main(void)
     bool waiting = false;        /* an input the panel does not show yet, since waiting_ms */
     show_in_t in = {0};          /* what the Dance is drawn with */
     show_in_t shown = {0};       /* what it was drawn with last */
-    pause_t user = {0};          /* what the USER button makes of the song */
     stall_t stall = {0};
     uint32_t last = HAL_GetTick();
     for (;;) {
@@ -215,26 +214,23 @@ int main(void)
         }
 
         const io_input_t kit = io_take();
-        const bool on = demo.scene == SCENE_DANCE;
-        if (pause_step(&user, on, presses != kit.presses, kit.down, now - last)) {
-            demo_pause(&demo, now);
-            /* From here on the old Flip stays, or the next one comes: the button has had its effect. */
-            const uint32_t due = kit.press_ms + (demo.paused ? PAUSE_HOLD_MS : 0);
-            if (demo.paused)
-                demo_stats.pauses += 1;
-            else
-                demo_stats.resumes += 1;
-            if (now - due > demo_stats.worst_press_ms)
-                demo_stats.worst_press_ms = now - due;
-        }
-        presses = kit.presses;
+        for (; presses != kit.presses; ++presses)
+            if (demo_pause(&demo, now)) {
+                /* From here on the old Flip stays, so the press has reached the panel. */
+                if (demo.paused)
+                    demo_stats.pauses += 1;
+                else
+                    demo_stats.resumes += 1;
+                if (now - kit.press_ms > demo_stats.worst_press_ms)
+                    demo_stats.worst_press_ms = now - kit.press_ms;
+            }
         if (demo.paused) {
             shown_at = now; /* a Flip held by a pause is not a slow Flip */
             io_beat(false);
         }
-        /* The held button counts as standing still, so the cat starts to fall when the music stops and
-         * glares 0.2 s later. The real Board will add an empty Playout buffer here (UC3). */
-        const uint8_t fall = stall_step(&stall, on && (demo.paused || user.holding), now - last);
+        /* A song that stands still brings the cat down after 1.0 s and makes it glare at 1.2 s. The
+         * real Board will say the same of an empty Playout buffer (UC3); here only a pause can. */
+        const uint8_t fall = stall_step(&stall, demo.scene == SCENE_DANCE && demo.paused, now - last);
         last = now;
         demo_stats.paused = demo.paused;
         /* Tilt and fall move a hundred times a second and more; they are taken over at the pace of

@@ -71,7 +71,6 @@ void io_tick_1ms(void)
         now.presses += 1;
         now.press_ms = button_edge_ms;
     }
-    now.down = button.down;
     /* Released and settled: sleep until the next edge. */
     if (!raw && !button.down)
         button_armed = false;

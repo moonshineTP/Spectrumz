@@ -42,9 +42,9 @@
 \begin{center}
 \setlength{\fboxsep}{3pt}%
 \budgetbox{29}{file \texttt{js+core}}\hfill
-\budgetbox{4{,}720}{dòng LOC}\hfill
+\budgetbox{4{,}672}{dòng LOC}\hfill
 \budgetbox{26}{nhánh trần}\hfill
-\budgetbox{82}{test (39+43)}\hfill
+\budgetbox{79}{test (39+40)}\hfill
 \budgetbox{0}{breadboard}
 \end{center}
 
@@ -106,8 +106,8 @@ PAM8403\unverified{} nối thẳng/lọc RC chưa chốt; USART1 DMA, Credit 64~
 Test C--JS và CI; F-measure $\pm 70$~ms; đo VCP, trôi clock, tải 10 phút; quay 240~fps. &
 3\textsuperscript{*} & 280\textsuperscript{*} & 5 & 6 & N2 0 Underrun;\newline N3 $\pm 40$~ms\\\midrule
 \textbf{Thực tế đo trên nhánh} &
-Đo bằng \texttt{wc -l App/js/* Src/core/*}; tổng 39 test Node + 43 ca C. &
-\textbf{29} & \textbf{4{,}720} & \textbf{21/26} & \textbf{82} & \textbf{0 breadboard}\\
+Đo bằng \texttt{wc -l App/js/* Src/core/*}; tổng 39 test Node + 40 ca C. &
+\textbf{29} & \textbf{4{,}672} & \textbf{21/26} & \textbf{79} & \textbf{0 breadboard}\\
 \bottomrule
 \end{tabularx}}\par\vspace{2pt}
 \parbox{\textwidth}{\raggedright\scriptsize \textsuperscript{*}File/LOC của UC4 gồm mô-đun chấm nhịp, cấu hình CI, kịch bản giả lập; tệp test ngoài trần 20 file; trần nhánh tính cả \texttt{main}.\par}
@@ -134,7 +134,7 @@ Mỗi Use Case tách thành bốn gói việc (Work Package) trên nhánh \textt
 \texttt{Src/core/show.c},\newline \texttt{App/js/show.js} & N4: 6--9 Flip/s ở $B \le 180$; $j = 0$ trùng đầu nhịp.\\
 \texttt{WP1.3} & Máy trạng thái 4 Scene (\texttt{Begin}, \texttt{Ready}, \texttt{Hole}, \texttt{Dance}) đồng bộ hai phía. &
 \texttt{Src/core/scene.c},\newline \texttt{App/index.html} & Chu kỳ nghỉ 30~s khép kín; vòng nạp 3~s đơn điệu.\\
-\srow \texttt{WP1.4} & Giao diện App, Board ảo AudioWorklet, Pages; F7 nút \texttt{PA0} giữ 1~s để dừng, nhấn phát tiếp và F8 Gyro \texttt{SPI5} nghiêng mèo (tích phân suy giảm + deadzone). &
+\srow \texttt{WP1.4} & Giao diện App, Board ảo AudioWorklet, Pages; F7 nút \texttt{USER} \texttt{PA0} tạm dừng/phát tiếp và F8 Gyro \texttt{SPI5} nghiêng mèo (tích phân suy giảm + deadzone). &
 \texttt{App/js/main.js},\newline \texttt{board-mock.js},\newline \texttt{Src/port/board/} & App chạy Chrome; F7 10 dừng, 10 phát tiếp ($\le 100$~ms); F8 0 trôi 60~s.\\\midrule
 \rowcolor{damblue!13}\multicolumn{4}{@{}l@{}}{\textbf{UC2 · File Spectrumz}\hspace{1.2em}\textbf{Nguyễn Khắc Duy} · 202400100}\\
 \texttt{WP2.1} & Giải mã mp3, wav, flac, ogg, m4a về PCM 22.05~kHz mono 16 bit. &
@@ -156,7 +156,7 @@ Ngắt DMA âm thanh trong\newline \texttt{Src/port/board/} & Đo thời gian IS
 Luồng GUI và cấu hình\newline \texttt{Src/port/board/},\newline \texttt{Src/port/pc/} & Màn hình chạy trên FreeRTOS; biên dịch 0 cảnh báo.\\\midrule
 \rowcolor{damblue!13}\multicolumn{4}{@{}l@{}}{\textbf{UC4 · Kiểm thử \& Đo}\hspace{1.2em}\textbf{Phạm Lâm Tùng} · 20235867}\\
 \texttt{WP4.1} & Bộ unit test: CRC-16, nhiễu \texttt{0xA5}, bất biến Credit, 1{,}000 mã băm khung C--JS. &
-\texttt{Src/tests/}, \texttt{App/tests/},\newline \texttt{.github/workflows/}\newline \texttt{build.yml} & 39 test Node + 43 ca C qua; 3 job CI Windows, ARM, Node xanh.\\
+\texttt{Src/tests/}, \texttt{App/tests/},\newline \texttt{.github/workflows/}\newline \texttt{build.yml} & 39 test Node + 40 ca C qua; 3 job CI Windows, ARM, Node xanh.\\
 \srow \texttt{WP4.2} & Phân tích Nyquist 11.025~kHz và SNR DAC 12 bit ($\approx 74$~dB); chấm F-measure trên bộ bài chuẩn. &
 \texttt{App/js/check.js};\newline bảng điểm N1 & F-measure $\ge 0.80$ trong $\pm 70$~ms (N1).\\
 \texttt{WP4.3} & Đo thực bàn thử: thông lượng VCP, trôi clock sau 60~s, dòng chân 5~V mạch ampli (dự kiến PAM8403\unverified), phát liên tục 10 phút. &
@@ -176,7 +176,7 @@ Mỗi thành viên trả lời câu hỏi thuộc Use Case mình và bọc lót 
 \begin{tabularx}{\textwidth}{@{}L{3.25cm}YL{3.25cm}L{3.0cm}@{}}
 \toprule\hrow
 \hd{Thành viên} & \hd{Câu hỏi chính} & \hd{Bằng chứng} & \hd{Bọc lót}\\\midrule
-\textbf{Phạm Gia Hưng}\newline {\scriptsize UC1} & Luật lật khung số nguyên $k, j$; khóa cổ 14 hàng; 4 Scene; Board ảo; F7 nút \texttt{PA0} giữ thì dừng, nhấn phát tiếp; F8 Gyro \texttt{SPI5} tích phân suy giảm + deadzone. & \texttt{Src/core/show.c}, \texttt{scene.c};\newline demo App \& kit. & Nguyễn Khắc Duy\newline (nhịp $\to$ hình)\\
+\textbf{Phạm Gia Hưng}\newline {\scriptsize UC1} & Luật lật khung số nguyên $k, j$; khóa cổ 14 hàng; 4 Scene; Board ảo; F7 nút \texttt{PA0} tạm dừng/phát tiếp; F8 Gyro \texttt{SPI5} tích phân suy giảm + deadzone. & \texttt{Src/core/show.c}, \texttt{scene.c};\newline demo App \& kit. & Nguyễn Khắc Duy\newline (nhịp $\to$ hình)\\
 \srow \textbf{Nguyễn Khắc Duy}\newline {\scriptsize UC2} & Vì sao 22.05~kHz mono rồi nhân đôi 44.1~kHz khi dò nhịp; cấu trúc \texttt{SPZ1}; lọc bass $< 200$~Hz tìm Meter. & \texttt{App/js/convert.js}, \texttt{spz.js}, \texttt{meter.js};\newline file \texttt{.spz}. & Phạm Lâm Tùng\newline (phổ \& F-measure)\\
 \textbf{Dương Thanh Minh}\newline {\scriptsize UC3} & TIM7, DAC PA5 (P2-21) + mạch ampli (dự kiến PAM8403\unverified); USART1 DMA, đệm 64~KB CCM, luật Credit; nền LCD/FreeRTOS. & Kit thật, sơ đồ chân;\newline \texttt{Src/core/link.c}, \texttt{Src/port/board/}. & Phạm Gia Hưng\newline (giao thức Link)\\
 \srow \textbf{Phạm Lâm Tùng}\newline {\scriptsize UC4} & Vì sao JS khớp C (1{,}000 mã băm khung); SNR 74~dB của DAC 12 bit; quy trình đo VCP, 0 Underrun, 240~fps. & \texttt{parity.test.mjs}, \texttt{check.js};\newline kịch bản đo N1--N6. & Dương Thanh Minh\newline (đo ngoại vi thực)\\

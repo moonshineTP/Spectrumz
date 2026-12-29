@@ -22,7 +22,7 @@ Nhóm Hug, IT4210 Hệ nhúng. Vấn đáp **31-12-2026 14:00 +07, phòng 803-B1
 | PCM 22.05 kHz mono | 44,100 B/s (16 bit) | Link 921,600 baud 8N1 | 92,160 B/s (hữu ích 91.6 KB/s, dư 2.08×) |
 | Playout buffer (CCM) | 64 KB (32,768 mẫu, 1.49 s) | Đầy đệm; chờ khởi phát | 0.72 s; 3 s (66,150 mẫu im lặng) |
 | Nửa đệm DAC H = 256 | hạn chót 11.6 ms (TIM7 90 MHz) | Flip & quét LCD | 6–9 Flip/s (B ≤ 180); LCD ≈ 16 ms / ±40 ms |
-| Kiểm thử tự động | C: 43 ca (3 link + 12 core + 6 scene + 22 input) | App & CI | 39 test; CI 3/3 xanh |
+| Kiểm thử tự động | C: 40 ca (3 link + 12 core + 6 scene + 19 input) | App & CI | 39 test; CI 3/3 xanh |
 
 ## Câu hỏi hay bị hỏi nhất (xếp theo xác suất bị hỏi cao → thấp)
 

@@ -54,7 +54,7 @@ void demo_start(demo_t *d, uint32_t now_ms);
 bool demo_tick(demo_t *d, uint32_t now_ms);
 
 /**
- * @brief Stops the music, or plays on from the same beat; the core's pause_step says when (F7).
+ * @brief One press of the USER button (F7): pauses the music, or plays on from the same beat.
  * @return false, having done nothing, outside the Dance.
  *
  * STUB for UC3: here only the metronome stops. The real Board will tell the App over the Link,
