@@ -7,9 +7,9 @@
  * the six output bytes. SPI5 is also the LCD's bus, so the model hears only the bytes sent
  * while its chip select (PC1) is low.
  *
- * Rates are the sensor's own axes, right-hand rule. Z points out of the screen (MB1075 layout,
- * not yet confirmed on the kit), so turning the kit clockwise as the viewer sees it is a
- * NEGATIVE RateZ; the firmware flips the sign for tilt_step().
+ * Rates are the sensor's own axes, right-hand rule. On the kit Z points into the screen, away from
+ * the viewer (user, 30-12-2026: the cat leaned the wrong way until the firmware kept the sign), so
+ * turning the kit clockwise as the viewer sees it is a POSITIVE RateZ, and GYRO_SIGN is +1.
  */
 using System;
 using Antmicro.Renode.Core;
@@ -137,7 +137,7 @@ namespace Antmicro.Renode.Peripherals.Sensors
         // What a script turns: thousandths of a degree a second
         public int RateX { get; set; }
         public int RateY { get; set; }
-        public int RateZ { get; set; }
+        public int RateZ { get; set; } // + is clockwise as the viewer sees it
 
         // Uniform noise on every axis, plus or minus this many mdps; fixed seed, so runs repeat
         public int Noise { get; set; }
