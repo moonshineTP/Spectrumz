@@ -1,23 +1,6 @@
 % Chương 2: Phân tích. Cần: luật lấy mẫu, băng thông, Credit (chương 1). Cung cấp: yêu cầu, ngân sách, ranh giới.
 \chapter{Phân tích}
-Chương này đi từ lý do đổi hướng tới các yêu cầu đo được. Các con số của chương 1 trở thành ngân sách, và ngân sách khóa các thông số mà chương 3 thiết kế theo.
-
-\section{Từ Dam Dam v1.7 tới Spectrumz}
-Bản tiền khả thi v1.7 biến Board thành một chiếc loa USB chuẩn UAC1: mọi ứng dụng trên máy chủ phát nhạc vào, và Board tự bám nhịp, tự học trường canh ngay trên dòng PCM \cite{dd:v17}. Ngày 28-12-2026, giảng viên đánh giá việc xử lý âm thanh trên chip là quá tốn cho một đồ án, nên nhóm chuyển giải mã và phân tích nhịp sang một App trên trình duyệt. Bảng~\ref{tab:lineage} nêu từng thay đổi và quyết định kiến trúc (ADR) ghi lại nó \cite{spz:adr}.
-
-\begin{table}[!htbp]\centering\footnotesize\caption{Từ Dam Dam v1.7 sang Spectrumz}\label{tab:lineage}
-\begin{tabularx}{\textwidth}{L{2.3cm}L{3.9cm}L{4.4cm}Y}
-\toprule\hrow \hd{Khía cạnh} & \hd{Dam Dam v1.7} & \hd{Spectrumz} & \hd{Lý do}\\\midrule
-Nhạc vào & loa USB UAC1, máy chủ bất kỳ & App trên Chrome gửi file Spectrumz & ADR 0001: bớt xử lý âm thanh trên chip\\
-\srow Tìm nhịp & bám nhịp nhân quả và bộ học trường canh trên MCU & App phân tích cả bài trước khi phát & ADR 0002: nhìn nhịp từ hai phía thì chính xác hơn\\
-Giao nhận & dòng USB 48~kHz stereo & stream theo Credit qua Playout buffer & ADR 0003: không giới hạn độ dài bài\\
-\srow Đường truyền & USB device, rủi ro số 1 ($P \times I = 0.20$) & UART qua cổng COM ảo của ST-LINK & ADR 0004: UART chạy được ngay lần đầu\\
-Hiển thị & 8 khung/s, vẽ thẳng LTDC & $\ge 6$ Flip/s, TouchGFX, mèo hai lớp & ADR 0006: đúng chương 6 của học phần\\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-Hai tiêu chí của v1.7 mất hiệu lực vì App nay bấm Play: ``Tương thích'' (máy chủ bất kỳ, không cài gì) và ``Tự chủ'' (máy chủ không gửi lệnh nào). Ba thứ được giữ nguyên: công thức lật khung $k = \lceil 60f/B \rceil$, màn hình cùng ngân sách flash cho hình mèo, và thang chấm F-measure trong cửa sổ $\pm 70$~ms.
+Để xây dựng một máy phát nhạc nhúng gọn nhẹ trên kit STM32F429I-DISC1, bước phân tích đặt ranh giới rõ giữa tác vụ có hạn chót theo mẫu và tác vụ xử lý ngoại tuyến. Từ các giới hạn vật lý của Chương 1, phần dưới đây xác định phân công App--Board, khóa sáu yêu cầu chức năng cùng ngân sách tài nguyên và tiêu chí nghiệm thu đo được.
 
 \section{Ranh giới giữa App và Board}
 Ranh giới đi theo một câu hỏi: việc nào có hạn chót tính bằng mẫu? Việc nào có thì ở Board, việc nào không thì ở App, theo Bảng~\ref{tab:boundary}. Nhờ vậy Board chỉ cần số nguyên và không chạy phép biến đổi phổ nào.
@@ -58,23 +41,23 @@ Bảng~\ref{tab:budget} đặt nhu cầu cạnh khả năng của phần cứng 
 \begin{tabularx}{\textwidth}{L{3.0cm}L{2.8cm}Y}
 \toprule\hrow \hd{Tài nguyên} & \hd{Có} & \hd{Spectrumz dùng}\\\midrule
 Link, App tới Board & 92{,}160 B/s & PCM 44{,}100 B/s cộng 0.6\% khung; BEATS một lần, 4~B mỗi nhịp\\
-\srow SRAM & 192~KB, thêm 64~KB CCM & Playout buffer $C = 32{,}768$ mẫu = 64~KB; đệm DAC $2H \times 2$~B = 1~KB; đệm nhận UART và ngăn xếp FreeRTOS\unverified\\
-SDRAM & 8~MB & bộ nhớ khung RGB565 $240 \times 320 \times 2$~B = 150~KB của TouchGFX\unverified\\
+\srow SRAM & 192~KB, thêm 64~KB CCM & Playout buffer $C = 32{,}768$ mẫu = 64~KB (đặt ở CCM); đệm DMA DAC 1~KB + UART 2~KB và heap/ngăn xếp FreeRTOS ($\le 45$~KB) nằm trong 192~KB SRAM chính\\
+SDRAM & 8~MB & bộ nhớ khung RGB565 $240 \times 320 \times 2$~B = 150~KB mỗi khung (300~KB đệm đôi của TouchGFX, dưới 4\% SDRAM)\\
 \srow Thời gian & & callback DAC: 11.6~ms; STATUS: 20~ms; tick TouchGFX: một khung màn hình\\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-Từ ngân sách này rút ra hai con số thời gian. Đệm 64~KB đầy sau $65{,}536/91{,}600 \approx 0.72$~s, nhưng Board chủ ý chờ tới mốc 3~s sau START mới phát, để màn hình chờ nạp hiện đủ lâu cho người xem thấy. Khi đã đầy, tab Chrome khựng tới $C/f_s = 1.49$~s vẫn không gây Underrun. Ngược lại, gửi trọn file rồi mới phát sẽ chờ khoảng 29~s cho mỗi phút nhạc qua Link, và giới hạn bài trong khoảng 3 phút vì SDRAM \cite{spz:adr}.
+Từ thông lượng hữu ích $\eta R_L \approx 91{,}600$~B/s của mục~\ref{sec:uart}, đệm 64~KB đầy sau $65{,}536/91{,}600 \approx 0.72$~s. Khi đã đầy, tab Chrome khựng tới $C/f_s = 1.49$~s vẫn không gây Underrun. Board vẫn giữ mốc chờ tối thiểu 3~s sau START (chi tiết ở mục~\ref{sec:proto}) để màn hình chờ nạp hiện rõ. Ngược lại, gửi trọn file rồi mới phát sẽ chờ khoảng 29~s cho mỗi phút nhạc qua Link và giới hạn bài khoảng 3 phút vì SDRAM 8~MB.
 
-Bảng~\ref{tab:goal} thay hai tiêu chí đã mất hiệu lực bằng sáu tiêu chí đo được. Cột cuối ghi tình trạng ngày \docdate: \okmark{} đã có bằng chứng, \pendmark{} đo trên Board trước buổi vấn đáp.
+Bảng~\ref{tab:goal} tổng hợp sáu tiêu chí nghiệm thu đo được của hệ thống. Cột cuối ghi tình trạng ngày \docdate: \okmark{} đã có bằng chứng, \pendmark{} đo trên Board trước buổi vấn đáp.
 
 \begin{table}[!htbp]\centering\footnotesize\caption{Tiêu chí thành công}\label{tab:goal}
 \begin{tabularx}{\textwidth}{L{0.6cm}L{2.0cm}L{4.2cm}L{3.6cm}Y}
 \toprule\hrow \hd{Mã} & \hd{Tiêu chí} & \hd{Ngưỡng} & \hd{Cách đo} & \hd{Tình trạng}\\\midrule
-N1 & Bám nhịp & F-measure $\ge 0.80$ trong $\pm 70$~ms & F6 trên bộ bài có nhịp chuẩn & \pendmark{} công cụ xong, chưa chấm\\
+N1 & Bám nhịp & F-measure $\ge 0.80$ trong $\pm 70$~ms & F6 trên bộ bài nhịp gõ tổng hợp và nhạc thật có đáp án chuẩn & \pendmark{} công cụ xong, chưa chấm\\
 \srow N2 & Liền mạch & 0 Underrun trong 10 phút phát & bộ đếm Underrun trong STATUS & \okmark{} Board ảo; \pendmark{} Board\\
-N3 & Khớp hình, tiếng & Flip $j = 0$ lệch tiếng trống trong $\pm 40$~ms & quay phim 240 khung/s & \pendmark{} Board\\
+N3 & Khớp hình, tiếng & Flip $j = 0$ lệch tiếng trống trong $\pm 40$~ms & quay 240 khung/s (đã tính 1 khung quét LCD $\approx 16$~ms) & \pendmark{} Board\\
 \srow N4 & Mượt & $\ge 6$ Flip/s ở mọi tempo & theo luật lật, kiểm bằng unit test & \okmark{} lõi; \pendmark{} Board\\
 N5 & Một cáp & một cáp USB cấp nguồn, nạp và chở nhạc & kiểm khi ghép & \okmark{} theo thiết kế\\
 \srow N6 & Khởi phát & tiếng ra 3~s sau Play (chờ tối thiểu có chủ đích), không quá 3.5~s & đồng hồ của App & \okmark{} đệm đầy sau 0.72~s, sớm hơn mốc 3~s; \pendmark{} đo\\

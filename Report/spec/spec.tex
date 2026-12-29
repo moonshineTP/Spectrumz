@@ -1,4 +1,4 @@
-% Spectrumz: báo cáo đặc tả, nối tiếp bản tiền khả thi Dam Dam v1.7.
+% Spectrumz: báo cáo đặc tả hệ thống.
 % Dựng từ thư mục này: latexmk -pdf -outdir=build spec.tex  (build/ bị .gitignore chặn)
 % Trục chương theo thác nước: Lý thuyết -> Phân tích -> Thiết kế -> Hiện thực -> Kiểm thử -> Triển khai.
 \documentclass[a4paper,11pt]{report}
@@ -7,15 +7,10 @@
 \hypersetup{pdftitle={Spectrumz: báo cáo đặc tả}, pdfauthor={Nhóm \teamname}}
 \usepackage[left=2.0cm,right=2.0cm,top=1.7cm,bottom=1.7cm,headsep=4mm]{geometry}
 \usepackage{titlesec}
-\usepackage{etoolbox}
-\usepackage{needspace}
 
-% Chương không sang trang mới: đặc tả giữ trong 12 trang
-\makeatletter
-\patchcmd{\chapter}{\if@openright\cleardoublepage\else\clearpage\fi}{\par\vspace{0.6em}}{}{}
-\makeatother
-\titleformat{\chapter}[hang]{\Large\bfseries\color{damblue}}{Chương \thechapter.}{0.5em}{}
-\titlespacing*{\chapter}{0pt}{0.4em}{0.5em}
+% Mỗi chương mở trang mới (mặc định của lớp report); tiêu đề chương gọn trên đầu trang
+\titleformat{\chapter}[hang]{\LARGE\bfseries\color{damblue}}{Chương \thechapter.}{0.5em}{}
+\titlespacing*{\chapter}{0pt}{0pt}{1.0em}
 \titleformat{\section}{\large\bfseries\color{damblue}}{\thesection}{0.6em}{}
 \titlespacing*{\section}{0pt}{0.9em}{0.3em}
 \titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.6em}{}
@@ -25,24 +20,31 @@
 \setlength{\abovecaptionskip}{3pt}
 \setlength{\belowcaptionskip}{2pt}
 
-% Đầu trang: tên tài liệu bên trái, số trang trên tổng bên phải
-\pagestyle{fancy}
-\fancyhf{}
-\renewcommand{\headrulewidth}{0.3pt}
-\fancyhead[L]{\small Spectrumz: báo cáo đặc tả}
-\fancyhead[R]{\small \thepage/\pageref{LastPage}}
-\setcounter{tocdepth}{0}
+% Phần đầu (lời nói đầu, mục lục, thuật ngữ) đánh số La Mã, số trang giữa chân trang.
+% Thân bài từ chương 1 đánh số Ả Rập và tính vào giới hạn 12 trang; đầu trang ghi tên tài liệu và x/N.
+% Trang mở chương dùng kiểu plain, nên plain được định nghĩa lại cho từng phần.
+\fancypagestyle{front}{\fancyhf{}\renewcommand{\headrulewidth}{0pt}\fancyfoot[C]{\small\thepage}}
+\newcommand{\bodyhead}{\fancyhf{}\renewcommand{\headrulewidth}{0.3pt}%
+  \fancyhead[L]{\small Spectrumz: báo cáo đặc tả}\fancyhead[R]{\small \thepage/\pageref{LastPage}}}
+\fancypagestyle{body}{\bodyhead}
+\setcounter{tocdepth}{1}
 
 \begin{document}
 \input{titlepage}
 
-\begin{keybox}
-\textbf{Kết luận trước.} Spectrumz là máy phát nhạc nhúng chạy trên một sợi cáp. App trên Chrome đổi mọi file nhạc thành một file Spectrumz gồm PCM và Beat map. Board STM32F429I-DISC1 phát file đó ra loa qua DAC, còn mèo Dam Dam trên LCD nhảy đúng nhịp. Bản tiền khả thi Dam Dam v1.7 đặt việc tìm nhịp trên vi điều khiển. Sau buổi duyệt với giảng viên ngày 28-12-2026, việc ấy chuyển sang App, và Board chỉ giữ những việc có hạn chót: phát mẫu theo đồng hồ, đếm mẫu, lật khung hình theo pha nhịp. App đã lên GitHub Pages. CI chạy ba job xanh: test lõi C trên Windows, biên dịch lõi cho Cortex-M4F và 24 test của App. Board thật đã vẽ được mèo lần đầu. Việc còn lại là firmware phát tiếng (USART1, DAC) và giao diện TouchGFX trên Board, rồi đo ở bàn thử.
-\end{keybox}
-
-{\hypersetup{linkcolor=black}\small\tableofcontents}
-
+% Phần đầu: trang i lời nói đầu, trang ii mục lục, trang iii thuật ngữ
+\pagenumbering{roman}
+\pagestyle{front}
+\fancypagestyle{plain}{\fancyhf{}\renewcommand{\headrulewidth}{0pt}\fancyfoot[C]{\small\thepage}}
+\input{chapters/ch00-preface}
+{\hypersetup{linkcolor=black}\small\setlength{\parskip}{0.1em}\tableofcontents}
 \input{chapters/ch0-terms}
+
+% Thân bài: mỗi chương một trang mới, đánh số lại từ 1
+\clearpage
+\pagenumbering{arabic}
+\pagestyle{body}
+\fancypagestyle{plain}{\bodyhead}
 \input{chapters/ch1-theory}
 \input{chapters/ch2-analysis}
 \input{chapters/ch3-design}
@@ -50,7 +52,8 @@
 \input{chapters/ch5-test}
 \input{chapters/ch6-deploy}
 
-% Tiêu đề nguồn không mồ côi cuối trang; needspace không đẩy bảng trôi như \clearpage
-\needspace{8\baselineskip}
+% Tài liệu tham khảo: trang mới, có mục trong mục lục (thebibliography của report không tự thêm)
+\clearpage\phantomsection
+\addcontentsline{toc}{chapter}{\bibname}
 \input{../common/refs}
 \end{document}

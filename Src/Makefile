@@ -12,8 +12,8 @@ CFLAGS     := -std=c11 -O2 -g -Wall -Wextra -Icore
 SDL_CFLAGS := $(shell pkg-config --cflags sdl2)
 SDL_LIBS   := $(filter-out -mwindows,$(shell pkg-config --libs sdl2))
 SDL_DLL    := $(shell pkg-config --variable=prefix sdl2)/bin/SDL2.dll
-SHOW_SRC   := core/beat.c core/player.c core/show.c
-SHOW_HDR   := core/beat.h core/player.h core/show.h art/damdam.h
+SHOW_SRC   := core/beat.c core/player.c core/show.c core/scene.c
+SHOW_HDR   := core/beat.h core/player.h core/show.h core/scene.h art/damdam.h
 LINK_SRC   := core/link.c
 LINK_HDR   := core/link.h
 
@@ -30,11 +30,15 @@ $(BUILD)/SDL2.dll: | $(BUILD)
 $(BUILD)/test_core.exe: tests/test_core.c $(SHOW_SRC) $(SHOW_HDR) | $(BUILD)
 	$(CC) $(CFLAGS) tests/test_core.c $(SHOW_SRC) -o $@
 
+$(BUILD)/test_scene.exe: tests/test_scene.c $(SHOW_SRC) $(SHOW_HDR) | $(BUILD)
+	$(CC) $(CFLAGS) tests/test_scene.c $(SHOW_SRC) -o $@
+
 $(BUILD)/test_link.exe: tests/test_link.c $(LINK_SRC) $(LINK_HDR) | $(BUILD)
 	$(CC) $(CFLAGS) tests/test_link.c $(LINK_SRC) -o $@
 
-test: $(BUILD)/test_core.exe $(BUILD)/test_link.exe
+test: $(BUILD)/test_core.exe $(BUILD)/test_scene.exe $(BUILD)/test_link.exe
 	./$(BUILD)/test_core.exe
+	./$(BUILD)/test_scene.exe
 	./$(BUILD)/test_link.exe
 
 $(BUILD):

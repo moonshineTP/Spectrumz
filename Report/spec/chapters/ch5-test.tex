@@ -1,20 +1,20 @@
 % Chương 5: Kiểm thử. Cần: hợp đồng lõi, bản đồ repo, yêu cầu. Cung cấp: bằng chứng, danh sách đo trước vấn đáp.
 \chapter{Kiểm thử}
-Chương này chỉ ghi những gì đã chạy. Mỗi hợp đồng của chương 3 có ít nhất một phép thử tự động không cần Board, và Board thật đã vẽ được mèo lần đầu, ở bản firmware mà nhóm gọi là first light. Những gì mô phỏng không thay được, gồm đồng hồ thật, cáp thật và loa thật, nằm trong một danh sách chưa đo.
+Kiểm lỗi sớm trên máy tính giúp thu hẹp diện dò lỗi khi ghép phần cứng thật. Mỗi hợp đồng ở Chương 3 đều có tầng kiểm thử tự động không cần Board, bên cạnh bản first light đã vẽ mèo trên kit; các đại lượng phụ thuộc đồng hồ, cáp và loa thật nằm ở danh sách đo bàn thử.
 
 \section{Các tầng kiểm thử}
 Bảng~\ref{tab:tests} xếp các tầng từ nhanh nhất tới gần phần cứng nhất. Mọi tầng tự động đều qua ngày \docdate, và CI xanh ở cả ba job trên nhánh \texttt{main} cùng ngày.
 
-\begin{table}[!htbp]\centering\footnotesize\caption{Các tầng kiểm thử và kết quả}\label{tab:tests}
-\begin{tabularx}{\textwidth}{L{2.4cm}L{3.0cm}YL{1.5cm}}
+\begin{table}[!htbp]\centering\footnotesize\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{0.95}\caption{Các tầng kiểm thử và kết quả}\label{tab:tests}
+\begin{tabularx}{\textwidth}{L{1.9cm}L{2.8cm}YL{1.75cm}}
 \toprule\hrow \hd{Tầng} & \hd{Phép thử} & \hd{Kiểm điều gì} & \hd{Kết quả}\\\midrule
 Đơn vị C & \texttt{test\_link}: 3 nhóm & CRC cho \texttt{0x29B1} trên \texttt{"123456789"}; khung đi rồi về nguyên vẹn; khung hỏng bị bỏ rồi bắt lại ở \texttt{A5}; vòng đệm không tràn khi App giữ Credit & \okmark{} qua\\
 \srow Đơn vị C & \texttt{test\_core}: 4 nhóm & $k$ và $j$ đúng tới từng mẫu ở mép nhịp; tua về trước bằng tìm nhị phân; ba Dance giữ đầu trong vùng chồng; \texttt{show\_place} trùng hình vẽ lúc đứng yên & \okmark{} qua\\
-Đơn vị JS & \texttt{core.test.mjs}: 13 test & khung, file Spectrumz, vòng đệm, lưới nhịp, F-measure & \okmark{} qua\\
-\srow Đối chiếu & \texttt{parity.test.mjs}: 2 test & mã băm của từng khung $240 \times 320$ do lõi C vẽ trùng với bản JS của \texttt{beat.c} và \texttt{show.c}; Palette và màu CSS của App trùng lõi & \okmark{} qua\\
-Tích hợp & \texttt{stream.test.mjs}: 9 test & LinkSession phát một bài vào Board ảo, mọi byte qua \texttt{encodeFrame} và \texttt{FrameParser}; dừng giữa bài không treo; 4 ca kiểm nhịp sống của Link; đồng hồ DAC chạy nhanh hơn thật & \okmark{} qua\\
+Đơn vị JS & \texttt{core.test.mjs}: 15 test & khung, file Spectrumz, vòng đệm, luật bắt đầu phát (đủ 66{,}150 mẫu im lặng rồi mới phát), lưới nhịp, F-measure & \okmark{} qua\\
+\srow Đối chiếu & \texttt{parity.test.mjs}: 3 test & mã băm của từng khung $240 \times 320$ do lõi C vẽ trùng với bản JS của \texttt{beat.c} và \texttt{show.c}; Palette và màu CSS của App trùng lõi; hình học các lớp art giữ đúng & \okmark{} qua\\
+Tích hợp & \texttt{stream.test.mjs}: 10 test & LinkSession phát một bài vào Board ảo, mọi byte qua \texttt{encodeFrame} và \texttt{FrameParser}; dừng giữa bài không treo; 4 ca kiểm nhịp sống của Link; luật đứng yên không cắt Play trong lúc chờ phát; đồng hồ DAC chạy nhanh hơn thật & \okmark{} qua\\
 \srow Bản PC & xem trước SDL2 & lõi vẽ mèo theo bài nhịp gõ có Beat map chính xác; xuất dải Flip của mỗi Dance thành ảnh (Hình~\ref{fig:cat}) & \okmark{} chạy\\
-CI & \texttt{windows-msys2}, \texttt{arm-core}, \texttt{app} & dựng sạch và chạy test C trên Windows; \texttt{damdam.h} khớp bộ sinh; từng file lõi biên dịch cho Cortex-M4F với \texttt{-Werror}; 24 test Node của App & \okmark{} 3 job xanh\\
+CI & \texttt{windows-msys2}, \texttt{arm-core}, \texttt{app} & dựng sạch và chạy test C trên Windows; \texttt{damdam.h} khớp bộ sinh; từng file lõi biên dịch cho Cortex-M4F với \texttt{-Werror}; 28 test Node của App & \okmark{} 3 job xanh\\
 \srow Board, first light & BSP, LTDC chế độ L8, đệm đôi & mèo, đã nâng 20 điểm ảnh và có bóng, hiện trên Board thật; kiểm bằng cách đọc bộ nhớ khung qua SWD; mã 27{,}340 byte, 0 cảnh báo & \pendmark{} chưa commit\\
 \bottomrule
 \end{tabularx}
@@ -25,8 +25,8 @@ Phép thử đối chiếu là chốt chặn của toàn bộ thiết kế ``m�
 \section{Chưa đo: việc của bàn thử}
 Chưa số nào được đo trên Board. Bảng~\ref{tab:bench} nêu từng số, cách đo và ngưỡng đạt, để ngày ghép Board là một danh sách kiểm chứ không phải một buổi dò lỗi.
 
-\begin{table}[!htbp]\centering\footnotesize\caption{Danh sách đo trên Board}\label{tab:bench}
-\begin{tabularx}{\textwidth}{L{3.0cm}YL{3.4cm}}
+\begin{table}[!htbp]\centering\footnotesize\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{0.95}\caption{Danh sách đo trên Board}\label{tab:bench}
+\begin{tabularx}{\textwidth}{L{2.9cm}YL{3.6cm}}
 \toprule\hrow \hd{Đại lượng} & \hd{Cách đo} & \hd{Ngưỡng}\\\midrule
 Thông lượng Link & App gửi 10~MB qua cổng COM ảo, chia cho thời gian & đạt $\ge 52.9$ KB/s (1.2 lần PCM); mục tiêu 88.2 KB/s\\
 \srow Underrun (N2) & phát một bài 10 phút, đọc bộ đếm trong STATUS & 0\\

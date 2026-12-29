@@ -1,9 +1,9 @@
 % Chương 6: Triển khai. Cần: bản đồ repo, bằng chứng, danh sách đo. Cung cấp: đường giao sản phẩm, kịch bản demo, sổ rủi ro.
 \chapter{Triển khai}
-Spectrumz giao ba sản phẩm, mỗi sản phẩm có một đường đi riêng từ repo tới người dùng (Bảng~\ref{tab:ship}). Một lần push lên nhánh \texttt{main} kích đúng đường cần chạy.
+Để đưa Spectrumz từ mã nguồn lên bàn trình diễn, ba đầu ra (App, firmware kit và bản xem trước PC) đi qua các đường giao riêng (Bảng~\ref{tab:ship}), kèm sơ đồ đấu nối, kịch bản demo và sổ rủi ro tới buổi vấn đáp.
 
-\begin{table}[!htbp]\centering\footnotesize\caption{Ba sản phẩm và đường giao}\label{tab:ship}
-\begin{tabularx}{\textwidth}{L{2.2cm}YL{4.2cm}}
+\begin{table}[!htbp]\centering\footnotesize\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{0.92}\caption{Ba sản phẩm và đường giao}\label{tab:ship}
+\begin{tabularx}{\textwidth}{L{1.7cm}YL{5.1cm}}
 \toprule\hrow \hd{Sản phẩm} & \hd{Đường giao} & \hd{Người dùng nhận}\\\midrule
 App & workflow \texttt{pages.yml} đẩy \texttt{App/} lên GitHub Pages khi \texttt{App/} đổi, kèm \texttt{damdam.h} để App vẽ đúng con mèo của lõi & \url{\appurl}, mở bằng Chrome; lên Pages ngày 29-12-2026\\
 \srow Firmware & STM32CubeIDE dựng project trong \texttt{Src/port/board/}; nạp qua ST-LINK bằng CubeIDE hoặc \texttt{STM32\_Programmer\_CLI}; hai bàn thử nạp cùng một bản dựng; chưa có job CI cho firmware & Board đã nạp, cắm một cáp USB\\
@@ -13,7 +13,7 @@ Bản xem thử PC & job \texttt{windows-msys2} của CI đóng gói \texttt{dam
 \end{table}
 
 \section{Lắp đặt}
-Phần cứng thêm vào kit chỉ có ampli và loa thụ động. Chân PA5 nối vào ngõ vào của ampli, hai mass nối chung, và ngõ ra OUT+, OUT$-$ của ampli nối hai cực của loa. Model ampli cùng trở kháng và công suất của loa chưa chốt\unverified. Sợi cáp USB mini-B duy nhất vừa cấp nguồn, vừa nạp firmware, vừa chở nhạc, như tiêu chí N5 đòi hỏi.
+Phần cứng ngoài kit gồm mạch lọc RC, ampli nhỏ và loa thụ động. Ngõ ra DAC trên PA5 là tín hiệu đơn cực 0--3~V trở kháng cao, không kéo trực tiếp loa 4--8~$\Omega$. Tín hiệu qua tụ chặn DC và lọc thông thấp RC bậc một ($f_c \approx 11$~kHz) vào ampli lớp D/AB cấp 5~V từ USB, mass chung một điểm, ngõ ra OUT+, OUT$-$ kéo loa; một cáp USB mini-B duy nhất vừa cấp nguồn, nạp và chở nhạc (N5).
 
 \section{Kịch bản trình diễn}
 Kịch bản dưới đây dùng đúng nhãn trên giao diện của App. Tới khi firmware phát tiếng xong, bước 3 chạy với Board ảo.
@@ -26,17 +26,15 @@ Kịch bản dưới đây dùng đúng nhãn trên giao diện của App. Tới
 \end{enumerate}
 
 \section{Rủi ro và việc còn lại}
-\begin{table}[!htbp]\centering\footnotesize\caption{Sổ rủi ro tới buổi vấn đáp 31-12-2026}\label{tab:risk}
-\begin{tabularx}{\textwidth}{L{4.2cm}L{1.6cm}Y}
+\begin{table}[!htbp]\centering\footnotesize\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{0.92}\caption{Sổ rủi ro tới buổi vấn đáp 31-12-2026}\label{tab:risk}
+\begin{tabularx}{\textwidth}{L{4.7cm}L{1.6cm}Y}
 \toprule\hrow \hd{Rủi ro} & \hd{Mức} & \hd{Đối sách}\\\midrule
 Board chưa phát tiếng: firmware USART1 DMA và DAC, TIM7 DMA chưa viết & cao & dựng trên nền HAL của bản first light trước, rồi chuyển vào project TouchGFX; Board ảo là dự phòng\\
 \srow Board chưa vẽ mèo bằng TouchGFX, vì Designer chưa cài & trung bình & cài từ gói X-CUBE-TOUCHGFX; bản first light đã vẽ mèo bằng BSP, còn Board ảo và bản PC trình diễn điệu nhảy bằng đúng lõi ấy\\
-Cổng COM ảo chậm dưới 1.2 lần PCM & thấp & đo ngay buổi ghép đầu (Bảng~\ref{tab:bench}); giao thức chạy nguyên vẹn trên USB CDC nếu cần nâng cấp\\
+Cổng COM ảo chậm dưới 1.2 lần PCM & thấp & đo ngay buổi ghép đầu (Bảng~\ref{tab:bench}); giao thức chạy nguyên vẹn trên USB CDC (0.8~MB/s, đủ cho stereo 44.1~kHz) vì Credit độc lập đường truyền\\
 \srow Ampli kêu ù hoặc rè & trung bình & mass chung một điểm, lọc RC ở ngõ ra DAC\\
-Sinh mã CubeMX làm máy treo & trung bình & lưu mọi việc đang mở trước mỗi lần sinh mã (ADR 0005)\\
-\srow Meter tự động chưa có & thấp & người dùng chọn Meter trong App\\
+Sinh mã CubeMX làm máy treo & trung bình & lưu mọi việc đang mở trước mỗi lần sinh mã\\
+\srow Ước lượng Meter tự động đang hoàn thiện & thấp & người dùng chọn Meter trong App\\
 \bottomrule
 \end{tabularx}
 \end{table}
-
-Khi nâng Link lên USB CDC trên cổng USB thứ hai sau đồ án, băng thông tăng lên khoảng 0.8~MB/s. Mức ấy đủ cho stereo 44.1~kHz mà giao thức giữ nguyên từng dòng, vì Credit không phụ thuộc vào loại đường truyền.

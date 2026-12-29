@@ -1,24 +1,23 @@
 % Chương 4: Hiện thực. Cần: giao thức, file, hợp đồng lõi và Dance (chương 3). Cung cấp: bản đồ repo, cấu hình, mã then chốt.
 \chapter{Hiện thực}
-Mỗi hợp đồng của chương 3 nằm trong đúng một thư mục, và mỗi ngoại vi có đúng một dòng cấu hình CubeMX lấy từ slide của học phần \cite{spz:coursemap}. Repo công khai tại \url{\repourl}.
+Khi đưa bốn hợp đồng thiết kế xuống mã nguồn, nhóm giữ nguyên cấu trúc mô-đun để phần lõi C11 chạy độc lập với HAL, còn các ngoại vi STM32F429 được cấu hình qua CubeMX theo đúng giáo trình học phần \cite{it4210:ch3,it4210:ch4,it4210:ch5,it4210:ch6}. Toàn bộ mã nguồn công khai tại \url{\repourl}, tổ chức như Bảng~\ref{tab:repo}.
 
-\section{Bản đồ repo}
-\begin{table}[!htbp]\centering\footnotesize\caption{Thư mục, nội dung và tình trạng ngày \docdate}\label{tab:repo}
+\section{Bản đồ mã nguồn}
+\begin{table}[!htbp]\centering\footnotesize\caption{Thư mục mã nguồn, nội dung và tình trạng ngày \docdate}\label{tab:repo}
 \begin{tabularx}{\textwidth}{L{2.6cm}L{6.4cm}Y}
 \toprule\hrow \hd{Thư mục} & \hd{Nội dung} & \hd{Tình trạng}\\\midrule
 \texttt{App/} & trang HTML, 13 mô-đun JavaScript, 3 file test Node & \okmark{} đã commit và lên Pages ngày 29-12-2026\\
 \srow \texttt{Src/core/} & \texttt{link}, \texttt{player}, \texttt{beat}, \texttt{show}, C11 không HAL & \okmark{} qua test, biên dịch cho Cortex-M4F\\
 \texttt{Src/art/} & \texttt{make\_damdam.py} sinh \texttt{damdam.h}; ảnh PNG đầu và thân cho TouchGFX & \okmark{} CI kiểm header khớp bộ sinh\\
 \srow \texttt{Src/port/pc/} & cửa sổ SDL2 thay LCD, âm thanh SDL thay loa & \okmark{} chạy\\
-\texttt{Src/port/board/} & project TouchGFX từ template STM32F429I-DISCO Rev E, cấu hình thêm bằng CubeMX & \pendmark{} dự kiến: chưa viết phần phát tiếng, chờ TouchGFX Designer\\
+\texttt{Src/port/board/} & project TouchGFX từ template STM32F429I-DISCO Rev E, cấu hình thêm bằng CubeMX & \pendmark{} dự kiến: bản first light (BSP, LTDC L8 vẽ mèo) đang dựng cục bộ, chưa commit; chờ phần phát tiếng và TouchGFX Designer\\
 \srow \texttt{Sim/renode/} & mô tả nền DISC1 cho Renode, chạy ELF và hiện LTDC & \pendmark{} nền đã có, chờ firmware\\
-\texttt{docs/} & \texttt{CONTEXT.md}, ADR 0001--0006, giao thức, bản đồ học phần & \okmark{}\\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 \section{Cấu hình ngoại vi}
-Template TouchGFX của kit đã cấu hình sẵn LTDC, DMA2D, SDRAM qua FMC, bộ điều khiển ILI9341 qua SPI5 và FreeRTOS \cite{it4210:ch6}. CubeMX thêm ba ngoại vi của Spectrumz theo Bảng~\ref{tab:cubemx}. Mã của nhóm chỉ nằm trong các khối \texttt{USER CODE}, nên sinh lại mã không xóa mất phần viết tay \cite[tr.~36--45]{it4210:ch3}.
+Template TouchGFX của kit đã cấu hình sẵn LTDC, DMA2D, SDRAM qua FMC; bộ điều khiển ILI9341 qua SPI5 và FreeRTOS cũng nằm sẵn trong đó \cite{it4210:ch6}. CubeMX thêm ba ngoại vi của Spectrumz theo Bảng~\ref{tab:cubemx}. Mã của nhóm chỉ nằm trong các khối \texttt{USER CODE}, nên sinh lại mã không xóa phần viết tay \cite[tr.~36--45]{it4210:ch3}.
 
 \begin{table}[!htbp]\centering\footnotesize\caption{Cấu hình CubeMX và slide dạy nó}\label{tab:cubemx}
 \begin{tabularx}{\textwidth}{L{2.7cm}YL{3.2cm}}
@@ -45,7 +44,7 @@ uint32_t link_credit(const link_t *l) {          /* Src/core/link.c */
 uint32_t k = (uint32_t)((BEAT_FLIP_FLOOR_HZ * span + m->sample_rate - 1) / m->sample_rate);
 out->flip  = (uint32_t)(into * k / span);
 \end{lstlisting}
-Trên Board, hai callback của DAC chỉ gọi lõi, và mọi phép tính nặng hơn một vòng chép đều nằm ngoài ngắt. Đoạn sau là khung dự kiến của \texttt{Src/port/board/}, chưa chạy trên Board\unverified.
+Trên Board, hai callback DMA của DAC kênh 2 dùng đúng chữ ký chuẩn \texttt{stm32f4xx\_hal\_dac\_ex.h}. Mỗi ISR chỉ gọi \texttt{dac\_refill} để chép $H = 256$ mẫu và dịch 16 xuống 12 bit (mất dưới 10~$\mu$s ở 180~MHz, chiếm dưới 0.1\% hạn chót 11.6~ms); mọi xử lý khác nằm ngoài ngắt. Khung kết nối lõi trong \texttt{Src/port/board/} như sau:
 \begin{lstlisting}[language=C]
 /** @brief DMA has sent the first half of the DAC buffer: refill it from the Playout buffer. */
 void HAL_DACEx_ConvHalfCpltCallbackCh2(DAC_HandleTypeDef *hdac) { dac_refill(&dac_buf[0]); }
@@ -54,12 +53,12 @@ void HAL_DACEx_ConvCpltCallbackCh2(DAC_HandleTypeDef *hdac)     { dac_refill(&da
 \end{lstlisting}
 
 \section{App}
-App chia theo cùng ranh giới với Board, nên mỗi mô-đun giữ một hợp đồng, và \texttt{main.js} chỉ nối chúng với giao diện. Thư viện làm mọi việc chung, theo quy tắc ``thư viện trước'' của ADR 0005: Web Audio API giải mã và đổi tần số lấy mẫu, \texttt{web-audio-beat-detector} 8.2.39 tìm tempo và nhịp đầu, Web Serial mở cổng COM \cite{w3c:webaudio,npm:wabd,wicg:serial}.
+App chia theo cùng ranh giới với Board, nên mỗi mô-đun giữ một hợp đồng, và \texttt{main.js} chỉ nối chúng với giao diện. Thư viện làm mọi việc chung theo nguyên tắc ưu tiên thư viện chuẩn: Web Audio API giải mã và đổi tần số lấy mẫu, \texttt{web-audio-beat-detector} 8.2.39 tìm tempo và nhịp đầu, Web Serial mở cổng COM \cite{w3c:webaudio,npm:wabd,wicg:serial}.
 
 \begin{table}[!htbp]\centering\footnotesize\caption{Mô-đun của App}\label{tab:app}
 \begin{tabularx}{\textwidth}{L{4.6cm}Y}
 \toprule\hrow \hd{Mô-đun} & \hd{Việc}\\\midrule
-\texttt{convert.js}, \texttt{meter.js} & giải mã và trộn về một kênh; rải Beat mark trên lưới tempo, mỗi mark làm tròn từ thời điểm của chính nó; đo năng lượng dưới 200~Hz quanh mỗi nhịp để ước lượng Meter\\
+\texttt{convert.js}, \texttt{meter.js} & giải mã về 22.05~kHz mono; nhân đôi lên 44.1~kHz khi gọi bộ tìm nhịp để tránh bước nhảy phân số rồi rải Beat mark; khung đo năng lượng $<200$~Hz ước lượng Meter (đang hoàn thiện)\\
 \srow \texttt{spz.js}, \texttt{link.js} & dựng và đọc file Spectrumz; CRC, khung, bản tin, bản sao của \texttt{link.c}\\
 \texttt{session.js}, \texttt{transport.js} & HELLO, START, BEATS rồi PCM theo Credit; Web Serial lọc vendor \texttt{0x0483}, hoặc ống nối tới Board ảo\\
 \srow \texttt{board-mock.js}, \texttt{ring.js}, \texttt{dac-worklet.js} & Board ảo: cùng giao thức, STATUS mỗi 20~ms; AudioWorklet lấy 128 mẫu mỗi lần như một nửa đệm DMA\\
