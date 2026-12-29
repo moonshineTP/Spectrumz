@@ -9,7 +9,7 @@ Bảng~\ref{tab:tests} xếp các tầng từ nhanh nhất tới gần phần c�
 \begin{tabularx}{\textwidth}{L{1.9cm}L{2.8cm}YL{1.75cm}}
 \toprule\hrow \hd{Tầng} & \hd{Phép thử} & \hd{Kiểm điều gì} & \hd{Kết quả}\\\midrule
 Đơn vị C & \texttt{test\_link}: 3 nhóm & CRC cho \texttt{0x29B1} trên \texttt{"123456789"}; khung đi rồi về nguyên vẹn; khung hỏng bị bỏ rồi bắt lại ở \texttt{A5}; vòng đệm không tràn khi App giữ Credit & \okmark{} qua\\
-\srow Đơn vị C & \texttt{test\_core}: 4 nhóm & $k$ và $j$ đúng tới từng mẫu ở mép nhịp; tua về trước bằng tìm nhị phân; ba Dance giữ đầu trong vùng chồng; \texttt{show\_place} trùng hình vẽ lúc đứng yên & \okmark{} qua\\
+\srow Đơn vị C & \texttt{test\_core}, \texttt{test\_scene}: 9 ca & $k$, $j$ đúng mép nhịp; tua nhị phân; 3 Dance giữ cổ liền; \texttt{show\_place} trùng đứng yên; 4 Scene, chu kỳ 30~s và vòng nạp Q0.16 & \okmark{} qua\\
 Đơn vị JS & \texttt{core.test.mjs}: 15 test & khung, file Spectrumz, vòng đệm, luật bắt đầu phát (đủ 66{,}150 mẫu im lặng rồi mới phát), lưới nhịp, F-measure & \okmark{} qua\\
 \srow Đối chiếu & \texttt{parity.test.mjs}: 3 test & mã băm của từng khung $240 \times 320$ do lõi C vẽ trùng với bản JS của \texttt{beat.c} và \texttt{show.c}; Palette và màu CSS của App trùng lõi; hình học các lớp art giữ đúng & \okmark{} qua\\
 Tích hợp & \texttt{stream.test.mjs}: 10 test & LinkSession phát một bài vào Board ảo, mọi byte qua \texttt{encodeFrame} và \texttt{FrameParser}; dừng giữa bài không treo; 4 ca kiểm nhịp sống của Link; luật đứng yên không cắt Play trong lúc chờ phát; đồng hồ DAC chạy nhanh hơn thật & \okmark{} qua\\

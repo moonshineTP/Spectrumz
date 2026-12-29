@@ -56,13 +56,14 @@ Khung PCM không mang vị trí. Một khung bị bỏ vì sai CRC làm phần t
 \section{Lõi dùng chung}
 Lõi trong \texttt{Src/core/} là C11 thuần, không gọi HAL, nên Board, bản giả lập SDL2 trên PC và bộ kiểm thử trên máy tính chạy cùng một mã. App có bản JavaScript sao chép từng dòng của \texttt{beat.c} và \texttt{show.c}, và một bộ test buộc hai bản ra cùng kết quả. Bảng~\ref{tab:core} nêu hợp đồng của từng mô-đun.
 
-\begin{table}[!htbp]\centering\footnotesize\caption{Hợp đồng của bốn mô-đun lõi}\label{tab:core}
+\begin{table}[!htbp]\centering\footnotesize\caption{Hợp đồng của năm mô-đun lõi}\label{tab:core}
 \begin{tabularx}{\textwidth}{L{1.4cm}L{4.4cm}Y}
 \toprule\hrow \hd{Mô-đun} & \hd{Hàm chính} & \hd{Bất biến}\\\midrule
 \texttt{link} & \texttt{link\_feed}, \texttt{link\_pcm\_write}, \texttt{link\_pcm\_read}, \texttt{link\_credit} & khung sai CRC bị bỏ và bộ tách khung dò lại \texttt{A5}; $0 \le w - r \le C$; $C$ là lũy thừa của 2 nên chỉ số vòng là phép AND\\
 \srow \texttt{player} & \texttt{player\_fill}, \texttt{player\_position} & một bên ghi chỉ số trao tay, đọc và ghi nguyên tử; thiếu mẫu thì độn im lặng\\
 \texttt{beat} & \texttt{beat\_locate} & chỉ dùng số nguyên; con trỏ nhớ nhịp trước nên phát xuôi tốn $O(1)$, tua thì tìm nhị phân; trả \texttt{false} ngoài Beat map\\
 \srow \texttt{show} & \texttt{show\_dance}, \texttt{show\_rig}, \texttt{show\_place}, \texttt{show\_shadow} & mọi tư thế lấy mẫu tại $\varphi = j/k$; độ lệch đầu so với thân luôn nằm trong vùng chồng của hình\\
+\texttt{scene} & \texttt{scene\_pose}, \texttt{scene\_ring\_q16} & toàn số nguyên cho 4 Scene (\texttt{Begin/Ready/Hole/Dance}), chu kỳ nghỉ 30~s và cung vòng nạp Q0.16 đơn điệu\\
 \bottomrule
 \end{tabularx}
 \end{table}

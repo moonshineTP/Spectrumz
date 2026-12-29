@@ -158,7 +158,7 @@ SRAM / CCM & 192~KB SRAM + 64~KB CCM & Playout buffer 64~KB đặt trọn trong 
 \begin{dtab}\begin{tabularx}{\textwidth}{L{4.0cm}L{1.4cm}Y}
 \toprule\hrow \hd{Phân hệ} & \hd{Mức} & \hd{Cơ sở đánh giá}\\\midrule
 App (giải mã, Beat map, Board ảo) & \vG & dùng Web Audio, \texttt{web-audio-beat-detector} và Web Serial chuẩn \cite{w3c:webaudio,npm:wabd,wicg:serial}\\
-\srow Lõi C11 (\texttt{link, player, beat, show}) & \vG & C11 thuần không gọi HAL, kiểm thử đơn vị và đối chiếu mã băm trực tiếp với JS\\
+\srow Lõi C11 (\texttt{link, player, beat, show, scene}) & \vG & C11 thuần không gọi HAL, kiểm thử đơn vị và đối chiếu mã băm trực tiếp với JS\\
 Truyền dẫn ST-LINK VCP + Credit & \vA & tốc độ lý thuyết dư 2.08 lần; cần đo thông lượng thực tế trên cổng COM ảo ở bàn thử\\
 \srow Phát tiếng TIM7 + DAC + DMA vòng & \vA & dùng đúng mô hình HAL của Chương 5; cần hoàn thiện firmware và lọc RC ngõ ra PA5\\
 Hiển thị TouchGFX hai lớp & \vA & template STM32F429I-DISCO cấu hình sẵn LTDC/SDRAM/FreeRTOS; cần ghép Designer\\
@@ -172,7 +172,7 @@ Nhóm bốn thành viên chia bốn mũi việc độc lập nhờ hợp đồng
 \begin{dtab}\begin{tabularx}{\textwidth}{L{3.1cm}YL{3.8cm}}
 \toprule\hrow \hd{Mũi việc} & \hd{Phạm vi chính} & \hd{Điều kiện hoàn thành}\\\midrule
 1. App \& Beat map & Web Audio, \texttt{web-audio-beat-detector}, Web Serial, Board ảo, chấm F-measure & triển khai trên GitHub Pages, toàn bộ test Node xanh\\
-\srow 2. Lõi C11 \& Đối chiếu & \texttt{link}, \texttt{player}, \texttt{beat}, \texttt{show}; bản xem trước PC SDL2; parity JS--C & unit test C qua, biên dịch sạch Cortex-M4F với \texttt{-Werror}\\
+\srow 2. Lõi C11 \& Đối chiếu & \texttt{link}, \texttt{player}, \texttt{beat}, \texttt{show}, \texttt{scene}; bản xem trước PC SDL2; parity JS--C & unit test C qua, biên dịch sạch Cortex-M4F với \texttt{-Werror}\\
 3. Firmware Audio \& Link & cấu hình CubeMX USART1 DMA, TIM7 + DAC DMA vòng, luồng Link FreeRTOS & phát liền mạch 10 phút 0 Underrun, đo thông lượng VCP\\
 \srow 4. TouchGFX \& Bàn thử & ghép giao diện TouchGFX, mạch lọc RC + ampli + loa, quay 240 fps đo N3 & mèo nhảy khớp loa trong $\pm 40$~ms, hoàn tất báo cáo\\
 \bottomrule
