@@ -31,7 +31,7 @@ Kịch bản dưới đây dùng đúng nhãn trên giao diện của App. Tới
 \toprule\hrow \hd{Rủi ro} & \hd{Mức} & \hd{Đối sách}\\\midrule
 Board chưa phát tiếng: firmware USART1 DMA và DAC, TIM7 DMA chưa viết & cao & dựng trên nền HAL của bản first light trước, rồi chuyển vào project TouchGFX; Board ảo là dự phòng\\
 \srow Board chưa vẽ mèo bằng TouchGFX, vì Designer chưa cài & trung bình & cài từ gói X-CUBE-TOUCHGFX; bản first light đã vẽ mèo bằng BSP, còn Board ảo và bản PC trình diễn điệu nhảy bằng đúng lõi ấy\\
-Cổng COM ảo chậm dưới 1,2 lần PCM & thấp & đo ngay buổi ghép đầu (Bảng~\ref{tab:bench}); giao thức chạy nguyên vẹn trên USB CDC nếu cần nâng cấp\\
+Cổng COM ảo chậm dưới 1.2 lần PCM & thấp & đo ngay buổi ghép đầu (Bảng~\ref{tab:bench}); giao thức chạy nguyên vẹn trên USB CDC nếu cần nâng cấp\\
 \srow Ampli kêu ù hoặc rè & trung bình & mass chung một điểm, lọc RC ở ngõ ra DAC\\
 Sinh mã CubeMX làm máy treo & trung bình & lưu mọi việc đang mở trước mỗi lần sinh mã (ADR 0005)\\
 \srow Meter tự động chưa có & thấp & người dùng chọn Meter trong App\\
@@ -39,4 +39,4 @@ Sinh mã CubeMX làm máy treo & trung bình & lưu mọi việc đang mở trư
 \end{tabularx}
 \end{table}
 
-Khi nâng Link lên USB CDC trên cổng USB thứ hai sau đồ án, băng thông tăng lên khoảng 0,8~MB/s. Mức ấy đủ cho stereo 44{,}1~kHz mà giao thức giữ nguyên từng dòng, vì Credit không phụ thuộc vào loại đường truyền.
+Khi nâng Link lên USB CDC trên cổng USB thứ hai sau đồ án, băng thông tăng lên khoảng 0.8~MB/s. Mức ấy đủ cho stereo 44.1~kHz mà giao thức giữ nguyên từng dòng, vì Credit không phụ thuộc vào loại đường truyền.

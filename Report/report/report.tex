@@ -29,7 +29,7 @@
 \end{minipage}
 \end{keybox}
 
-\textbf{Kết luận trước.} Spectrumz phát nhạc và cho mèo nhảy đúng nhịp chỉ với một sợi cáp USB. App trên Chrome đổi mọi file nhạc thành một file Spectrumz gồm PCM 22{,}05~kHz một kênh và Beat map của cả bài. Board STM32F429I-DISC1 nhận file đó qua cổng COM ảo của ST-LINK, phát ra loa qua DAC và lật khung hình Dam Dam theo pha nhịp. Ranh giới giữa hai bên đi theo một luật: việc nào có hạn chót tính bằng mẫu thì ở Board, việc còn lại ở App. Lõi C dùng chung đã qua kiểm thử và CI, và Board thật đã vẽ được mèo. Việc còn lại là firmware phát tiếng (USART1, DAC) và giao diện TouchGFX trên Board, rồi đo ở bàn thử.
+\textbf{Kết luận trước.} Spectrumz phát nhạc và cho mèo nhảy đúng nhịp chỉ với một sợi cáp USB. App trên Chrome đổi mọi file nhạc thành một file Spectrumz gồm PCM 22.05~kHz một kênh và Beat map của cả bài. Board STM32F429I-DISC1 nhận file đó qua cổng COM ảo của ST-LINK, phát ra loa qua DAC và lật khung hình Dam Dam theo pha nhịp. Ranh giới giữa hai bên đi theo một luật: việc nào có hạn chót tính bằng mẫu thì ở Board, việc còn lại ở App. Lõi C dùng chung đã qua kiểm thử và CI, và Board thật đã vẽ được mèo. Việc còn lại là firmware phát tiếng (USART1, DAC) và giao diện TouchGFX trên Board, rồi đo ở bàn thử.
 
 \section{Bài toán và ranh giới}
 Bản tiền khả thi Dam Dam v1.7 biến Board thành loa USB tự bám nhịp \cite{dd:v17}. Ngày 28-12-2026, giảng viên đánh giá việc xử lý âm thanh trên chip là quá tốn, nên giải mã và tìm nhịp chuyển sang App \cite{spz:adr}. Phân tích cả bài trước khi phát còn chính xác hơn, vì mỗi nhịp được nhìn từ cả hai phía. Board giữ trọn phần thời gian thực: phát mẫu theo đồng hồ của DAC, cấp Credit cho dòng dữ liệu, đếm mẫu đã phát và lật khung hình. Công thức lật khung, màn hình và thang chấm nhịp của v1.7 được giữ nguyên. Hai tiêu chí ``Tương thích'' và ``Tự chủ'' mất hiệu lực, vì App nay bấm Play.
@@ -40,18 +40,18 @@ Bản tiền khả thi Dam Dam v1.7 biến Board thành loa USB tự bám nhịp
 \end{figure}
 
 \section{Ba cơ chế cốt lõi}
-\textbf{Băng thông và Credit.} UART 8N1 ở 921{,}600 baud chở $R_L = 92{,}160$ B/s, còn PCM cần $2f_s = 44{,}100$ B/s, nên Link dư khoảng 2,08 lần sau khi trừ đầu khung. UART không có điều khiển luồng, nên Board tự cấp phép. Với $r$ mẫu đã phát, $w$ mẫu đã nhận, $s$ byte PCM đã gửi, Playout buffer $C$ mẫu và bài dài $T$ mẫu, Board báo
+\textbf{Băng thông và Credit.} UART 8N1 ở 921{,}600 baud chở $R_L = 92{,}160$ B/s, còn PCM cần $2f_s = 44{,}100$ B/s, nên Link dư khoảng 2.08 lần sau khi trừ đầu khung. UART không có điều khiển luồng, nên Board tự cấp phép. Với $r$ mẫu đã phát, $w$ mẫu đã nhận, $s$ byte PCM đã gửi, Playout buffer $C$ mẫu và bài dài $T$ mẫu, Board báo
 \[ K = \min\bigl(2(r + C),\, 2T\bigr), \qquad \text{App gửi khi } s + \text{len} \le K \;\Rightarrow\; w - r \le C. \]
-Đệm không bao giờ tràn. STATUS mất cũng không sao, vì STATUS sau mang $K$ mới hơn. Đồng hồ DAC quyết định $r$, nên Board là đồng hồ chủ và độ lệch giữa hai đồng hồ không dồn vào đệm. Với $C = 32{,}768$ mẫu (64~KB), đệm đầy sau 0,72~s và chịu được tab Chrome khựng tới 1,49~s.
+Đệm không bao giờ tràn. STATUS mất cũng không sao, vì STATUS sau mang $K$ mới hơn. Đồng hồ DAC quyết định $r$, nên Board là đồng hồ chủ và độ lệch giữa hai đồng hồ không dồn vào đệm. Với $C = 32{,}768$ mẫu (64~KB), đệm đầy sau 0.72~s và chịu được tab Chrome khựng tới 1.49~s.
 
 \textbf{Pha nhịp và luật lật khung.} Board tra Play position $n$ trong Beat map, với $\text{span} = b_{i+1} - b_i$ và $\text{into} = n - b_i$:
 \[ k = \left\lceil \frac{f\cdot\text{span}}{f_s} \right\rceil, \qquad j = \left\lfloor \frac{\text{into}\cdot k}{\text{span}} \right\rfloor, \qquad f = 6~\text{Hz}. \]
 Tempo không đổi cho $\text{span} = 60f_s/B$ và $k = \lceil 60f/B \rceil$. Tốc độ lật $R_{\text{Flip}} = kB/60$ thỏa $f \le R_{\text{Flip}} < f + B/60$, tức 6 tới dưới 9 Flip mỗi giây khi $B \le 180$. Flip $j = 0$ trùng đầu nhịp. Mọi phép tính là số nguyên, nên Board, bản PC và App vẽ đúng cùng một khung. $n$ chỉ đếm mẫu đã phát, nên khi Underrun mèo đứng chờ cùng tiếng nhạc.
 
-\textbf{DAC, timer và DMA vòng.} TIM7 kích DAC mỗi $1/f_s$. DMA vòng đọc một đệm $2H$ mẫu, và hai callback nửa đầu, đầy nạp lại nửa vừa phát bằng \texttt{link\_pcm\_read}. Với $H = 256$, mỗi callback có 11,6~ms. Mẫu 16 bit thành mã 12 bit $d = (v + 32768) \gg 4$ với $v$ là giá trị mẫu, và 12 bit cho tỉ số tín hiệu trên nhiễu lượng tử khoảng 74~dB \cite{it4210:ch5}.
+\textbf{DAC, timer và DMA vòng.} TIM7 kích DAC mỗi $1/f_s$. DMA vòng đọc một đệm $2H$ mẫu, và hai callback nửa đầu, đầy nạp lại nửa vừa phát bằng \texttt{link\_pcm\_read}. Với $H = 256$, mỗi callback có 11.6~ms. Mẫu 16 bit thành mã 12 bit $d = (v + 32768) \gg 4$ với $v$ là giá trị mẫu, và 12 bit cho tỉ số tín hiệu trên nhiễu lượng tử khoảng 74~dB \cite{it4210:ch5}.
 
 \section{Giao thức và file Spectrumz}
-File Spectrumz là dòng dữ liệu trên Link sau khi bỏ khung: \texttt{SPZ1}, 20 byte đầu bài (tần số lấy mẫu, Meter, số mẫu $T$, số nhịp, Downbeat đầu), các Beat mark, rồi PCM s16le \cite{spz:protocol}. Mỗi khung gồm \texttt{A5}, loại, độ dài tới 1{,}024 byte, dữ liệu và CRC-16/CCITT-FALSE. App gửi HELLO, START, BEATS rồi PCM. Board trả HELLO\_ACK và STATUS mỗi 20~ms, mang trạng thái, số Underrun, $n$, Credit và số byte trong đệm. Khung sai CRC bị bỏ và bộ tách khung dò lại \texttt{A5}. Khung PCM không mang vị trí, nên mất một khung là tín hiệu UART tràn nhận: Board ghi LOG và App dừng sau 1,5~s đứng yên.
+File Spectrumz là dòng dữ liệu trên Link sau khi bỏ khung: \texttt{SPZ1}, 20 byte đầu bài (tần số lấy mẫu, Meter, số mẫu $T$, số nhịp, Downbeat đầu), các Beat mark, rồi PCM s16le \cite{spz:protocol}. Mỗi khung gồm \texttt{A5}, loại, độ dài tới 1{,}024 byte, dữ liệu và CRC-16/CCITT-FALSE. App gửi HELLO, START, BEATS rồi PCM. Board trả HELLO\_ACK và STATUS mỗi 20~ms, mang trạng thái, số Underrun, $n$, Credit và số byte trong đệm. Khung sai CRC bị bỏ và bộ tách khung dò lại \texttt{A5}. Khung PCM không mang vị trí, nên mất một khung là tín hiệu UART tràn nhận: Board ghi LOG và App dừng sau 1.5~s đứng yên.
 
 \section{Hiện thực}
 Firmware là project TouchGFX từ template STM32F429I-DISCO Rev E, cấu hình thêm bằng CubeMX đúng như chương 3 đến 6 của học phần dạy \cite{spz:coursemap}: USART1 nhận bằng DMA vòng, DAC kênh 2 trên PA5 do TIM7 kích, TIM6 làm nguồn thời gian của HAL vì FreeRTOS giữ SysTick, luồng CMSIS-OS2 cho Link và giao diện. Logic của Spectrumz nằm trong lõi C11 không gọi HAL, dùng chung cho Board, bản PC và bộ kiểm thử.
@@ -68,11 +68,11 @@ Firmware là project TouchGFX từ template STM32F429I-DISCO Rev E, cấu hình 
 \end{tabularx}
 \end{table}
 
-Mèo Dam Dam là pixel art $64 \times 72$ phóng 3 lần, gồm hai lớp đầu và thân chồng nhau 14 hàng ở cổ (Hình~\ref{fig:cat}). \texttt{show\_rig} kẹp độ lệch của đầu so với thân trong vùng chồng ấy, nên cổ không bao giờ hở. Meter chọn Dance: Vô Tư cho 2/4 (đầu lắc trái phải), Du Dương cho 3/4 (đầu và thân lượn như sóng, đầu trễ nửa nhịp), Hào Hứng cho 4/4 hoặc khi chưa biết (thân nảy mỗi nhịp, đầu ngẩng ở nhịp 2 và 4). Người dùng chọn Meter trong App; ước lượng tự động đang hoàn thiện. TouchGFX chỉ dời được nguyên ảnh, nên trên Board cả hai ảnh cùng dời nửa độ nghiêng của thân, và độ lệch giữa đầu và thân không đổi.
+Mèo Dam Dam là pixel art $64 \times 72$ phóng 3 lần, gồm hai lớp đầu và thân chồng nhau 14 hàng ở cổ. \texttt{show\_rig} kẹp độ lệch của đầu so với thân trong vùng chồng ấy, nên cổ không bao giờ hở. Meter chọn Dance: Vô Tư cho 2/4 (đầu lắc trái phải), Du Dương cho 3/4 (đầu và thân lượn như sóng, đầu trễ nửa nhịp), Hào Hứng cho 4/4 hoặc khi chưa biết (thân nảy mỗi nhịp, đầu ngẩng ở nhịp 2 và 4), như Hình~\ref{fig:cat}. Người dùng chọn Meter trong App; ước lượng tự động đang hoàn thiện. TouchGFX chỉ dời được nguyên ảnh, nên trên Board cả hai ảnh cùng dời nửa độ nghiêng của thân, và độ lệch giữa đầu và thân không đổi.
 
 \begin{figure}[H]\centering
-\includegraphics[width=0.82\linewidth]{damdam-strip.png}
-\caption{Bảy độ lệch của đầu so với thân, do \texttt{make\_damdam.py} xuất: cổ liền ở mọi độ lệch}\label{fig:cat}
+\includegraphics[width=0.92\linewidth]{damdam-bar.png}
+\caption{Một ô nhịp Hào Hứng ($M = 4$, 3 Flip mỗi nhịp) do lõi vẽ trên bản xem trước PC; dải chấm dưới chân chỉ vị trí trong ô nhịp, chấm đỏ là Downbeat}\label{fig:cat}
 \end{figure}
 
 \section{Kiểm thử và tiêu chí}
@@ -82,8 +82,8 @@ Bảng~\ref{tab:tests} chỉ ghi những gì đã chạy ngày \docdate. Phép �
 \begin{tabularx}{\textwidth}{L{3.6cm}YL{2.6cm}}
 \toprule\hrow \hd{Phép thử} & \hd{Kiểm điều gì} & \hd{Kết quả}\\\midrule
 \texttt{test\_link}, \texttt{test\_core} & CRC \texttt{0x29B1}; khung hỏng bị bỏ rồi bắt lại; đệm không tràn dưới Credit; $k$, $j$ đúng tới từng mẫu; tua; Dance giữ cổ liền & \okmark{} 7 nhóm qua\\
-\srow Test Node của App & khung, file, vòng đệm, lưới nhịp, F-measure; mã băm từng khung của JS trùng lõi C; phát trọn bài vào Board ảo & \okmark{} 18 qua\\
-CI & dựng sạch và test C trên Windows; lõi biên dịch cho Cortex-M4F với \texttt{-Werror}; 18 test của App & \okmark{} 3 job xanh trên \texttt{main}\\
+\srow Test Node của App & khung, file, vòng đệm, lưới nhịp, F-measure; mã băm từng khung của JS trùng lõi C; phát, dừng giữa bài và mất Link với Board ảo & \okmark{} 24 qua\\
+CI & dựng sạch và test C trên Windows; lõi biên dịch cho Cortex-M4F với \texttt{-Werror}; 24 test của App & \okmark{} 3 job xanh trên \texttt{main}\\
 \srow Board, first light & firmware đầu tiên trên Board thật: BSP và LTDC chế độ L8 vẽ mèo; đọc bộ nhớ khung qua SWD để kiểm; mã 27{,}340 byte & \pendmark{} chưa commit\\
 \bottomrule
 \end{tabularx}
@@ -94,12 +94,12 @@ Bảng~\ref{tab:goal} nêu sáu tiêu chí thành công. Chưa số nào đượ
 \begin{table}[H]\centering\footnotesize\caption{Tiêu chí thành công: \okmark{} có bằng chứng, \pendmark{} đo trên Board trước vấn đáp}\label{tab:goal}
 \begin{tabularx}{\textwidth}{L{2.4cm}L{5.0cm}Y}
 \toprule\hrow \hd{Tiêu chí} & \hd{Ngưỡng} & \hd{Tình trạng}\\\midrule
-N1 Bám nhịp & F-measure $\ge 0{,}80$ trong $\pm 70$~ms & \pendmark{} công cụ chấm đã có\\
+N1 Bám nhịp & F-measure $\ge 0.80$ trong $\pm 70$~ms & \pendmark{} công cụ chấm đã có\\
 \srow N2 Liền mạch & 0 Underrun trong 10 phút & \okmark{} Board ảo; \pendmark{} Board\\
 N3 Khớp hình, tiếng & lệch trong $\pm 40$~ms, quay 240 khung/s & \pendmark{}\\
 \srow N4 Mượt & $\ge 6$ Flip/s ở mọi tempo & \okmark{} lõi; \pendmark{} Board\\
 N5 Một cáp & một cáp USB cấp nguồn, nạp, chở nhạc & \okmark{} theo thiết kế\\
-\srow N6 Khởi phát & tiếng ra $\le 2$~s sau Play & \okmark{} tính được 0,72~s; \pendmark{} đo\\
+\srow N6 Khởi phát & tiếng ra $\le 2$~s sau Play & \okmark{} tính được 0.72~s; \pendmark{} đo\\
 \bottomrule
 \end{tabularx}
 \end{table}

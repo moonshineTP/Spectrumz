@@ -47,7 +47,7 @@ File Spectrumz chính là dòng dữ liệu trên Link sau khi bỏ khung, nên 
 \end{minipage}
 \end{table}
 
-Beat mark cuối là mark đóng, tức điểm lưới đầu tiên tại hoặc sau mẫu cuối, để nhịp cuối vẫn đủ một chu kỳ và pha nhịp của nó vẫn đúng. Một lần Play đi qua bốn trạng thái của Board: rảnh (0), nạp (1), phát (2), xong (3). App gửi HELLO và chờ HELLO\_ACK. Sau đó nó gửi START, rồi BEATS cho tới hết Beat map, nên mọi Beat mark tới Board trước mẫu PCM của chính nó. Cuối cùng App gửi PCM, mỗi khung chỉ khi tổng số byte đã gửi vẫn trong Credit. Board báo STATUS mỗi 20~ms. Nó bắt đầu phát khi Playout buffer đầy hoặc đã nhận đủ bài, và chuyển sang xong khi mẫu cuối đã phát. Khung PCM không mang vị trí, nên một khung bị bỏ vì sai CRC làm phần tiếng sau đến sớm 512 mẫu và Board không bao giờ đủ $T$ mẫu. Board ghi một dòng LOG cho mỗi khung bỏ, còn App kết thúc Play khi đã gửi hết, đệm cạn và Play position đứng yên 1,5~s. USB tự gửi lại gói lỗi của nó, nên mất khung chỉ có thể do UART của Board tràn nhận, và dòng LOG chỉ thẳng vào chỗ cần sửa \cite{spz:protocol}. Để giữ Link sống, App gửi HELLO sau mỗi giây không gửi khung nào, và khi một bên im 3~s, Board phát nốt đệm rồi về màn hình chờ, còn App báo ``mất kết nối Board''.
+Beat mark cuối là mark đóng, tức điểm lưới đầu tiên tại hoặc sau mẫu cuối, để nhịp cuối vẫn đủ một chu kỳ và pha nhịp của nó vẫn đúng. Một lần Play đi qua bốn trạng thái của Board: rảnh (0), nạp (1), phát (2), xong (3). App gửi HELLO và chờ HELLO\_ACK. Sau đó nó gửi START, rồi BEATS cho tới hết Beat map, nên mọi Beat mark tới Board trước mẫu PCM của chính nó. Cuối cùng App gửi PCM, mỗi khung chỉ khi tổng số byte đã gửi vẫn trong Credit. Board báo STATUS mỗi 20~ms. Nó bắt đầu phát khi Playout buffer đầy hoặc đã nhận đủ bài, và chuyển sang xong khi mẫu cuối đã phát. Khung PCM không mang vị trí, nên một khung bị bỏ vì sai CRC làm phần tiếng sau đến sớm 512 mẫu và Board không bao giờ đủ $T$ mẫu. Board ghi một dòng LOG cho mỗi khung bỏ, còn App kết thúc Play khi đã gửi hết, đệm cạn và Play position đứng yên 1.5~s. USB tự gửi lại gói lỗi của nó, nên mất khung chỉ có thể do UART của Board tràn nhận, và dòng LOG chỉ thẳng vào chỗ cần sửa \cite{spz:protocol}. Để giữ Link sống, App gửi HELLO sau mỗi giây không gửi khung nào, và khi một bên im 3~s, Board phát nốt đệm rồi về màn hình chờ, còn App báo ``mất kết nối Board''.
 
 \section{Lõi dùng chung}
 Lõi trong \texttt{Src/core/} là C11 thuần, không gọi HAL, nên Board, bản giả lập SDL2 trên PC và bộ kiểm thử trên máy tính chạy cùng một mã. App có bản JavaScript sao chép từng dòng của \texttt{beat.c} và \texttt{show.c}, và một bộ test buộc hai bản ra cùng kết quả. Bảng~\ref{tab:core} nêu hợp đồng của từng mô-đun.
@@ -69,7 +69,7 @@ Firmware chia việc theo hạn chót, theo đúng mô hình luồng và callbac
 \begin{table}[!htbp]\centering\footnotesize\caption{Ngữ cảnh thực thi trên Board (thiết kế)}\label{tab:tasks}
 \begin{tabularx}{\textwidth}{L{3.3cm}L{2.4cm}Y}
 \toprule\hrow \hd{Ngữ cảnh} & \hd{Nhịp chạy} & \hd{Việc}\\\midrule
-Callback DMA của DAC (nửa đầu, đầy) & mỗi $H = 256$ mẫu, 11,6~ms & \texttt{link\_pcm\_read} lấy $H$ mẫu, đổi sang mã 12 bit, chép vào nửa vừa phát; thiếu mẫu thì độn im lặng và đếm Underrun\\
+Callback DMA của DAC (nửa đầu, đầy) & mỗi $H = 256$ mẫu, 11.6~ms & \texttt{link\_pcm\_read} lấy $H$ mẫu, đổi sang mã 12 bit, chép vào nửa vừa phát; thiếu mẫu thì độn im lặng và đếm Underrun\\
 \srow Callback DMA của USART1 & khi có byte tới & báo luồng Link qua hàng đợi; không tách khung trong ngắt\\
 Luồng Link (FreeRTOS) & theo hàng đợi, và mỗi 20~ms & \texttt{link\_feed} từng byte; HELLO thì trả HELLO\_ACK, START thì xóa đệm, BEATS thì nối Beat mark, PCM thì \texttt{link\_pcm\_write}; gửi STATUS\\
 \srow Luồng GUI (TouchGFX) & mỗi khung màn hình & \texttt{Model::tick} đọc $n$, gọi \texttt{beat\_locate} và \texttt{show\_rig}; View dời hai ảnh tới điểm \texttt{show\_place} trả về\\
@@ -77,14 +77,14 @@ Luồng Link (FreeRTOS) & theo hàng đợi, và mỗi 20~ms & \texttt{link\_fee
 \end{tabularx}
 \end{table}
 
-Play position được tính là $n = r - H$, tức số mẫu đã rời Playout buffer trừ nửa đệm DMA đang chờ phát. Beat map nằm trong RAM, 4 byte mỗi nhịp. Một bài 10 phút ở 180 nhịp mỗi phút cần 7,2~KB. Playout buffer chỉ có CPU đọc và ghi, nên nó có thể nằm trong vùng CCM 64~KB, nơi DMA không với tới, để dành SRAM cho các đệm DMA\unverified.
+Play position được tính là $n = r - H$, tức số mẫu đã rời Playout buffer trừ nửa đệm DMA đang chờ phát. Beat map nằm trong RAM, 4 byte mỗi nhịp. Một bài 10 phút ở 180 nhịp mỗi phút cần 7.2~KB. Playout buffer chỉ có CPU đọc và ghi, nên nó có thể nằm trong vùng CCM 64~KB, nơi DMA không với tới, để dành SRAM cho các đệm DMA\unverified.
 
 \section{Dam Dam và ba Dance}
-Dam Dam là pixel art $64 \times 72$, phóng 3 lần thành $192 \times 216$ điểm ảnh trên LCD. Đầu và thân là hai lớp chồng nhau 14 hàng ở cổ. Đầu được lệch khỏi thân tối đa 4 điểm hình sang ngang, 4 điểm lên và 2 điểm xuống, và \texttt{show\_rig} kẹp độ lệch trong giới hạn ấy, nên cổ không bao giờ hở (Hình~\ref{fig:cat}). Mỗi chuyển động của một lớp là một sóng sin hoặc sóng nảy, có chu kỳ tính bằng nhịp, biên độ tính bằng điểm ảnh và độ trễ pha. Bảng~\ref{tab:dance} nêu ba Dance.
+Dam Dam là pixel art $64 \times 72$, phóng 3 lần thành $192 \times 216$ điểm ảnh trên LCD. Đầu và thân là hai lớp chồng nhau 14 hàng ở cổ. Đầu được lệch khỏi thân tối đa 4 điểm hình sang ngang, 4 điểm lên và 2 điểm xuống, và \texttt{show\_rig} kẹp độ lệch trong giới hạn ấy, nên cổ không bao giờ hở. Mỗi chuyển động của một lớp là một sóng sin hoặc sóng nảy, có chu kỳ tính bằng nhịp, biên độ tính bằng điểm ảnh và độ trễ pha. Bảng~\ref{tab:dance} nêu ba Dance, và Hình~\ref{fig:cat} cho một ô nhịp của Hào Hứng.
 
 \begin{figure}[H]\centering
-\includegraphics[width=0.92\textwidth]{damdam-strip.png}
-\caption{Bảy độ lệch của đầu so với thân, do \texttt{make\_damdam.py} xuất: cổ liền ở mọi độ lệch}\label{fig:cat}
+\includegraphics[width=0.92\textwidth]{damdam-bar.png}
+\caption{Một ô nhịp Hào Hứng ($M = 4$, 3 Flip mỗi nhịp) do lõi vẽ trên bản xem trước PC; dải chấm dưới chân chỉ vị trí trong ô nhịp, chấm đỏ là Downbeat}\label{fig:cat}
 \end{figure}
 
 \begin{table}[!htbp]\centering\footnotesize\caption{Ba Dance, chọn theo Meter}\label{tab:dance}

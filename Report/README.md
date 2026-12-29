@@ -37,7 +37,7 @@ Bản tiền khả thi cũ (Dam Dam v1.7, chiếc loa USB tự tìm nhịp) nằ
 
 1. **File Spectrumz** = âm thanh chưa nén (PCM, 22,050 mẫu mỗi giây, một kênh) cộng **Beat map**, tức danh sách vị trí mẫu nơi mỗi nhịp bắt đầu. App tính Beat map cho cả bài trước khi phát, nên Board không phải tự nghe nhịp.
 2. **Link** là cổng COM ảo của mạch nạp ST-LINK có sẵn trên bo, chạy 921,600 baud. Nó chở khoảng 92 KB mỗi giây, gấp đôi lượng nhạc cần, nên còn dư chỗ cho lúc trình duyệt khựng.
-3. **Playout buffer và Credit.** Board giữ khoảng 1,5 giây nhạc trong RAM. Nó liên tục báo App "tính từ đầu bài, tôi nhận được tới byte thứ K", và App không bao giờ gửi quá K. Vì thế đệm không bao giờ tràn, dù cáp không có cơ chế chặn nào.
+3. **Playout buffer và Credit.** Board giữ khoảng 1.5 giây nhạc trong RAM. Nó liên tục báo App "tính từ đầu bài, tôi nhận được tới byte thứ K", và App không bao giờ gửi quá K. Vì thế đệm không bao giờ tràn, dù cáp không có cơ chế chặn nào.
 4. **Pha nhịp và Flip.** Board biết mẫu nào đang ra loa, so với Beat map để biết mình đang ở đâu trong nhịp (từ 0 tới 1), rồi đổi khung hình mèo ít nhất 6 lần mỗi giây, lần đầu đúng đầu nhịp. Mọi phép tính dùng số nguyên, nên Board, bản giả lập trên máy tính và App vẽ ra đúng cùng một khung.
 5. **Một lõi, ba nơi chạy.** Logic nằm trong `Src/core/` bằng C thuần. Board, bản xem trước trên máy tính và bộ test cùng dùng lõi này. App có bản JavaScript sao chép lõi, và một bài test buộc hai bản ra cùng kết quả.
 

@@ -11,7 +11,7 @@ Bản tiền khả thi v1.7 biến Board thành một chiếc loa USB chuẩn UA
 Nhạc vào & loa USB UAC1, máy chủ bất kỳ & App trên Chrome gửi file Spectrumz & ADR 0001: bớt xử lý âm thanh trên chip\\
 \srow Tìm nhịp & bám nhịp nhân quả và bộ học trường canh trên MCU & App phân tích cả bài trước khi phát & ADR 0002: nhìn nhịp từ hai phía thì chính xác hơn\\
 Giao nhận & dòng USB 48~kHz stereo & stream theo Credit qua Playout buffer & ADR 0003: không giới hạn độ dài bài\\
-\srow Đường truyền & USB device, rủi ro số 1 ($P \times I = 0{,}20$) & UART qua cổng COM ảo của ST-LINK & ADR 0004: UART chạy được ngay lần đầu\\
+\srow Đường truyền & USB device, rủi ro số 1 ($P \times I = 0.20$) & UART qua cổng COM ảo của ST-LINK & ADR 0004: UART chạy được ngay lần đầu\\
 Hiển thị & 8 khung/s, vẽ thẳng LTDC & $\ge 6$ Flip/s, TouchGFX, mèo hai lớp & ADR 0006: đúng chương 6 của học phần\\
 \bottomrule
 \end{tabularx}
@@ -25,11 +25,11 @@ Ranh giới đi theo một câu hỏi: việc nào có hạn chót tính bằng 
 \begin{table}[!htbp]\centering\footnotesize\caption{Phân việc giữa App và Board}\label{tab:boundary}
 \begin{tabularx}{\textwidth}{L{5.2cm}L{1.6cm}Y}
 \toprule\hrow \hd{Việc} & \hd{Nơi chạy} & \hd{Lý do}\\\midrule
-Giải mã mp3, flac, ogg, m4a; đổi về 22{,}05~kHz một kênh & App & Web Audio API của Chrome làm sẵn \cite{w3c:webaudio}\\
+Giải mã mp3, flac, ogg, m4a; đổi về 22.05~kHz một kênh & App & Web Audio API của Chrome làm sẵn \cite{w3c:webaudio}\\
 \srow Tìm tempo và nhịp đầu; rải Beat mark & App & cần nhìn cả bài; thư viện \texttt{web-audio-beat-detector} làm sẵn \cite{npm:wabd}\\
 Chọn Meter & người dùng, hoặc App ước lượng & thư viện chỉ cho tempo và nhịp đầu\\
 \srow Định nhịp gửi PCM & Board cấp Credit & chỉ Board biết đệm còn trống bao nhiêu\\
-Phát mẫu ra DAC đúng $1/f_s$ & Board & hạn chót 11,6~ms mỗi nửa đệm\\
+Phát mẫu ra DAC đúng $1/f_s$ & Board & hạn chót 11.6~ms mỗi nửa đệm\\
 \srow Tính Beat phase, chọn Flip, dời ảnh mèo & Board & phải khớp với mẫu đang phát, không với mẫu đã gửi\\
 \bottomrule
 \end{tabularx}
@@ -52,32 +52,32 @@ F5 & Board ảo & khi không cắm Board, App chạy nửa Board của giao th�
 \end{table}
 
 \section{Ngân sách và tiêu chí thành công}
-Bảng~\ref{tab:budget} đặt nhu cầu cạnh khả năng của phần cứng \cite{st:um1670}. Chỉ băng thông Link là chặt, với hệ số 2,08 của mục~\ref{sec:uart}. STATUS đi ngược chiều trên dây TX riêng của UART song công, nên không ăn vào phần ấy.
+Bảng~\ref{tab:budget} đặt nhu cầu cạnh khả năng của phần cứng \cite{st:um1670}. Chỉ băng thông Link là chặt, với hệ số 2.08 của mục~\ref{sec:uart}. STATUS đi ngược chiều trên dây TX riêng của UART song công, nên không ăn vào phần ấy.
 
 \begin{table}[!htbp]\centering\footnotesize\caption{Ngân sách tài nguyên của Board}\label{tab:budget}
 \begin{tabularx}{\textwidth}{L{3.0cm}L{2.8cm}Y}
 \toprule\hrow \hd{Tài nguyên} & \hd{Có} & \hd{Spectrumz dùng}\\\midrule
-Link, App tới Board & 92{,}160 B/s & PCM 44{,}100 B/s cộng 0,6\% khung; BEATS một lần, 4~B mỗi nhịp\\
+Link, App tới Board & 92{,}160 B/s & PCM 44{,}100 B/s cộng 0.6\% khung; BEATS một lần, 4~B mỗi nhịp\\
 \srow SRAM & 192~KB, thêm 64~KB CCM & Playout buffer $C = 32{,}768$ mẫu = 64~KB; đệm DAC $2H \times 2$~B = 1~KB; đệm nhận UART và ngăn xếp FreeRTOS\unverified\\
 SDRAM & 8~MB & bộ nhớ khung RGB565 $240 \times 320 \times 2$~B = 150~KB của TouchGFX\unverified\\
-\srow Thời gian & & callback DAC: 11,6~ms; STATUS: 20~ms; tick TouchGFX: một khung màn hình\\
+\srow Thời gian & & callback DAC: 11.6~ms; STATUS: 20~ms; tick TouchGFX: một khung màn hình\\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-Từ ngân sách này rút ra hai con số thời gian. Board phát khi đầy đệm, và đệm 64~KB đầy sau $65{,}536/91{,}600 \approx 0{,}72$~s, nên tiếng ra chưa tới 1~s sau khi bấm Play. Khi đã đầy, tab Chrome khựng tới $C/f_s = 1{,}49$~s vẫn không gây Underrun. Ngược lại, gửi trọn file rồi mới phát sẽ chờ khoảng 29~s cho mỗi phút nhạc qua Link, và giới hạn bài trong khoảng 3 phút vì SDRAM \cite{spz:adr}.
+Từ ngân sách này rút ra hai con số thời gian. Board phát khi đầy đệm, và đệm 64~KB đầy sau $65{,}536/91{,}600 \approx 0.72$~s, nên tiếng ra chưa tới 1~s sau khi bấm Play. Khi đã đầy, tab Chrome khựng tới $C/f_s = 1.49$~s vẫn không gây Underrun. Ngược lại, gửi trọn file rồi mới phát sẽ chờ khoảng 29~s cho mỗi phút nhạc qua Link, và giới hạn bài trong khoảng 3 phút vì SDRAM \cite{spz:adr}.
 
 Bảng~\ref{tab:goal} thay hai tiêu chí đã mất hiệu lực bằng sáu tiêu chí đo được. Cột cuối ghi tình trạng ngày \docdate: \okmark{} đã có bằng chứng, \pendmark{} đo trên Board trước buổi vấn đáp.
 
 \begin{table}[!htbp]\centering\footnotesize\caption{Tiêu chí thành công}\label{tab:goal}
 \begin{tabularx}{\textwidth}{L{0.6cm}L{2.0cm}L{4.2cm}L{3.6cm}Y}
 \toprule\hrow \hd{Mã} & \hd{Tiêu chí} & \hd{Ngưỡng} & \hd{Cách đo} & \hd{Tình trạng}\\\midrule
-N1 & Bám nhịp & F-measure $\ge 0{,}80$ trong $\pm 70$~ms & F6 trên bộ bài có nhịp chuẩn & \pendmark{} công cụ xong, chưa chấm\\
+N1 & Bám nhịp & F-measure $\ge 0.80$ trong $\pm 70$~ms & F6 trên bộ bài có nhịp chuẩn & \pendmark{} công cụ xong, chưa chấm\\
 \srow N2 & Liền mạch & 0 Underrun trong 10 phút phát & bộ đếm Underrun trong STATUS & \okmark{} Board ảo; \pendmark{} Board\\
 N3 & Khớp hình, tiếng & Flip $j = 0$ lệch tiếng trống trong $\pm 40$~ms & quay phim 240 khung/s & \pendmark{} Board\\
 \srow N4 & Mượt & $\ge 6$ Flip/s ở mọi tempo & theo luật lật, kiểm bằng unit test & \okmark{} lõi; \pendmark{} Board\\
 N5 & Một cáp & một cáp USB cấp nguồn, nạp và chở nhạc & kiểm khi ghép & \okmark{} theo thiết kế\\
-\srow N6 & Khởi phát & tiếng ra $\le 2$~s sau Play & đồng hồ của App & \okmark{} tính được 0,72~s; \pendmark{} đo\\
+\srow N6 & Khởi phát & tiếng ra $\le 2$~s sau Play & đồng hồ của App & \okmark{} tính được 0.72~s; \pendmark{} đo\\
 \bottomrule
 \end{tabularx}
 \end{table}

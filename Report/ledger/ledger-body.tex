@@ -34,7 +34,7 @@ Nguồn sự thật & \texttt{CONTEXT.md} thuật ngữ; \texttt{docs/adr/} quy�
 \srow \texttt{Src/core/beat.c} & $k = \lceil f\cdot\text{span}/f_s\rceil$, $j = \lfloor \text{into}\cdot k/\text{span} \rfloor$, toàn số nguyên & §1.5\\
 \texttt{Src/core/show.c} & ba Dance, đầu và thân hai lớp, \texttt{show\_place} dời cả hai ảnh nửa độ nghiêng & ADR 0006\\
 \srow \texttt{Src/port/board/} (chưa có; dự kiến) & template TouchGFX; USART1 DMA, DAC kênh 2 + TIM7 + DMA vòng, FreeRTOS & ch.~3, 5, 6\\
-\texttt{App/js/convert.js} & Web Audio giải mã về 22{,}05~kHz; beat detector; lưới nhịp & ADR 0002\\
+\texttt{App/js/convert.js} & Web Audio giải mã về 22.05~kHz; beat detector; lưới nhịp & ADR 0002\\
 \srow \texttt{App/js/session.js} & HELLO, START, BEATS, rồi PCM trong Credit & \texttt{protocol.md}\\
 \texttt{App/js/board-mock.js} & Board ảo: nửa Board của giao thức chạy trong trình duyệt & §5.1\\
 \bottomrule
@@ -43,22 +43,22 @@ Nguồn sự thật & \texttt{CONTEXT.md} thuật ngữ; \texttt{docs/adr/} quy�
 \blk{Số liệu hay bị hỏi}
 \begin{tabularx}{\textwidth}{@{}L{4.1cm}L{4.3cm}L{4.0cm}Y@{}}
 \toprule
-PCM 22{,}05~kHz mono & 44{,}100 B/s & Link 921{,}600 baud 8N1 & 92{,}160 B/s, dư 2,08 lần\\
-Playout buffer & 64~KB, 1,49~s & đầy sau & 0,72~s\\
-Nửa đệm DAC $H = 256$ & hạn chót 11,6~ms & Flip & 6 tới dưới 9 lần/s khi $B \le 180$\\
-Kiểm thử C & 7 nhóm test, qua & App & 18 test qua; CI 3 job xanh\\
+PCM 22.05~kHz mono & 44{,}100 B/s & Link 921{,}600 baud 8N1 & 92{,}160 B/s, dư 2.08 lần\\
+Playout buffer & 64~KB, 1.49~s & đầy sau & 0.72~s\\
+Nửa đệm DAC $H = 256$ & hạn chót 11.6~ms & Flip & 6 tới dưới 9 lần/s khi $B \le 180$\\
+Kiểm thử C & 7 nhóm test, qua & App & 24 test qua; CI 3 job xanh\\
 \bottomrule
 \end{tabularx}
 
 \blk{Câu hỏi khó}
 \begin{tabularx}{\textwidth}{@{}L{4.2cm}Y@{}}
 \toprule
-Board chỉ là cái loa? & Board giữ mọi việc có hạn chót: DAC qua DMA vòng (11,6~ms mỗi nửa), tách khung và CRC, cấp Credit, luồng FreeRTOS, TouchGFX, pha nhịp khóa theo mẫu đã phát (§1.2--1.7)\\
+Board chỉ là cái loa? & Board giữ mọi việc có hạn chót: DAC qua DMA vòng (11.6~ms mỗi nửa), tách khung và CRC, cấp Credit, luồng FreeRTOS, TouchGFX, pha nhịp khóa theo mẫu đã phát (§1.2--1.7)\\
 Board đã phát được tiếng chưa? & Chưa: USART1 DMA và DAC theo TIM7 DMA đang viết trên nền HAL của bản first light (firmware đầu tiên vẽ mèo); lõi Link và Credit đã qua test. Dự phòng: Board ảo, bản PC\\
 Sao bỏ bám nhịp trên chip? & giảng viên đánh giá quá tốn (28-12-2026); phân tích cả bài thấy nhịp từ hai phía nên đúng ngay ô nhịp đầu (ADR 0002)\\
 UART không có điều khiển luồng? & Board báo Credit, tức tổng số byte nó còn nhận được tính từ đầu bài: hai lần (số mẫu đã phát + 32{,}768). App không gửi vượt Credit, nên đệm không bao giờ tràn (§1.4)\\
 Đồng hồ máy tính lệch Board? & Board kéo dữ liệu, đồng hồ DAC là chủ; lệch không dồn vào đệm, pha nhịp đếm mẫu đã phát (§1.4)\\
-Rơi một byte trên dây? & CRC sai thì bỏ khung, dò lại \texttt{0xA5}. Mất khung PCM thì tiếng sau sớm 512 mẫu; Board ghi LOG, App dừng sau 1,5~s đứng yên. USB tự sửa lỗi, nên đó là UART tràn nhận\\
+Rơi một byte trên dây? & CRC sai thì bỏ khung, dò lại \texttt{0xA5}. Mất khung PCM thì tiếng sau sớm 512 mẫu; Board ghi LOG, App dừng sau 1.5~s đứng yên. USB tự sửa lỗi, nên đó là UART tràn nhận\\
 Rút cáp giữa chừng? & App gửi HELLO sau mỗi 1~s không gửi gì; im 3~s thì Board phát nốt đệm rồi về màn hình chờ, App báo ``mất kết nối Board'' (\texttt{protocol.md})\\
 Sao chỉ 6 Flip mỗi giây? & $f = 6$ là sàn, $j = 0$ rơi đúng đầu nhịp; pixel art đổi tư thế theo nhịp, không cần 60 khung/s (§1.5)\\
 Meter lấy từ đâu? & người dùng chọn 2, 3, 4; ước lượng tự động đang hoàn thiện; chưa biết thì nhảy Hào Hứng, không nhấn Downbeat\\

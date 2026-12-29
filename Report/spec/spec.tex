@@ -37,7 +37,7 @@
 \input{titlepage}
 
 \begin{keybox}
-\textbf{Kết luận trước.} Spectrumz là máy phát nhạc nhúng chạy trên một sợi cáp. App trên Chrome đổi mọi file nhạc thành một file Spectrumz gồm PCM và Beat map. Board STM32F429I-DISC1 phát file đó ra loa qua DAC, còn mèo Dam Dam trên LCD nhảy đúng nhịp. Bản tiền khả thi Dam Dam v1.7 đặt việc tìm nhịp trên vi điều khiển. Sau buổi duyệt với giảng viên ngày 28-12-2026, việc ấy chuyển sang App, và Board chỉ giữ những việc có hạn chót: phát mẫu theo đồng hồ, đếm mẫu, lật khung hình theo pha nhịp. App đã lên GitHub Pages. CI chạy ba job xanh: test lõi C trên Windows, biên dịch lõi cho Cortex-M4F và 18 test của App. Board thật đã vẽ được mèo lần đầu. Việc còn lại là firmware phát tiếng (USART1, DAC) và giao diện TouchGFX trên Board, rồi đo ở bàn thử.
+\textbf{Kết luận trước.} Spectrumz là máy phát nhạc nhúng chạy trên một sợi cáp. App trên Chrome đổi mọi file nhạc thành một file Spectrumz gồm PCM và Beat map. Board STM32F429I-DISC1 phát file đó ra loa qua DAC, còn mèo Dam Dam trên LCD nhảy đúng nhịp. Bản tiền khả thi Dam Dam v1.7 đặt việc tìm nhịp trên vi điều khiển. Sau buổi duyệt với giảng viên ngày 28-12-2026, việc ấy chuyển sang App, và Board chỉ giữ những việc có hạn chót: phát mẫu theo đồng hồ, đếm mẫu, lật khung hình theo pha nhịp. App đã lên GitHub Pages. CI chạy ba job xanh: test lõi C trên Windows, biên dịch lõi cho Cortex-M4F và 24 test của App. Board thật đã vẽ được mèo lần đầu. Việc còn lại là firmware phát tiếng (USART1, DAC) và giao diện TouchGFX trên Board, rồi đo ở bàn thử.
 \end{keybox}
 
 {\hypersetup{linkcolor=black}\small\tableofcontents}
