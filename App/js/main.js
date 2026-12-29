@@ -552,6 +552,8 @@ async function checkBeats(file) {
   badge.textContent = `F = ${r.f.toFixed(3)} · ${pass ? 'đạt' : 'chưa đạt'}`;
   const txt = document.createElement('span');
   txt.textContent = `precision ${r.precision.toFixed(3)}, recall ${r.recall.toFixed(3)}; ${r.hits} khớp trên ${est.length} Beat mark và ${ref.times.length} nhịp đáp án (đọc theo ${ref.unit}), cửa sổ ±${TOLERANCE_S * 1000} ms.`;
+  // A short window shows one line of it; the whole text stays on hover
+  txt.title = txt.textContent;
   $('checkOut').append(badge, txt);
 }
 

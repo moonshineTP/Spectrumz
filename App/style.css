@@ -302,6 +302,9 @@ select, input[type="file"] {
   #convert:has(#song:not([hidden])) .drop { flex: none; padding: 8px 12px; }
   #convert:has(#song:not([hidden])) .drop span { display: none; }
   #song { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
+  /* Meter and Downbeat share one line in the narrow card; the hint takes the next */
+  .meter-row { column-gap: 8px; }
+  .meter-row .field { gap: 5px; }
   .wave { flex: 1 1 0; height: auto; min-height: 64px; max-height: 260px; }
 
   /* Play: the Link log takes the height the stats leave */
@@ -314,8 +317,16 @@ select, input[type="file"] {
   #lcd { height: clamp(320px, min(100dvh - var(--head) - 186px, (100vw - 1000px) * 4 / 3), 640px); width: auto; }
 }
 
-/* A short window: the wordmark drops to 3x and the header to 60 px */
+/* A short window: the wordmark drops to 3x and the header to 60 px; the Convert card's waveform
+   may shrink to 32 px and its rows close up, so a loaded song still fits at 1280 x 640 */
 @media (min-width: 1280px) and (min-height: 640px) and (max-height: 719px) {
   :root { --head: 60px; }
   .wordmark { width: 189px; height: 36px; }
+  .wave { min-height: 32px; }
+  .meter-row { row-gap: 6px; margin-top: 8px; }
+  .downloads { margin-top: 8px; }
+  /* Kiểm bám nhịp: once a result shows, the file-format hint goes and the detail keeps one line
+     (its title holds the rest), so the card leaves Convert its height */
+  #check:has(#checkOut:not(:empty)) .hint { display: none; }
+  .check-out > span:last-child { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
 }
