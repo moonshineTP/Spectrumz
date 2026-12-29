@@ -1,21 +1,21 @@
 % Chương 5: Kiểm thử. Cần: hợp đồng lõi, bản đồ repo, yêu cầu. Cung cấp: bằng chứng, danh sách đo trước vấn đáp.
 \chapter{Kiểm thử}
-Kiểm lỗi sớm trên máy tính giúp thu hẹp diện dò lỗi khi ghép phần cứng thật. Mỗi hợp đồng ở Chương 3 đều có tầng kiểm thử tự động không cần Board, bên cạnh bản first light đã vẽ mèo trên kit; các đại lượng phụ thuộc đồng hồ, cáp và loa thật nằm ở danh sách đo bàn thử.
+Kiểm lỗi sớm trên máy tính giúp thu hẹp diện dò lỗi khi ghép phần cứng thật. Mỗi hợp đồng ở Chương 3 đều có tầng kiểm thử tự động không cần Board, bên cạnh demo UC1 chạy trên kit; các đại lượng phụ thuộc đồng hồ, cáp và loa thật nằm ở danh sách đo bàn thử.
 
 \section{Các tầng kiểm thử}
-Bảng~\ref{tab:tests} xếp các tầng từ nhanh nhất tới gần phần cứng nhất. Các tầng cục bộ đều qua ngày \docdate; trên CI, hai job \texttt{windows-msys2} và \texttt{arm-core} xanh, còn job \texttt{app} đang sửa lỗi treo ở \texttt{stream.test.mjs}.
+Bảng~\ref{tab:tests} xếp các tầng từ nhanh nhất tới gần phần cứng nhất. Các tầng cục bộ đều qua ngày \docdate; trên CI, cả ba job đều xanh.
 
 \begin{table}[!htbp]\centering\footnotesize\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{0.95}\caption{Các tầng kiểm thử và kết quả}\label{tab:tests}
 \begin{tabularx}{\textwidth}{L{1.9cm}L{2.8cm}YL{1.75cm}}
 \toprule\hrow \hd{Tầng} & \hd{Phép thử} & \hd{Kiểm điều gì} & \hd{Kết quả}\\\midrule
 Đơn vị C & \texttt{test\_link}: 3 ca & CRC cho \texttt{0x29B1} trên \texttt{"123456789"}; khung đi rồi về nguyên vẹn; khung hỏng bị bỏ rồi bắt lại ở \texttt{A5}; vòng đệm không tràn khi App giữ Credit & \okmark{} qua\\
-\srow Đơn vị C & \texttt{test\_core}, \texttt{test\_scene}: 11 ca (6+5) & $k$, $j$ đúng mép nhịp; tua nhị phân; 3 Dance giữ cổ liền; \texttt{show\_place}, \texttt{show\_shadow}, Theme; 4 Scene, chu kỳ 30~s và vòng nạp Q0.16 & \okmark{} qua\\
+\srow Đơn vị C & \texttt{test\_core}, \texttt{test\_scene}, \texttt{test\_input}: 33 ca (9+6+18) & $k$, $j$ đúng mép nhịp; tua nhị phân; Dance qua đủ nút, cổ liền; bóng, Theme; 4 Scene, vòng nạp Q0.16; nút, độ nghiêng, luật 1.2~s & \okmark{} qua\\
 Đơn vị JS & \texttt{core.test.mjs}: 15 test & khung, file Spectrumz, vòng đệm, luật bắt đầu phát (đủ 66{,}150 mẫu im lặng rồi mới phát), lưới nhịp, F-measure & \okmark{} qua\\
-\srow Đối chiếu & \texttt{parity.test.mjs}: 3 test & mã băm của từng khung $240 \times 320$ do lõi C vẽ trùng với bản JS của \texttt{beat.c} và \texttt{show.c}; Palette và màu CSS của App trùng lõi; hình học các lớp art giữ đúng & \okmark{} qua\\
+\srow Đối chiếu & \texttt{parity}, \texttt{lcd.test.mjs}: 13 test & mã băm của từng khung $240 \times 320$ do lõi C vẽ trùng với bản JS của \texttt{beat.c} và \texttt{show.c}; Palette và màu CSS của App trùng lõi; hình học các lớp art giữ đúng & \okmark{} qua\\
 Tích hợp & \texttt{stream.test.mjs}: 10 test & LinkSession phát một bài vào Board ảo, mọi byte qua \texttt{encodeFrame} và \texttt{FrameParser}; dừng giữa bài không treo; 4 ca kiểm nhịp sống của Link; luật đứng yên không cắt Play trong lúc chờ phát; đồng hồ DAC chạy nhanh hơn thật & \okmark{} qua\\
 \srow Bản PC & xem trước SDL2 & lõi vẽ mèo theo bài nhịp gõ có Beat map chính xác; xuất dải Flip của mỗi Dance thành ảnh (Hình~\ref{fig:cat}) & \okmark{} chạy\\
-CI & \texttt{windows-msys2}, \texttt{arm-core}, \texttt{app} & dựng sạch và 14 ca test C trên Windows; \texttt{damdam.h} khớp bộ sinh; từng file lõi biên dịch Cortex-M4F với \texttt{-Werror}; 28 test Node của App & \pendmark{} 2/3 xanh (\texttt{app} treo)\\
-\srow Board, first light & BSP, LTDC chế độ L8, đệm đôi & mèo, đã nâng 20 điểm ảnh và có bóng, hiện trên Board thật; kiểm bằng cách đọc bộ nhớ khung qua SWD; mã 27{,}340 byte, 0 cảnh báo & \pendmark{} chưa commit\\
+CI & \texttt{windows-msys2}, \texttt{arm-core}, \texttt{app} & dựng sạch và 40 ca test C trên Windows; \texttt{damdam.h} khớp bộ sinh; từng file lõi biên dịch Cortex-M4F với \texttt{-Werror}; 39 test Node của App & \okmark{} 3/3 xanh\\
+\srow Board, demo UC1 & \texttt{Src/port/\allowbreak metronome/} & bốn Scene và các Dance với bài nhịp gõ không tiếng: ít nhất 6.000 Flip/s ở Meter 2 tới 7 (N4), sót 0/452 & \okmark{} đạt\\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -23,7 +23,7 @@ CI & \texttt{windows-msys2}, \texttt{arm-core}, \texttt{app} & dựng sạch và
 Phép thử đối chiếu là chốt chặn của toàn bộ thiết kế ``một lõi, ba nơi chạy''. Nếu bản JS của App lệch khỏi lõi C dù một khung hình, bản xem trước trong trình duyệt sẽ nói dối về những gì Board vẽ. Vì luật lật khung chỉ dùng số nguyên, hai bản phải trùng nhau tuyệt đối chứ không chỉ gần đúng.
 
 \section{Chưa đo: việc của bàn thử}
-Chưa số nào được đo trên Board. Bảng~\ref{tab:bench} nêu từng số, cách đo và ngưỡng đạt, để ngày ghép Board là một danh sách kiểm chứ không phải một buổi dò lỗi.
+Trên Board mới đo được N4 và độ trôi của Gyro. Bảng~\ref{tab:bench} nêu các số còn lại, cách đo và ngưỡng đạt.
 
 \begin{table}[!htbp]\centering\footnotesize\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{0.95}\caption{Danh sách đo trên Board}\label{tab:bench}
 \begin{tabularx}{\textwidth}{L{2.9cm}YL{3.6cm}}
@@ -31,12 +31,11 @@ Chưa số nào được đo trên Board. Bảng~\ref{tab:bench} nêu từng s�
 Thông lượng Link & App gửi 10~MB qua cổng COM ảo, chia cho thời gian & đạt $\ge 52.9$ KB/s (1.2 lần PCM); mục tiêu 88.2 KB/s\\
 \srow Underrun (N2) & phát một bài 10 phút, đọc bộ đếm trong STATUS & 0\\
 Khớp hình, tiếng (N3) & quay 240 khung/s cả loa lẫn LCD với bài nhịp gõ & lệch trong $\pm 40$~ms\\
-\srow Tốc độ lật (N4) & đếm Flip trong 10~s ở 60, 120, 180 nhịp/phút & $\ge 6$ Flip/s\\
-Đồng hồ mẫu & so số mẫu Board báo với đồng hồ của App sau 60~s & lệch $< 200$ ppm\\
-\srow Khởi phát (N6) & từ lúc bấm Play tới tiếng đầu tiên & 3~s, không quá 3.5~s\\
-Thời gian một khung & đo tick TouchGFX và tải CPU bằng bộ đếm chu kỳ & dưới một khung màn hình\\
-\srow Nút \texttt{PA0} (F7) & bấm 20 lần liên tiếp, kiểm đổi Dance và thời gian phản hồi & 20/20 đổi đúng, $\le 100$~ms\\
-Gyro \texttt{SPI5} (F8) & nghiêng trái/phải và đặt yên kit 60~s & phản hồi $\le 100$~ms, 0 trôi\\
+\srow Đồng hồ mẫu & so số mẫu Board báo với đồng hồ của App sau 60~s & lệch $< 200$ ppm\\
+Khởi phát (N6) & từ lúc bấm Play tới tiếng đầu tiên & 3~s, không quá 3.5~s\\
+\srow Thời gian một khung & đo tick TouchGFX và tải CPU bằng bộ đếm chu kỳ & dưới một khung màn hình\\
+Nút \texttt{PA0} (F7) & bấm 20 lần khi đang phát, đo thời gian phản hồi & 10 dừng, 10 phát tiếp, $\le 100$~ms\\
+\srow Gyro \texttt{SPI5} (F8) & nghiêng trái/phải khi đang nhảy; đặt yên 69~s đã đạt, không trôi & phản hồi $\le 100$~ms\\
 \bottomrule
 \end{tabularx}
 \end{table}

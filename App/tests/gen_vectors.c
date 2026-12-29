@@ -34,9 +34,9 @@
  *   leansum  fnv: tilt_mdeg and tilt_lean over the whole range, udeg step 333
  *   button   seq raw dt ret down held: one button_step each, a new seq starts released
  *   buttonwalk seed steps presses fnv: random bouncing levels and poll gaps
- *   stall    seq stalled dt ret ms: one stall_step each, a new seq starts with a running song
- *   stallwalk seed steps glares fnv: random runs and stops of the song, random gaps
- *   showin   meter n lean panic stall ret fnv: show_update_in from a fresh show_t
+ *   stall    seq stalled dt ret ms: one stall_step each (ret 0..255), a new seq starts running
+ *   stallwalk seed steps sum fnv: random runs and stops of the song, random gaps; sum of rets
+ *   showin   meter n lean panic stall ret fnv: show_update_in from a fresh show_t, stall 0..255
  *   showseq  seq meter n lean panic stall ret fnv: show_update_in on one show_t that keeps
  *            what it drew, so the no-redraw rule and a stall's stiffness show
  */
@@ -192,7 +192,7 @@ static void print_button(int seq, button_t *b, bool raw, uint32_t dt)
 /** @brief Feeds one stalled-or-not reading and prints it with what stall_step returned. */
 static void print_stall(int seq, stall_t *st, bool stalled, uint32_t dt)
 {
-    bool r = stall_step(st, stalled, dt);
+    uint8_t r = stall_step(st, stalled, dt);
     printf("stall %d %d %u %d %u\n", seq, stalled, dt, r, st->ms);
 }
 
@@ -200,9 +200,9 @@ static void print_stall(int seq, stall_t *st, bool stalled, uint32_t dt)
 static void print_inputs(const uint32_t *marks, show_fb_t fb)
 {
     printf("inputconsts TILT_MAX_MDEG=%d TILT_DEAD_MDPS=%d TILT_TAU_MS=%d TILT_PANIC_ON_MDEG=%d"
-           " TILT_PANIC_OFF_MDEG=%d BUTTON_STABLE_MS=%d STALL_MS=%d\n",
+           " TILT_PANIC_OFF_MDEG=%d BUTTON_STABLE_MS=%d STALL_MS=%d STALL_FALL_MS=%d STALL_DONE=%d\n",
            TILT_MAX_MDEG, TILT_DEAD_MDPS, TILT_TAU_MS, TILT_PANIC_ON_MDEG, TILT_PANIC_OFF_MDEG, BUTTON_STABLE_MS,
-           STALL_MS);
+           STALL_MS, STALL_FALL_MS, STALL_DONE);
 
     /* Tilt: every dead-zone edge and extreme rate at every dt edge, each from a level kit */
     static const int32_t rates[] = {2000, -2000, 1999, -1999, 0, 100000, -100000, INT32_MAX, INT32_MIN};
@@ -330,6 +330,11 @@ static void print_inputs(const uint32_t *marks, show_fb_t fb)
     st = (stall_t){0};
     for (int k = 0; k < 4; ++k) print_stall(seq, &st, true, 0);
     ++seq;
+    /* The fall: 0 up to 1,000 ms, then 1, 2, ... 255 at 1,200 ms */
+    st = (stall_t){0};
+    static const uint32_t fall[] = {0, 999, 1, 1, 100, 98, 1, 1};
+    for (size_t k = 0; k < sizeof fall / sizeof fall[0]; ++k) print_stall(seq, &st, true, fall[k]);
+    ++seq;
     /* Random runs and stops: the song stops about one reading in 8 and stays stopped a while */
     for (uint32_t seed = 1; seed <= 3; ++seed) {
         uint32_t x = seed, glares = 0;
@@ -341,7 +346,7 @@ static void print_inputs(const uint32_t *marks, show_fb_t fb)
             uint32_t a = lcg(&x);
             if ((a >> 4) % 8u == 0) stalled = !stalled;
             uint32_t dt = (a >> 20) % 61u == 0 ? 2000u : (a >> 12) % 41u;
-            bool r = stall_step(&st, stalled, dt);
+            uint8_t r = stall_step(&st, stalled, dt);
             glares += r;
             h = fnv_i32(fnv_i32(h, r), (int32_t)st.ms);
         }
@@ -350,12 +355,13 @@ static void print_inputs(const uint32_t *marks, show_fb_t fb)
 
     /* show_update_in from a fresh show_t: every Meter, outside and inside the Beat map, leans
      * that the clamp bites, the startled face, and a stall (which a fresh show_t draws as asked) */
-    static const show_in_t ins[] = {{0, false, false},  {41, false, false}, {-41, true, false},
-                                    {32767, false, false}, {-32768, true, false}, {12, true, false},
-                                    {0, false, true},   {41, true, true},   {-41, false, true}};
-    static const uint8_t meters[] = {0, 2, 3, 4};
+    static const show_in_t ins[] = {{0, false, 0},   {41, false, 0},  {-41, true, 0},    {32767, false, 0},
+                                    {-32768, true, 0}, {12, true, 0},  {0, false, 1},     {41, true, 128},
+                                    {-41, false, 220}, {0, false, 254}, {20, true, 255}};
+    static const uint8_t meters[] = {0, 2, 3, 4, 5, 6, 7};
+    const int n_meters = sizeof meters / sizeof meters[0];
     const uint32_t ns[] = {0, marks[20] + 777, marks[31] + 5000, marks[N_MARKS - 1] + 2000};
-    for (int mi = 0; mi < 4; ++mi)
+    for (int mi = 0; mi < n_meters; ++mi)
         for (int ni = 0; ni < 4; ++ni)
             for (size_t k = 0; k < sizeof ins / sizeof ins[0]; ++k) {
                 beat_map_t map = {marks, N_MARKS, 22050, meters[mi], 0};
@@ -374,11 +380,11 @@ static void print_inputs(const uint32_t *marks, show_fb_t fb)
     static const struct {
         int pos;
         show_in_t in;
-    } script[] = {{0, {0, false, false}},  {0, {0, false, false}},   {0, {20, false, false}},
-                  {0, {20, false, true}},  {0, {-30, true, true}},   {1, {-30, true, true}},
-                  {1, {-30, true, false}}, {1, {-30, true, false}},  {2, {-30, true, true}},
-                  {2, {41, false, true}},  {3, {5, false, false}}};
-    for (int mi = 0; mi < 4; ++mi) {
+    } script[] = {{0, {0, false, 0}},    {0, {0, false, 0}},     {0, {20, false, 0}},
+                  {0, {20, false, 1}},    {0, {-30, true, 128}},  {1, {-30, true, 255}},
+                  {1, {-30, true, 255}},  {1, {-30, true, 0}},    {1, {-30, true, 0}},
+                  {2, {-30, true, 220}},  {2, {41, false, 220}},  {3, {5, false, 0}}};
+    for (int mi = 0; mi < n_meters; ++mi) {
         beat_map_t map = {marks, N_MARKS, 22050, meters[mi], 0};
         const uint32_t at[] = {marks[20] + 777, marks[21] + 100, marks[22] + 100, marks[N_MARKS - 1] + 2000};
         show_t sh = {0};
@@ -393,7 +399,7 @@ static void print_inputs(const uint32_t *marks, show_fb_t fb)
         ++seq;
         /* A stall on a show_t that has drawn nothing takes the call's lean and face */
         show_t fresh = {0};
-        const show_in_t first = {33, true, true};
+        const show_in_t first = {33, true, 200};
         uint32_t cursor = 0;
         beat_pos_t p = {0};
         bool ok = beat_locate(&map, at[0], &cursor, &p);
@@ -411,7 +417,8 @@ int main(int argc, char **argv)
     uint32_t marks[N_MARKS];
     static show_fb_t fb;
     make_marks(marks);
-    static const uint8_t meters[] = {0, 2, 3, 4};
+    /* Every Meter with a Dance, the unknown one, and 1 and 8, which must draw as unknown */
+    static const uint8_t meters[] = {0, 1, 2, 3, 4, 5, 6, 7, 8};
     uint32_t cases = 0;
     /* First line: the Beat marks themselves, so the JS side needs no copy of make_marks */
     printf("marks");
@@ -437,14 +444,14 @@ int main(int argc, char **argv)
     /* Then the Scenes: constants, poses, ring arcs */
     print_scenes();
     /* Every Meter, two first Downbeats, positions from before the first mark to past the last */
-    for (int mi = 0; mi < 4; ++mi) {
+    for (size_t mi = 0; mi < sizeof meters / sizeof meters[0]; ++mi) {
         for (uint32_t fd = 0; fd < 2; ++fd) {
-            beat_map_t map = {marks, N_MARKS, 22050, meters[mi], meters[mi] ? fd : 0};
+            beat_map_t map = {marks, N_MARKS, 22050, meters[mi], meters[mi] > 1 ? fd : 0};
             uint32_t cursor = 0;
             for (uint32_t n = 0; n < marks[N_MARKS - 1] + 3000; n += step) {
                 beat_pos_t p = {0};
                 bool ok = beat_locate(&map, n, &cursor, &p);
-                show_rig_t r = show_rig(show_dance(map.meter), ok ? &p : NULL, map.meter);
+                show_rig_t r = show_rig(ok ? &p : NULL, map.meter);
                 int16_t cx, cy, rx, ry;
                 show_shadow(&r, &cx, &cy, &rx, &ry);
                 /* A fresh show_t forces a full redraw of this frame */

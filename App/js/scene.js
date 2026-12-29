@@ -7,7 +7,7 @@
  * never a -0) where it can; parity.test.mjs checks the constants, sampled poses, whole-period
  * digests and the ring against App/tests/vectors.txt, which gen_vectors.c prints from the C core.
  */
-import { showRig, showDance, THEME } from './show.js';
+import { showRig, THEME } from './show.js';
 
 /** scene_t */
 export const SCENE = Object.freeze({ BEGIN: 0, READY: 1, HOLE: 2, DANCE: 3 });
@@ -18,7 +18,7 @@ export const SCENE_K = Object.freeze({
   HOLE_MIN_MS: 3000, SPIRAL_MS: 600, RELEASE_MS: 400,
   Z_PERIOD_MS: 1000, Z_FLIGHT_MS: 2500, Z_COUNT: 3,
   NOD_PERIOD_MS: 3000, NOD_DROOP_MS: 2000, NOD_UP: -2, NOD_DOWN: 4,
-  IDLE_BPM: 54, IDLE_METER: 3, IDLE_ZOOM: 2, RIG_NUM: 2, RIG_DEN: 3, IDLE_PERIOD_MS: 30000,
+  IDLE_BPM: 104, IDLE_METER: 4, IDLE_ZOOM: 2, RIG_NUM: 1, RIG_DEN: 2, IDLE_PERIOD_MS: 30000,
   STAGE_W: 240, RING_R: 48, RING_W: 6, INK_R: 56, RIM_W: 24, RIM_EDGE: 2, SPIRAL_HALF_TURNS: 3,
   TITLE_Y: 64, STATUS_Y: 90, CAT_X: 56, CAT_TOP: 122, CAT_FEET: 266, SHADOW_RX: 35, SHADOW_RY: 4,
   GLYPH_W: 7, GLYPH_H: 12, ZSLOT_X: 193, ZSLOT_Y: 46, ZSLOT_W: 21, ZSLOT_H: 36,
@@ -30,17 +30,17 @@ const MS_PER_MIN = 60000;
 const Z_ZOOM_TO = 3; // a flying z lands at the wordmark's zoom
 
 /**
- * Ready's Du Dương at tMs (< IDLE_PERIOD_MS) on the synthetic 3/4 clock, in zoom-2 pixels (sway_rig).
+ * Ready's light Hào Hứng at tMs (< IDLE_PERIOD_MS) on the synthetic 4/4 clock, in zoom-2 pixels (warmup_rig).
  * @param {number} tMs milliseconds into the period
  * @returns {ReturnType<typeof showRig>} the rig
  */
-function swayRig(tMs) {
+function warmupRig(tMs) {
   // Beats elapsed = t * BPM / 60,000 exactly: whole beats, and the remainder as the phase
   const q = tMs * K.IDLE_BPM;
   const beat = Math.floor(q / MS_PER_MIN), flip = q % MS_PER_MIN;
   const p = { beat, count: beat, flip, flips: MS_PER_MIN, barBeat: beat % K.IDLE_METER, phaseQ16: Math.floor((flip * 65536) / MS_PER_MIN) };
-  const r = showRig(showDance(K.IDLE_METER), p, K.IDLE_METER);
-  // Zoom 3 to zoom 2; C truncates toward zero, and | 0 does too without leaving a -0
+  const r = showRig(p, K.IDLE_METER);
+  // Zoom 3 to zoom 2, and lighter; C truncates toward zero, and | 0 does too without leaving a -0
   const scale = (v) => ((v * K.RIG_NUM) / K.RIG_DEN) | 0;
   r.body.x = scale(r.body.x);
   r.body.y = scale(r.body.y);
@@ -63,7 +63,7 @@ function nodRig(fMs) {
   // Smoothstep 3u^2 - 2u^3 slows the head at both ends; the lift runs it backwards
   const e = Math.floor((3 * u * u - Math.floor((2 * u * u * u) / 256)) / 256);
   const down = droop ? e : 256 - e;
-  const r = showRig(0, null, 0);
+  const r = showRig(null, 0);
   r.head.y = K.NOD_UP + Math.floor(((K.NOD_DOWN - K.NOD_UP) * down) / 256);
   return r;
 }
@@ -100,10 +100,10 @@ function flyingZ(ageMs) {
  */
 export function scenePose(s, tMs) {
   // Hole and Dance: rest rig, no z, no wordmark
-  const pose = { rig: showRig(0, null, 0), z: Array.from({ length: K.Z_COUNT }, restingZ), wordZ: false };
-  // Ready is awake: the sway, and the whole wordmark
+  const pose = { rig: showRig(null, 0), z: Array.from({ length: K.Z_COUNT }, restingZ), wordZ: false };
+  // Ready is awake: the warm-up, and the whole wordmark
   if (s === SCENE.READY) {
-    pose.rig = swayRig(tMs % K.IDLE_PERIOD_MS);
+    pose.rig = warmupRig(tMs % K.IDLE_PERIOD_MS);
     pose.wordZ = true;
   }
   // Begin is asleep: the nod, and the wordmark's z waits for the first landing

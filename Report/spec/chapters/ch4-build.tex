@@ -6,11 +6,11 @@ Khi đưa bốn hợp đồng thiết kế xuống mã nguồn, nhóm giữ nguy
 \begin{table}[!htbp]\centering\footnotesize\caption{Thư mục mã nguồn, nội dung và tình trạng ngày \docdate}\label{tab:repo}
 \begin{tabularx}{\textwidth}{L{2.6cm}L{6.4cm}Y}
 \toprule\hrow \hd{Thư mục} & \hd{Nội dung} & \hd{Tình trạng}\\\midrule
-\texttt{App/} & trang HTML, 13 mô-đun JavaScript, 3 file test Node & \okmark{} đã commit và lên Pages ngày 29-12-2026\\
-\srow \texttt{Src/core/} & \texttt{link}, \texttt{player}, \texttt{beat}, \texttt{show}, \texttt{scene}, C11 không HAL & \okmark{} qua test, biên dịch cho Cortex-M4F\\
+\texttt{App/} & trang HTML, 17 mô-đun JavaScript, 4 file test Node & \okmark{} đã commit và lên Pages ngày 29-12-2026\\
+\srow \texttt{Src/core/} & \texttt{link}, \texttt{player}, \texttt{beat}, \texttt{show}, \texttt{scene}, \texttt{input}, C11 không HAL & \okmark{} qua test, biên dịch cho Cortex-M4F\\
 \texttt{Src/art/} & \texttt{make\_damdam.py} sinh \texttt{damdam.h}; ảnh PNG đầu và thân cho TouchGFX & \okmark{} CI kiểm header khớp bộ sinh\\
 \srow \texttt{Src/port/pc/} & cửa sổ SDL2 thay LCD, âm thanh SDL thay loa & \okmark{} chạy\\
-\texttt{Src/port/board/} & project TouchGFX từ template STM32F429I-DISCO Rev E, cấu hình thêm bằng CubeMX & \pendmark{} dự kiến: bản first light (BSP, LTDC L8 vẽ mèo) đang dựng cục bộ, chưa commit; chờ phần phát tiếng và TouchGFX Designer\\
+\texttt{Src/port/board/} & project TouchGFX từ template STM32F429I-DISCO Rev E, cấu hình thêm bằng CubeMX & \pendmark{} dự kiến; demo UC1 vẽ bằng BSP, LTDC đã chạy trên kit ở \texttt{Src/port/metronome/}, chờ phần phát tiếng và TouchGFX\\
 \srow \texttt{Sim/renode/} & mô tả nền DISC1 cho Renode, chạy ELF và hiện LTDC & \pendmark{} nền đã có, chờ firmware\\
 \bottomrule
 \end{tabularx}
@@ -67,4 +67,4 @@ App chia theo cùng ranh giới với Board, nên mỗi mô-đun giữ một h�
 \end{tabularx}
 \end{table}
 
-Người dùng chọn Meter 2, 3 hoặc 4 trong App; ước lượng tự động từ độ nhấn bass dưới 200~Hz ở mỗi nhịp đang hoàn thiện. Tới khi xong, ``Tự động'' hiện ``không rõ'' và Board nhảy Hào Hứng, không nhấn Downbeat. Mọi hàm, cả C lẫn JavaScript, mang một chú thích \texttt{@brief}, và mọi khối logic mang một dòng chú thích, để mỗi thành viên đọc được mã ở buổi vấn đáp.
+Người dùng chọn Meter từ 2 tới 7 trong App; ước lượng tự động từ độ nhấn bass dưới 200~Hz ở mỗi nhịp đang hoàn thiện. Tới khi xong, ``Tự động'' hiện ``không rõ'' và Board nhảy Hào Hứng, không nhấn Downbeat. Mọi hàm, cả C lẫn JavaScript, mang một chú thích \texttt{@brief}, và mọi khối logic mang một dòng chú thích, để mỗi thành viên đọc được mã ở buổi vấn đáp.

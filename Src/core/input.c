@@ -1,6 +1,7 @@
 /**
  * @file input.c
- * @brief Tilt from the gyroscope and presses from the USER button (see input.h); integer math only.
+ * @brief Tilt from the gyroscope, presses from the USER button, and a song that stands still
+ *        (see input.h); integer math only.
  */
 #include "input.h"
 
@@ -82,4 +83,22 @@ bool button_step(button_t *b, bool raw_down, uint32_t dt_ms)
     b->down = raw_down;
     b->held = 0;
     return raw_down;
+}
+
+/** @brief Follows whether the song stands still (see input.h). */
+uint8_t stall_step(stall_t *s, bool stalled, uint32_t dt_ms)
+{
+    /* The song runs, or has only just stopped: the count starts at 0, for what came before this
+     * call still sounded. */
+    if (!stalled || !s->stalled) {
+        *s = (stall_t){stalled, 0};
+        return 0;
+    }
+    /* Count up to the limit and no further, so a long pause cannot overflow. */
+    const uint32_t left = STALL_MS - s->ms;
+    s->ms += dt_ms < left ? dt_ms : left;
+    /* Nothing happens at first; then 1..STALL_DONE spread evenly over the fall. */
+    if (s->ms < STALL_MS - STALL_FALL_MS)
+        return 0;
+    return (uint8_t)(1 + (s->ms - (STALL_MS - STALL_FALL_MS)) * (STALL_DONE - 1) / STALL_FALL_MS);
 }

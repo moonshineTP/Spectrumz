@@ -17,6 +17,8 @@ export const TILT_PANIC_ON_MDEG = 20000;  // the startled face appears here ...
 export const TILT_PANIC_OFF_MDEG = 15000; // ... and stays until here
 export const BUTTON_STABLE_MS = 20;       // a level counts once it has held this long
 export const STALL_MS = 1200;             // a shorter gap in the song is nothing special
+export const STALL_FALL_MS = 200;         // the last part of it, where the cat comes down
+export const STALL_DONE = 255;            // stall_step's answer once the cat is down and glares
 
 const UDEG_PER_MDEG = 1000;
 const TILT_DT_CAP_MS = 100;  // a longer gap is a stall, not a turn
@@ -132,7 +134,8 @@ export function createStall() {
  * @param {{stalled: boolean, ms: number}} s stall, updated in place
  * @param {boolean} stalled no sample sounds now, although the song has not ended
  * @param {number} dtMs time since the previous call (uint32)
- * @returns {boolean} true once the song has stood still STALL_MS after the first stalled call
+ * @returns {number} 0 until STALL_MS - STALL_FALL_MS, then 1..254 while the cat comes down,
+ *          STALL_DONE from STALL_MS on
  */
 export function stallStep(s, stalled, dtMs) {
   const now = !!stalled;
@@ -140,10 +143,12 @@ export function stallStep(s, stalled, dtMs) {
   if (!now || !s.stalled) {
     s.stalled = now;
     s.ms = 0;
-    return false;
+    return 0;
   }
   // Count up to the limit and no further, so a long pause cannot overflow
   const left = STALL_MS - s.ms, dt = dtMs >>> 0;
   s.ms += dt < left ? dt : left;
-  return s.ms >= STALL_MS;
+  // The last STALL_FALL_MS ramp 1..STALL_DONE; ms - start >= 0 there, so | 0 is C's division
+  const start = STALL_MS - STALL_FALL_MS;
+  return s.ms < start ? 0 : 1 + ((((s.ms - start) * (STALL_DONE - 1)) / STALL_FALL_MS) | 0);
 }

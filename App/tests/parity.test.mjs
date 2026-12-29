@@ -12,7 +12,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { BeatLocator } from '../js/beat.js';
-import { showRig, showDance, showShadow, showGlow, showNotes, showIn, showUpdateIn, createShow, parseArt, rasterize, frameHash, paletteOf, THEME, SHOW_K, NOTE_ART, SHOW_W, SHOW_H, ART_W, ART_HEAD_H } from '../js/show.js';
+import { showRig, showShadow, knownMeter, NODES, showGlow, showNotes, showIn, showUpdateIn, createShow, parseArt, rasterize, frameHash, paletteOf, THEME, SHOW_K, NOTE_ART, SHOW_W, SHOW_H, ART_W, ART_HEAD_H } from '../js/show.js';
 import * as input from '../js/input.js';
 import { scenePose, sceneRingQ16, SCENE_K } from '../js/scene.js';
 import { HOLD_SAMPLES } from '../js/ring.js';
@@ -82,7 +82,7 @@ test('beat_locate, show_rig, show_shadow and show_update match the C core', () =
     assert.equal(!!p, !!valid, `valid at ${at}`);
     if (p) assert.deepEqual([p.beat, p.count, p.flip, p.flips, p.barBeat, p.phaseQ16], [beat, count, flip, flips, barBeat, phase], `beat at ${at}`);
     // Rig and shadow
-    const r = showRig(showDance(meter), p, meter);
+    const r = showRig(p, meter);
     assert.deepEqual([r.body.x, r.body.y, r.body.lean, r.head.x, r.head.y], [bx, by, bl, hx, hy], `rig at ${at}`);
     const s = showShadow(r);
     assert.deepEqual([s.cx, s.cy, s.rx, s.ry], [cx, cy, rx, ry], `shadow at ${at}`);
@@ -149,6 +149,27 @@ test('show_notes matches field by field at sampled beat positions', () => {
     assert.deepEqual(got, want, `notes at M=${meter} fd=${fd} n=${n}`);
   }
   assert.ok(tagged.notes.length > 100);
+});
+
+test('Dance path: Flip 0 of every beat is that beat\'s Node, and Meters outside 2..7 dance as unknown', () => {
+  for (const meter of [0, 2, 3, 4, 5, 6, 7]) {
+    const m = meter || 2;
+    for (let beat = 0; beat < 2 * m; beat++) {
+      // On the beat itself (Flip 0) the curve stands exactly on the Node; the head within its slack
+      const p = { beat, count: beat, flip: 0, flips: 4, barBeat: meter ? beat % m : -1 };
+      const node = NODES[meter][meter ? beat % m : beat & 1];
+      const r = showRig(p, meter);
+      const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+      assert.deepEqual([r.body.x, r.body.y, r.body.lean, r.head.x, r.head.y],
+        [node[0], node[1], node[2], clamp(node[3], -12, 12), clamp(node[4], -12, 6)], `M=${meter} beat ${beat}`);
+    }
+  }
+  // 1, 8 and anything else draw the unknown Meter's Dance
+  const p = { beat: 5, count: 5, flip: 1, flips: 3, barBeat: 0 };
+  for (const odd of [1, 8, 9, 255]) {
+    assert.equal(knownMeter(odd), 0);
+    assert.deepEqual(showRig(p, odd), showRig({ ...p, barBeat: -1 }, 0));
+  }
 });
 
 /* ---------------------------------------------------------------- the kit's inputs (F7, F8) */
@@ -234,13 +255,13 @@ test('button_step matches over long random walks', () => {
   }
 });
 
-test('stall_step matches at the 1,200 ms edge, past it, at 33 ms polls and with no time passing', () => {
+test('stall_step matches at the 1,200 ms edge, past it, through the fall, at 33 ms polls and with no time passing', () => {
   let seq = -1, s = null;
   for (const [q, stalled, dt, ret, ms] of num(tagged.stall)) {
     // A new run starts with a running song
     if (q !== seq) { seq = q; s = input.createStall(); }
     const r = input.stallStep(s, !!stalled, dt);
-    assert.deepEqual([+r, s.ms], [ret, ms], `stall seq ${q} stalled ${stalled} dt ${dt}`);
+    assert.deepEqual([r, s.ms], [ret, ms], `stall seq ${q} stalled ${stalled} dt ${dt}`);
   }
   assert.ok(tagged.stall.length > 50);
 });
@@ -256,7 +277,7 @@ test('stall_step matches over long random walks', () => {
       const dt = (a >>> 20) % 61 === 0 ? 2000 : (a >>> 12) % 41;
       const r = input.stallStep(s, stalled, dt);
       n += r;
-      h = fnvI32(fnvI32(h, +r), s.ms);
+      h = fnvI32(fnvI32(h, r), s.ms);
     }
     assert.equal(n, glares, `stallwalk ${seed} glares`);
     assert.equal(h, want, `stallwalk ${seed} digest`);
@@ -269,10 +290,10 @@ test('show_update_in: lean, startled face and stall draw the same frame as the C
     // A fresh show_t in C draws every line, so each one is a full frame
     assert.equal(ret, 1);
     const p = new BeatLocator({ marks, sampleRate: 22050, meter, firstDownbeat: 0 }).locate(n);
-    assert.equal(showUpdateIn(createShow(), fb, art, p, meter, { lean, panic: !!panic, stall: !!stall }), true);
+    assert.equal(showUpdateIn(createShow(), fb, art, p, meter, { lean, panic: !!panic, stall }), true);
     assert.equal(frameHash(fb), fnv, `showin M=${meter} n=${n} lean=${lean} panic=${panic} stall=${stall}`);
   }
-  assert.equal(tagged.showin.length, 4 * 4 * 9);
+  assert.equal(tagged.showin.length, 7 * 4 * 11);
 });
 
 test('show_update_in remembers what it drew: no redraw, and a stall stays stiff', () => {
@@ -282,7 +303,7 @@ test('show_update_in remembers what it drew: no redraw, and a stall stays stiff'
     // One show_t per run, as in gen_vectors.c; a skipped redraw leaves the last frame in fb
     if (q !== seq) { seq = q; s = createShow(); }
     const p = new BeatLocator({ marks, sampleRate: 22050, meter, firstDownbeat: 0 }).locate(n);
-    const r = showUpdateIn(s, fb, art, p, meter, { lean, panic: !!panic, stall: !!stall });
+    const r = showUpdateIn(s, fb, art, p, meter, { lean, panic: !!panic, stall });
     const at = `showseq ${q} M=${meter} n=${n} lean=${lean} panic=${panic} stall=${stall}`;
     assert.equal(+r, ret, `redraw at ${at}`);
     assert.equal(frameHash(fb), fnv, `frame at ${at}`);
@@ -293,12 +314,13 @@ test('show_update_in remembers what it drew: no redraw, and a stall stays stiff'
 });
 
 test('show_in_t: no input is the plain frame, lean wraps like C, the extra faces fit', () => {
-  assert.deepEqual(showIn(null), { lean: 0, panic: false, stall: false });
-  assert.deepEqual(showIn({ lean: 32768, panic: 1, stall: 1 }), { lean: -32768, panic: true, stall: true });
+  assert.deepEqual(showIn(null), { lean: 0, panic: false, stall: 0 });
+  // int16_t lean and uint8_t stall wrap like C
+  assert.deepEqual(showIn({ lean: 32768, panic: 1, stall: 256 + 7 }), { lean: -32768, panic: true, stall: 7 });
   // All zeros draws show_update's frame
   const f0 = new Uint8Array(SHOW_W * SHOW_H), f1 = new Uint8Array(SHOW_W * SHOW_H);
   rasterize(f0, art, null, 3, null);
-  rasterize(f1, art, null, 3, { lean: 0, panic: false, stall: false });
+  rasterize(f1, art, null, 3, { lean: 0, panic: false, stall: 0 });
   assert.equal(frameHash(f0), frameHash(f1));
   // The startled and the glaring face: same geometry as the calm one
   for (const head of [art.headPanic, art.headSulk]) {
@@ -310,7 +332,7 @@ test('show_in_t: no input is the plain frame, lean wraps like C, the extra faces
   const a = parseArt(old), f2 = new Uint8Array(SHOW_W * SHOW_H);
   assert.equal(a.headPanic, null);
   assert.equal(a.headSulk, null);
-  rasterize(f1, a, null, 4, { lean: 0, panic: true, stall: false });
+  rasterize(f1, a, null, 4, { lean: 0, panic: true, stall: 0 });
   rasterize(f2, a, null, 4, null);
   assert.equal(frameHash(f1), frameHash(f2));
 });

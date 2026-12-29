@@ -11,12 +11,11 @@
 #include "scene.h"
 
 /** Work memory for the Hole, too big for SRAM: the caller places it (SDRAM on the DISC1).
- *  Every pointer covers one SHOW_W x SHOW_H frame. */
+ *  Each pointer covers SHOW_W x SHOW_H entries. */
 typedef struct {
-    uint8_t *radius;  /* per pixel: distance from the screen centre, whole pixels (0..200) */
-    uint16_t *angle;  /* per pixel: angle around the centre, 1024 per turn, 0 = right, clockwise */
-    uint8_t *still;   /* a frame kept for the length of a transition */
-    uint8_t *mix;     /* the transition's own output while the Dance keeps its canvas */
+    uint32_t *polar; /* per pixel: distance from the screen centre in whole pixels << 16, and the
+                      * angle around it, 1024 per turn, 0 = right, clockwise */
+    uint8_t *loaded; /* the finished loading frame, behind the opening Dance */
 } scene_work_t;
 
 /** @brief Fills the polar tables in w and keeps w; call once, after its memory is up. */
@@ -26,9 +25,11 @@ void scene_draw_init(const scene_work_t *w);
  * @brief Draws scene s.
  * @param t_ms milliseconds since the scene began
  * @param p beat position in Dance, NULL elsewhere; meter picks the Dance
+ * @param in the kit's tilt and button for the Dance, or NULL for none
  * @return the finished L8 frame, or NULL when it would equal the previous one: a Dance only
- *         changes on a Flip once its opening is over.
+ *         changes on a Flip or an input once its opening is over.
  */
-const uint8_t *scene_draw(scene_t s, uint32_t t_ms, const beat_pos_t *p, uint8_t meter);
+const uint8_t *scene_draw(scene_t s, uint32_t t_ms, const beat_pos_t *p, uint8_t meter,
+                          const show_in_t *in);
 
 #endif

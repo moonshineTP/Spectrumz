@@ -304,7 +304,7 @@ export class SceneDrawer {
    * @param {number} t ms since the release began
    * @param {import('./beat.js').BeatPos | null} p beat position
    * @param {number} meter M or 0
-   * @param {{lean: number, panic: boolean, stall: boolean} | null} [input] the kit's inputs, null for none
+   * @param {{lean: number, panic: boolean, stall: number} | null} [input] the kit's inputs, null for none
    */
   dance(fb, t, p, meter, input = null) {
     // The show frame redraws only on a Flip or a new input, as on the Board; a stall keeps it stiff
@@ -373,7 +373,7 @@ export class LcdMirror {
         // Same Flip and same inputs as the last frame: nothing to draw; showUpdateIn applies the
         // stall's stiffness itself, so the key may only redraw more often, never less
         const i = showIn(live.input);
-        key = t < K.RELEASE_MS ? `I${t}` : `D${live.p ? `${live.p.beat}:${live.p.flip}` : ''}:${live.meter}:${i.lean}:${+i.panic}:${+i.stall}`;
+        key = t < K.RELEASE_MS ? `I${t}` : `D${live.p ? `${live.p.beat}:${live.p.flip}` : ''}:${live.meter}:${i.lean}:${+i.panic}:${i.stall}`;
       }
     }
     if (key === this.last) return;

@@ -1,10 +1,10 @@
 /**
  * @file test_scene.c
- * @brief Host tests for scene.h: Ready's sway, Begin's nod and z stream, the period, the wordmark's z,
+ * @brief Host tests for scene.h: Ready's warm-up, Begin's nod and z stream, the period, the wordmark's z,
  *        the ring arc.
  *
  * Optional argv[1] = dump prefix: writes <prefix>_begin.bin (Begin, 0 to 5.9 s every 100 ms)
- * and <prefix>_ready.bin (Ready, one bar every 111 ms), ARGB8888 strips of 240 x 320 frames for
+ * and <prefix>_ready.bin (Ready, one bar every 77 ms), ARGB8888 strips of 240 x 320 frames for
  * Sim/tools/strip_preview.py. That raster is a sketch for eyes, not a port: Font12 belongs to the
  * Board's BSP, so the wordmark's letters are Ash cells and the z is a hand-drawn 7 x 12 glyph.
  */
@@ -47,35 +47,45 @@ static show_rig_t ref_rig(uint64_t t_ms)
     p.flips = 60000u;
     p.flip = (uint32_t)(q % 60000u);
     p.bar_beat = (uint8_t)(q / 60000u % SCENE_IDLE_METER);
-    show_rig_t r = show_rig(DANCE_DU_DUONG, &p, SCENE_IDLE_METER);
+    show_rig_t r = show_rig(&p, SCENE_IDLE_METER);
     /* Scale to zoom 2 the same way. */
-    r.body.x = (int16_t)(r.body.x * 2 / 3);
-    r.body.y = (int16_t)(r.body.y * 2 / 3);
-    r.body.lean = (int16_t)(r.body.lean * 2 / 3);
-    r.head.x = (int16_t)(r.head.x * 2 / 3);
-    r.head.y = (int16_t)(r.head.y * 2 / 3);
+    r.body.x = (int16_t)(r.body.x / 2);
+    r.body.y = (int16_t)(r.body.y / 2);
+    r.body.lean = (int16_t)(r.body.lean / 2);
+    r.head.x = (int16_t)(r.head.x / 2);
+    r.head.y = (int16_t)(r.head.y / 2);
     return r;
 }
 
-/** @brief Ready is awake: it sways both ways and keeps the head inside the zoom-2 slack 8 / 8 / 4. */
-static void test_sway(void)
+/** @brief Ready is warming up: small hops on every beat, the head inside the zoom-2 slack 8 / 8 / 4. */
+static void test_warmup(void)
 {
-    /* The idle dance is Du Dương, and the zoom-2 slack is the art's slack doubled. */
-    CHECK(show_dance(SCENE_IDLE_METER) == DANCE_DU_DUONG);
+    /* The idle dance is Hào Hứng, and the zoom-2 slack is the art's slack doubled. */
+    CHECK(SCENE_IDLE_METER == 4);
     CHECK(ART_SLACK_X * SCENE_IDLE_ZOOM == 8 && ART_SLACK_Y * SCENE_IDLE_ZOOM == 8 &&
           ART_SLACK_DOWN * SCENE_IDLE_ZOOM == 4);
-    int lean_lo = 0, lean_hi = 0, hx_lo = 0, hx_hi = 0;
+    int lean_lo = 0, lean_hi = 0, hx_lo = 0, hx_hi = 0, up = 0, top = SHOW_H;
     for (uint32_t t = 0; t < SCENE_IDLE_PERIOD_MS; ++t) {
         show_rig_t r = scene_pose(SCENE_READY, t).rig;
         CHECK(r.head.x >= -8 && r.head.x <= 8 && r.head.y >= -8 && r.head.y <= 4 && r.head.lean == 0);
-        /* Track the sway's range on both sides. */
+        /* Track the range: both sides, the highest hop, and the top of the head. */
         lean_lo = r.body.lean < lean_lo ? r.body.lean : lean_lo;
         lean_hi = r.body.lean > lean_hi ? r.body.lean : lean_hi;
         hx_lo = r.head.x < hx_lo ? r.head.x : hx_lo;
         hx_hi = r.head.x > hx_hi ? r.head.x : hx_hi;
+        up = r.body.y < up ? r.body.y : up;
+        const int y = SCENE_CAT_TOP + r.body.y + r.head.y;
+        top = y < top ? y : top;
     }
-    /* Du Dương at zoom 2: lean up to 12 x 2/3 = 8 each way, the head swings both ways. */
-    CHECK(lean_lo >= -8 && lean_lo <= -6 && lean_hi >= 6 && lean_hi <= 8 && hx_lo < 0 && hx_hi > 0);
+    /* Hào Hứng at half size: it leans and looks both ways, the highest hop is about 21 / 2 px, and
+     * the ears stay under the status line (15 px tall). */
+    CHECK(lean_lo == -3 && lean_hi == 3 && hx_lo < 0 && hx_hi > 0);
+    CHECK(up >= -11 && up <= -7 && top > SCENE_STATUS_Y + 15);
+    /* Between two beats it is in the air, on every beat its feet are down. */
+    for (uint32_t beat = 0; beat < 52; ++beat) {
+        CHECK(scene_pose(SCENE_READY, (beat * 60000u + 103) / 104).rig.body.y >= -1);
+        CHECK(scene_pose(SCENE_READY, (beat * 60000u + 30000u) / 104).rig.body.y <= -5);
+    }
 }
 
 /** @brief Begin is asleep: only head.y moves, sinking for 2 s and lifting for 1 s, a pixel at a time. */
@@ -114,8 +124,8 @@ static void test_period(void)
         show_rig_t want = ref_rig(t), got = scene_pose(SCENE_READY, (uint32_t)t).rig;
         CHECK(memcmp(&want, &got, sizeof want) == 0);
     }
-    /* 30 s is 9 bars of 3/4 at 54 BPM and 10 nods, exactly. */
-    CHECK(SCENE_IDLE_PERIOD_MS * SCENE_IDLE_BPM == 9u * 3u * 60000u);
+    /* 30 s is 13 bars of 4/4 at 104 BPM and 10 nods, exactly. */
+    CHECK(SCENE_IDLE_PERIOD_MS * SCENE_IDLE_BPM == 13u * 4u * 60000u);
     CHECK(SCENE_IDLE_PERIOD_MS == 10u * SCENE_NOD_PERIOD_MS);
 }
 
@@ -316,7 +326,7 @@ static void dump_scene(const char *path, scene_t s, int n, uint32_t step_ms)
 
 int main(int argc, char **argv)
 {
-    test_sway();
+    test_warmup();
     test_nod();
     test_period();
     test_z_stream();
@@ -328,7 +338,7 @@ int main(int argc, char **argv)
         snprintf(path, sizeof path, "%s_begin.bin", argv[1]);
         dump_scene(path, SCENE_BEGIN, 60, 100);
         snprintf(path, sizeof path, "%s_ready.bin", argv[1]);
-        dump_scene(path, SCENE_READY, 30, 111);
+        dump_scene(path, SCENE_READY, 30, 77);
     }
     if (failures)
         printf("%d check(s) failed\n", failures);

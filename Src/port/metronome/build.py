@@ -4,8 +4,10 @@ Usage:
     python build.py --cube <STM32Cube_FW_F4 folder> --ide <STM32CubeIDE folder>
     python build.py --test
 
-Add --measure for the 60, 120 and 180 BPM songs of the Flip measurement (criterion N4); the
-firmware is then called metronome_measure.
+Options for the firmware; each adds its name to metronome:
+    --measure     the 60, 120 and 180 BPM songs of the Flip measurement (criterion N4)
+    --hold-dance  stay in the Dance, one song after the other, for measuring the inputs
+    --stub-gyro   take the turn rate from io_stub_rate_mdps in RAM instead of the sensor
 --cube and --ide default to the environment variables CUBE_F4_DIR and CUBEIDE_DIR.
 The first form writes build/metronome.{elf,bin,map} with the GCC bundled in STM32CubeIDE. ST's
 HAL, BSP, start-up code and linker script are used where the Cube package keeps them; nothing is
@@ -23,11 +25,12 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 SRC = HERE.parents[1]  # Src/
 OUT = HERE / "build"
+OPTIONS = {"measure": "DEMO_MEASURE", "hold_dance": "DEMO_HOLD_DANCE", "stub_gyro": "IO_STUB_GYRO_RATE"}
 CPU = ["-mcpu=cortex-m4", "-mthumb", "-mfpu=fpv4-sp-d16", "-mfloat-abi=hard"]
 WARN = ["-Wall", "-Wextra"]
 HAL_MODULES = ["hal", "hal_cortex", "hal_dma", "hal_dma2d", "hal_flash", "hal_flash_ex",
                "hal_gpio", "hal_i2c", "hal_i2c_ex", "hal_ltdc", "hal_pwr", "hal_pwr_ex",
-               "hal_rcc", "hal_rcc_ex", "hal_sdram", "hal_spi", "ll_fmc"]
+               "hal_rcc", "hal_rcc_ex", "hal_sdram", "hal_spi", "hal_tim", "hal_tim_ex", "ll_fmc"]
 
 
 def run(cmd: list) -> subprocess.CompletedProcess:
@@ -39,11 +42,12 @@ def test() -> int:
     """Compiles the scene machine and the script for the PC, warnings as errors, and runs the test."""
     OUT.mkdir(exist_ok=True)
     failed = 0
-    for songs, define in (("show", []), ("measure", ["-DDEMO_MEASURE"])):
+    for songs, define in (("show", []), ("measure", ["-DDEMO_MEASURE"]),
+                          ("hold", ["-DDEMO_MEASURE", "-DDEMO_HOLD_DANCE"])):
         # Relative paths: MinGW's linker cannot write to an absolute path with non-ASCII letters.
         r = run([os.environ.get("CC", "gcc"), "-std=c11", "-O1", *WARN, "-Werror", *define,
                  "-I../../core", "-I.", "test_demo.c", "demo.c", "scene_machine.c",
-                 "../../core/beat.c", "-o", "build/test_demo.exe"])
+                 "../../core/beat.c", "../../core/input.c", "-o", "build/test_demo.exe"])
         if r.returncode:
             print(r.stderr)
             return 1
@@ -62,7 +66,7 @@ def find_gcc(ide: Path) -> Path:
     return found[-1]
 
 
-def firmware(cube: Path, ide: Path, measure: bool) -> int:
+def firmware(cube: Path, ide: Path, options: list) -> int:
     """Compiles, links and converts the firmware; prints its size and where demo_stats lies."""
     example = cube / "Projects/STM32F429I-Discovery/Examples/BSP"
     hal, bsp = cube / "Drivers/STM32F4xx_HAL_Driver", cube / "Drivers/BSP"
@@ -71,8 +75,8 @@ def firmware(cube: Path, ide: Path, measure: bool) -> int:
     bindir = find_gcc(ide)
     tool = lambda n: shutil.which(f"arm-none-eabi-{n}", path=str(bindir))
 
-    ours = [HERE / f for f in ("main.c", "demo.c", "scene_machine.c", "scene_draw.c")]
-    ours += [SRC / "core" / f for f in ("beat.c", "show.c", "scene.c")]
+    ours = [HERE / f for f in ("main.c", "demo.c", "scene_machine.c", "scene_draw.c", "io.c")]
+    ours += [SRC / "core" / f for f in ("beat.c", "show.c", "scene.c", "input.c")]
     ide_dir = example / "STM32CubeIDE"
     theirs = [example / "Src/system_stm32f4xx.c",
               ide_dir / "Example/Startup/startup_stm32f429zitx.s",
@@ -80,22 +84,25 @@ def firmware(cube: Path, ide: Path, measure: bool) -> int:
               bsp / "STM32F429I-Discovery/stm32f429i_discovery.c",
               bsp / "STM32F429I-Discovery/stm32f429i_discovery_lcd.c",
               bsp / "STM32F429I-Discovery/stm32f429i_discovery_sdram.c",
-              bsp / "Components/ili9341/ili9341.c"]
+              bsp / "STM32F429I-Discovery/stm32f429i_discovery_gyroscope.c",
+              bsp / "Components/ili9341/ili9341.c", bsp / "Components/l3gd20/l3gd20.c",
+              bsp / "Components/i3g4250d/i3g4250d.c"]
     theirs += [hal / f"Src/stm32f4xx_{m}.c" for m in HAL_MODULES]
     include = [HERE, SRC, SRC / "core", example / "Inc", hal / "Inc",
                cube / "Drivers/CMSIS/Device/ST/STM32F4xx/Include", cube / "Drivers/CMSIS/Include",
                bsp / "STM32F429I-Discovery", bsp / "Components/ili9341", cube / "Utilities/Fonts"]
     flags = CPU + ["-std=gnu11", "-g3", "-O2", "-ffunction-sections", "-fdata-sections",
-                   "-DUSE_HAL_DRIVER", "-DSTM32F429xx", "-DUSE_STM32F429I_DISCO"]
-    flags += ["-DDEMO_MEASURE"] if measure else []
-    name = "metronome_measure" if measure else "metronome"
+                   "-DUSE_HAL_DRIVER", "-DSTM32F429xx", "-DHAL_TIM_MODULE_ENABLED",
+                   # REVD: the BSP then looks for both gyroscopes, L3GD20 and I3G4250D.
+                   "-DUSE_STM32F429I_DISCOVERY_REVD"]
+    own_flags = [f"-D{OPTIONS[o]}" for o in options]
+    name = "_".join(["metronome", *options])
     # ST's folders as system headers, so -Werror judges only our own code.
     flags += [f"-I{p}" for p in include[:3]] + [a for p in include[3:] for a in ("-isystem", str(p))]
     # ST's objects are kept between builds; the stamp drops them when the compiler, the flags or
     # the Cube package change. Our own files are always compiled.
-    st_flags = [f for f in flags if f != "-DDEMO_MEASURE"]
     st_dir, own_dir = OUT / "obj/st", OUT / "obj" / name
-    stamp, want = st_dir / "stamp.txt", "\n".join([str(bindir), *st_flags])
+    stamp, want = st_dir / "stamp.txt", "\n".join([str(bindir), *flags])
     if not stamp.exists() or stamp.read_text(encoding="utf-8") != want:
         shutil.rmtree(st_dir, ignore_errors=True)
     st_dir.mkdir(parents=True, exist_ok=True)
@@ -108,7 +115,7 @@ def firmware(cube: Path, ide: Path, measure: bool) -> int:
         if src in theirs and obj.exists():
             return src, obj, None
         opts = CPU + ["-x", "assembler-with-cpp"] if src.suffix == ".s" else \
-            flags + WARN + ["-Werror"] if src in ours else st_flags + ["-w"]
+            flags + own_flags + WARN + ["-Werror"] if src in ours else flags + ["-w"]
         return src, obj, run([tool("gcc"), *opts, "-c", src, "-o", obj])
 
     with ThreadPoolExecutor(max_workers=2) as pool:
@@ -141,6 +148,8 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--test", action="store_true", help="test the logic on the PC instead")
     ap.add_argument("--measure", action="store_true", help="60, 120 and 180 BPM songs")
+    ap.add_argument("--hold-dance", action="store_true", help="never leave the Dance")
+    ap.add_argument("--stub-gyro", action="store_true", help="turn rate from RAM")
     ap.add_argument("--cube", default=os.environ.get("CUBE_F4_DIR"))
     ap.add_argument("--ide", default=os.environ.get("CUBEIDE_DIR"))
     a = ap.parse_args()
@@ -148,7 +157,7 @@ def main() -> int:
         return test()
     if not a.cube or not a.ide:
         ap.error("give --cube and --ide, or set CUBE_F4_DIR and CUBEIDE_DIR")
-    return firmware(Path(a.cube).resolve(), Path(a.ide).resolve(), a.measure)
+    return firmware(Path(a.cube).resolve(), Path(a.ide).resolve(), [o for o in OPTIONS if getattr(a, o)])
 
 
 if __name__ == "__main__":

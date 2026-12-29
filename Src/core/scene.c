@@ -2,8 +2,8 @@
  * @file scene.c
  * @brief Pose of the Begin and Ready scenes and the Hole's ring arc (see scene.h); integer math only.
  *
- * Ready's idle beat is exact, 54 beats per 60,000 ms, not a rounded 1,111 ms, so its 3/4 bar
- * (10,000/3 ms) and Begin's 3 s nod both fit SCENE_IDLE_PERIOD_MS a whole number of times.
+ * Ready's idle beat is exact, 104 beats per 60,000 ms, not a rounded 577 ms, so its 4/4 bar
+ * (30,000/13 ms) and Begin's 3 s nod both fit SCENE_IDLE_PERIOD_MS a whole number of times.
  */
 #include "scene.h"
 
@@ -18,7 +18,7 @@ _Static_assert(SCENE_CAT_X == (SHOW_W - ART_W * SCENE_IDLE_ZOOM) / 2, "small cat
 _Static_assert(SCENE_TITLE_Y * 5 == SHOW_H, "the title splits the screen 1 : 4");
 _Static_assert(SCENE_CAT_TOP == (SHOW_H * 382 + 500) / 1000, "head top on the upper golden line");
 _Static_assert(SCENE_CAT_FEET == SCENE_CAT_TOP + ART_H * SCENE_IDLE_ZOOM, "feet sit on the ground");
-_Static_assert(SCENE_RIG_NUM * SHOW_ZOOM == SCENE_IDLE_ZOOM * SCENE_RIG_DEN, "rig scale = zoom ratio");
+_Static_assert(SCENE_RIG_NUM * SHOW_ZOOM < SCENE_IDLE_ZOOM * SCENE_RIG_DEN, "Ready moves less than a Dance");
 _Static_assert(SCENE_ZSLOT_W == SCENE_GLYPH_W * Z_ZOOM_TO && SCENE_ZSLOT_H == SCENE_GLYPH_H * Z_ZOOM_TO,
                "the z slot holds one glyph at the wordmark's zoom");
 _Static_assert(SCENE_ZSLOT_Y == SCENE_TITLE_Y - SCENE_ZSLOT_H / 2, "the z slot is centred on the title");
@@ -30,8 +30,8 @@ _Static_assert(SCENE_IDLE_PERIOD_MS % SCENE_NOD_PERIOD_MS == 0, "period holds wh
 _Static_assert(SCENE_IDLE_PERIOD_MS * SCENE_IDLE_BPM % (MS_PER_MIN * SCENE_IDLE_METER) == 0,
                "period holds whole bars");
 
-/** @brief Ready's Du Dương at t_ms (< SCENE_IDLE_PERIOD_MS) on the synthetic 3/4 clock, in zoom-2 pixels. */
-static show_rig_t sway_rig(uint32_t t_ms)
+/** @brief Ready's light Hào Hứng at t_ms (< SCENE_IDLE_PERIOD_MS) on the synthetic 4/4 clock, in zoom-2 pixels. */
+static show_rig_t warmup_rig(uint32_t t_ms)
 {
     /* Beats elapsed = t_ms * BPM / 60,000, exactly: whole beats and the remainder as the phase. */
     uint32_t q = t_ms * SCENE_IDLE_BPM;
@@ -42,8 +42,8 @@ static show_rig_t sway_rig(uint32_t t_ms)
     p.flip = q % MS_PER_MIN;
     p.bar_beat = (uint8_t)(p.beat % SCENE_IDLE_METER);
     p.phase_q16 = (uint16_t)(((uint64_t)p.flip << 16) / p.flips);
-    show_rig_t r = show_rig(show_dance(SCENE_IDLE_METER), &p, SCENE_IDLE_METER);
-    /* Zoom 3 to zoom 2; C division truncates toward zero, so the head stays inside the slack. */
+    show_rig_t r = show_rig(&p, SCENE_IDLE_METER);
+    /* Zoom 3 to zoom 2, and lighter; C division truncates toward zero, so the head stays inside the slack. */
     r.body.x = (int16_t)(r.body.x * SCENE_RIG_NUM / SCENE_RIG_DEN);
     r.body.y = (int16_t)(r.body.y * SCENE_RIG_NUM / SCENE_RIG_DEN);
     r.body.lean = (int16_t)(r.body.lean * SCENE_RIG_NUM / SCENE_RIG_DEN);
@@ -93,9 +93,9 @@ scene_pose_t scene_pose(scene_t s, uint32_t t_ms)
     for (int i = 0; i < SCENE_Z_COUNT; ++i)
         pose.z[i].slot = THEME_HOLLY;
 
-    /* Ready is awake: the sway, and the whole wordmark. */
+    /* Ready is awake: the warm-up, and the whole wordmark. */
     if (s == SCENE_READY) {
-        pose.rig = sway_rig(t_ms % SCENE_IDLE_PERIOD_MS);
+        pose.rig = warmup_rig(t_ms % SCENE_IDLE_PERIOD_MS);
         pose.word_z = true;
     }
 

@@ -14,7 +14,7 @@ import { SerialTransport, MockTransport } from './transport.js';
 import { MockBoard, WorkletDac, MOCK_CAP } from './board-mock.js';
 import { LinkSession } from './session.js';
 import { BeatLocator } from './beat.js';
-import { loadArt, showDance, DANCE_NAME } from './show.js';
+import { loadArt, danceName, METER_LABEL } from './show.js';
 import { createStall, stallStep } from './input.js';
 import { BUILT_IN, metronomeSong } from './metronome.js';
 import { SCENE, sceneRingQ16 } from './scene.js';
@@ -35,7 +35,7 @@ const app = {
   panel: null,       // kit-panel.js handle, once the Virtual Board has mounted
   rebooting: false,  // the Board restarted and has not yet answered the HELLO
   stall: createStall(), // stall_t of the song in Play, stepped per STATUS
-  stalled: false,    // stall_step's answer: the song has stood still STALL_MS
+  stalled: 0,        // stall_step's answer, 0..255: how far the cat has come down
   stallPos: -1,      // Play position of the previous STATUS
   stallAt: 0,        // when the previous STATUS came, ms
   pausedMsg: false,  // the Play card says the Board paused
@@ -154,9 +154,9 @@ async function loadFile(file) {
 function loadBuiltIn(spec) {
   // Same rule as a dropped file: the Board plays the song it got in START
   if (app.play) { say('convertMsg', 'Đang phát: bấm Dừng trước khi đổi bài.', 'err'); return; }
-  const song = metronomeSong(spec);
-  setSong(song);
-  say('convertMsg', `Đã nạp bài có sẵn: ${spec.tempo} BPM, ${num(song.marks.length - 1)} Beat mark, file Spectrumz ${size(currentSpz().length)}.`, 'ok');
+  // Tempo, Beat marks and size stand on the song's own line below
+  setSong(metronomeSong(spec));
+  say('convertMsg', 'Đã nạp bài có sẵn.', 'ok');
 }
 
 /**
@@ -228,9 +228,10 @@ function showMeter() {
   // Downbeat shifting only means something with a known Meter
   $('dbVal').textContent = s.meter ? `${s.firstDownbeat + 1}/${s.meter}` : '–';
   $('dbPrev').disabled = $('dbNext').disabled = !s.meter || !!app.play;
-  const auto = s.auto.meter ? `ước lượng: ${s.auto.meter}/4, Downbeat ${s.auto.firstDownbeat + 1}` : 'ước lượng: không rõ Meter';
-  $('meterHint').textContent = s.choice === 'auto' ? auto : `${auto} (đang chọn tay)`;
-  $('danceName').textContent = `Dance: ${DANCE_NAME[showDance(s.meter)]}${s.meter ? '' : ' (không nhấn Downbeat)'}`;
+  const auto = s.auto.meter ? `ước lượng: ${METER_LABEL[s.auto.meter] ?? s.auto.meter}, Downbeat ${s.auto.firstDownbeat + 1}` : 'ước lượng: không rõ Meter';
+  // 6/8 and 12/8 are counted the way they are danced: fast 6/8 in two, 12/8 in four
+  $('meterHint').textContent = `${s.choice === 'auto' ? auto : `${auto} (đang chọn tay)`} · 6/8 nhanh đếm 2, 12/8 đếm 4`;
+  $('danceName').textContent = `Dance: ${danceName(s.meter)}${s.meter ? '' : ' (không nhấn Downbeat)'}`;
   drawWaveBase();
 }
 
@@ -563,7 +564,7 @@ async function stop() {
 /** A song that runs: clears the stall clock and the pause note. */
 function resetStall() {
   app.stall = createStall();
-  app.stalled = false;
+  app.stalled = 0;
   app.stallPos = -1;
   app.stallAt = 0;
   app.pausedMsg = false;
@@ -647,6 +648,8 @@ async function checkBeats(file) {
   badge.textContent = `F = ${r.f.toFixed(3)} · ${pass ? 'đạt' : 'chưa đạt'}`;
   const txt = document.createElement('span');
   txt.textContent = `precision ${r.precision.toFixed(3)}, recall ${r.recall.toFixed(3)}; ${r.hits} khớp trên ${est.length} Beat mark và ${ref.times.length} nhịp đáp án (đọc theo ${ref.unit}), cửa sổ ±${TOLERANCE_S * 1000} ms.`;
+  // A short window shows one line of it; the whole text stays on hover
+  txt.title = txt.textContent;
   $('checkOut').append(badge, txt);
 }
 
@@ -659,9 +662,11 @@ function init() {
   checkSupport();
   // Source file: picker and drag and drop
   $('file').addEventListener('change', (e) => e.target.files[0] && loadFile(e.target.files[0]));
-  // One button per built-in song; the label is its Meter and Dance ("2/4 · Vô Tư")
+  // One button per built-in song: its Meter, then its Dance in a span style.css hides once a song is loaded
   $('builtin').append(...BUILT_IN.map((spec) => {
-    const b = Object.assign(document.createElement('button'), { type: 'button', textContent: spec.name.replace(/^Nhịp /, '') });
+    const [label, dance] = spec.name.replace(/^Nhịp /, '').split(' · ');
+    const b = Object.assign(document.createElement('button'), { type: 'button', textContent: label, title: spec.name });
+    b.append(Object.assign(document.createElement('span'), { textContent: ` · ${dance}` }));
     b.addEventListener('click', () => loadBuiltIn(spec));
     return b;
   }));

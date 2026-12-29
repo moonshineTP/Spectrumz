@@ -30,7 +30,7 @@ $(BUILD)/SDL2.dll: | $(BUILD)
 	cp "$(SDL_DLL)" $@
 
 $(BUILD)/test_core.exe: tests/test_core.c $(SHOW_SRC) $(SHOW_HDR) | $(BUILD)
-	$(CC) $(CFLAGS) tests/test_core.c $(SHOW_SRC) -o $@
+	$(CC) $(CFLAGS) tests/test_core.c $(SHOW_SRC) -o $@ -lm
 
 $(BUILD)/test_scene.exe: tests/test_scene.c $(SHOW_SRC) $(SHOW_HDR) | $(BUILD)
 	$(CC) $(CFLAGS) tests/test_scene.c $(SHOW_SRC) -o $@
