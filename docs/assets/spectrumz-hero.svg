@@ -42,7 +42,9 @@
     .dd-word { font: 700 18px/1.35 ui-monospace, "Cascadia Mono", Consolas, monospace; fill: #fbf8f1; }
     .dd-accent { fill: #ff6b6b; }
     .meta { font: 400 13px/1.4 system-ui, "Segoe UI", Roboto, sans-serif; fill: #c9b9a3; }
-    .pill { font: 600 12px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; fill: #c9b9a3; }
+    .pill-num { font: 700 12.5px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; fill: #fbf8f1; }
+    .pill-hot { font: 700 12.5px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; fill: #ff6b6b; }
+    .pill-lbl { font: 500 12px/1 system-ui, "Segoe UI", Roboto, sans-serif; fill: #c9b9a3; }
     .wm-word { fill: #fbf8f1; }
     .wm-z { fill: #ff6b6b; }
   </style>
@@ -789,25 +791,25 @@
     <rect class="b3" x="20" y="10" width="6" height="18" rx="2" fill="#ff6b6b"/>
   </g>
 
-  <text x="224" y="114" class="sub">
-    Máy phát nhạc nhúng có chú mèo <tspan class="dd-word"><tspan class="dd-accent">D</tspan>am <tspan class="dd-accent">D</tspan>am</tspan> nhảy theo nhịp
+  <text x="222" y="114" class="sub">
+    Máy phát nhạc nhúng có chú mèo <tspan class="dd-word"><tspan class="dd-accent">D</tspan>am&#x2009;<tspan class="dd-accent">D</tspan>am</tspan> nhảy theo nhịp
   </text>
-  <text x="224" y="139" class="meta">
-    IT4210 Hệ nhúng · Nhóm Hug · Một sợi cáp USB, lõi C11 số nguyên, TouchGFX hai lớp
+  <text x="222" y="139" class="meta">
+    IT4210 Hệ nhúng · Nhóm Hug · STM32F429I-DISC1 · 28/28 test · 3/3 CI xanh
   </text>
 
-  <!-- Spec pills -->
-  <g transform="translate(224, 158)">
-    <rect x="0" y="0" width="136" height="26" rx="6" fill="#3d312a" stroke="#6d5d4f"/>
-    <text x="68" y="17" text-anchor="middle" class="pill">STM32F429I-DISC1</text>
+  <!-- Winning keyword & outcome pills -->
+  <g transform="translate(222, 158)">
+    <rect x="0" y="0" width="136" height="28" rx="7" fill="#3d312a" stroke="#6d5d4f"/>
+    <text x="68" y="18" text-anchor="middle"><tspan class="pill-hot">1 cáp</tspan><tspan class="pill-lbl"> · dư 2.08×</tspan></text>
 
-    <rect x="146" y="0" width="122" height="26" rx="6" fill="#3d312a" stroke="#6d5d4f"/>
-    <text x="207" y="17" text-anchor="middle" class="pill">921,600 baud</text>
+    <rect x="146" y="0" width="144" height="28" rx="7" fill="#3d312a" stroke="#6d5d4f"/>
+    <text x="218" y="18" text-anchor="middle"><tspan class="pill-num">0 tràn</tspan><tspan class="pill-lbl"> · đệm 1.49 s</tspan></text>
 
-    <rect x="278" y="0" width="118" height="26" rx="6" fill="#3d312a" stroke="#6d5d4f"/>
-    <text x="337" y="17" text-anchor="middle" class="pill">22.05 kHz PCM</text>
+    <rect x="300" y="0" width="152" height="28" rx="7" fill="#3d312a" stroke="#6d5d4f"/>
+    <text x="376" y="18" text-anchor="middle"><tspan class="pill-num">100% khớp</tspan><tspan class="pill-lbl"> · C11⇄JS</tspan></text>
 
-    <rect x="406" y="0" width="126" height="26" rx="6" fill="#3d312a" stroke="#6d5d4f"/>
-    <text x="469" y="17" text-anchor="middle" class="pill">TouchGFX ≥ 6/s</text>
+    <rect x="462" y="0" width="134" height="28" rx="7" fill="#3d312a" stroke="#6d5d4f"/>
+    <text x="529" y="18" text-anchor="middle"><tspan class="pill-hot">3 Dance</tspan><tspan class="pill-lbl"> · 6–9/s</tspan></text>
   </g>
 </svg>
