@@ -22,7 +22,5 @@ __pycache__/
 Thumbs.db
 .DS_Store
 
-# Test samples are public, except the commercial recordings of levels 3 and 4
+# Test samples are public and open-licensed
 !Samples/scripts/
-Samples/L3-vpop/*/
-Samples/L4-jpop/*/

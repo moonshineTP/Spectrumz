@@ -6,18 +6,17 @@ tags: [spectrumz, test-data, beat-tracking]
 
 # Spectrumz test samples
 
-Levels 1 and 2 are tracked in git. The audio of levels 3 and 4 stays local (`.gitignore`): these are
-commercial recordings and the repository is public.
+All four levels are tracked in git and every track is redistributable: levels 1 and 2 are synthetic or CC BY 4.0, level 3 is Vietnamese vocal music under CC0 1.0 and CC BY 4.0, and level 4 is non-English vocal music under CC BY 3.0 and CC BY-SA 3.0. The earlier commercial V-pop and J-pop drafts stay out of the repository.
 
 | Level | Folder | Content | Truth |
 |---|---|---|---|
 | 1 | `L1-metronome/` | 6 time signatures, synthetic | `truth/*.beats` |
 | 2 | `L2-instrumental/` | 6 light dance instrumentals, CC BY 4.0 | composer BPM |
-| 3 | `L3-vpop/` | 10 V-pop favourites | none |
-| 4 | `L4-jpop/` | 6 J-pop favourites | none |
+| 3 | `L3-vpop/` | 10 Vietnamese vocal tracks, CC0 1.0 / CC BY 4.0 | none |
+| 4 | `L4-jpop/` | 6 non-English vocal tracks, CC BY 3.0 / CC BY-SA 3.0 | none |
 
 Every level holds `wav/ mp3/ flac/ ogg/ m4a/`. Levels 2 to 4 are 45 s clips; full songs are in `source/`.
-Clips start at 30 s, except the hand-picked ones in `CUTS` (see the script).
+Clips start at 30 s, except the hand-picked ones in `CUTS` (see the script). The files in `source/` use mixed formats and bitrates to exercise Convert.
 
 ```powershell
 python scripts/make_samples.py metronome
@@ -50,35 +49,44 @@ python scripts/make_samples.py convert
 | Starting Out Waltz Allegretto | 3/4 | 138 | 129.34 |
 
 Attribution (required by the licence): these six tracks are by Kevin MacLeod (incompetech.com),
-licensed under [Creative Commons: By Attribution 4.0](http://creativecommons.org/licenses/by/4.0/).
+licensed under [Creative Commons: By Attribution 4.0](https://creativecommons.org/licenses/by/4.0/).
 The files outside `source/` are 45 s excerpts, re-encoded.
 
-## Levels 3 and 4: songs
+## Level 3: Vietnamese vocal
 
-Tempo is what the App detected on 29-12-2026. No beat truth exists, so agreement between the full song
-and the clip shows stability, not correctness. Store length is the iTunes Store Vietnam listing.
+BPM and style are the values in each Internet Archive item description, not measurements.
+The level has no beat truth. The audio of every track is by Linh Hương Linux, who released it in the
+[Internet Archive prior-art vault](https://archive.org/details/linhhuong-prior-art-lh26-voc-0001).
 
-| File | Length (s) | Store (s) | Tempo, full | Tempo, clip |
-|---|---|---|---|---|
-| 01 Sẽ quên em nhanh thôi, Soobin | 176 | 175 | 142 | 142 |
-| 02 xương rồng, Dangrangto & DONAL | 254 | 245 | 130.2 | 130.9 |
-| 03 Thu Đợi, Wren Evans & itsnk | 311 | 311 | 97.3 | **115.2** |
-| 04 Không Cần Lo Cho Tao, MCK | **260** | 156 | 154 | 154 |
-| 05 Người xoa dịu, Ân ngờ | 216 | 204 | 133 | 133 |
-| 06 Nghe kể năm 90s, Ân ngờ | 235 | 236 | 127 | 127 |
-| 07 Hướng Dương, Changg | 219 | 219 | 127 | 127.2 |
-| 08 Phóng Đổ Tim Em, Wren Evans | 134 | 134 | 136 | 136 |
-| 09 Tò Te Tí, Wren Evans | 195 | 195 | 160 | 160 |
-| 10 Có Chàng Trai Viết Lên Cây, Phan Mạnh Quỳnh | 310 | 306 | 178 | **91.5** |
-| 01 Ichizu, King Gnu | 190 | 191 | 160 | 160 |
-| 02 Sakayume, King Gnu | 319 | 308 | 90.2 | 90.5 |
-| 03 Peace Sign, Kenshi Yonezu | 264 | 239 | 100 | 100 |
-| 04 Lemon, Kenshi Yonezu | 274 | 256 | 174 | 174 |
-| 05 Hana, Fujii Kaze | 262 | 247 | 123 | 123 |
-| 06 Matsuri, Fujii Kaze | 249 | 226 | 97 | 97 |
+| # | Title | Artist | Style | BPM | Licence | Source |
+|---|---|---|---|---|---|---|
+| 01 | Trang Sách Cũ | Linh Hương Linux | V-Pop ballad, female vocal | 72 | CC BY 4.0 | [lh26-voc-0001](https://archive.org/details/linhhuong-prior-art-lh26-voc-0001) |
+| 02 | Chủ Nhật Hóa Người Lạ | Linh Hương Linux | V-Pop ballad, female vocal | 128 | CC BY 4.0 | [lh26-voc-0010](https://archive.org/details/linhhuong-prior-art-lh26-voc-0010) |
+| 03 | Bên Em Nhưng Anh Nhớ Ai | Linh Hương Linux | 2-Step / UK garage sad-pop | 122 | CC0 1.0 | [lh26-pop-1002](https://archive.org/details/linhhuong-prior-art-lh26-pop-1002) |
+| 04 | Quán Nhỏ Đêm Mưa | Linh Hương Linux | slow vocal jazz ballad | 82 | CC0 1.0 | [lh27-jazz-1001](https://archive.org/details/linhhuong-prior-art-lh27-jazz-1001) |
+| 05 | Cà Phê Sáng Phố Cổ | Linh Hương Linux | bossa nova jazz | 102 | CC0 1.0 | [lh27-jazz-1002](https://archive.org/details/linhhuong-prior-art-lh27-jazz-1002) |
+| 06 | Đèn Vàng Góc Phố | Linh Hương Linux | midnight swing jazz, male vocal | 99 | CC0 1.0 | [lh27-jazz-1005](https://archive.org/details/linhhuong-prior-art-lh27-jazz-1005) |
+| 07 | Ánh Nến Đêm Đông | Linh Hương Linux | winter Christmas ballad | 76 | CC0 1.0 | [lh26-xmas-1002](https://archive.org/details/linhhuong-prior-art-lh26-xmas-1002) |
+| 08 | Mở Cửa Đón Xuân Sang | Linh Hương Linux | spring pop | 118 | CC0 1.0 | [lh27-spring-1001](https://archive.org/details/linhhuong-prior-art-lh27-spring-1001) |
+| 09 | Pháo Hoa Đêm Giao Thừa | Linh Hương Linux | synth-pop | 112 | CC0 1.0 | [lh27-spring-1002](https://archive.org/details/linhhuong-prior-art-lh27-spring-1002) |
+| 10 | Gió Mùa Đông Bắc Về | Linh Hương Linux | acoustic indie-pop duet | 96 | CC0 1.0 | [lh27-spring-1003](https://archive.org/details/linhhuong-prior-art-lh27-spring-1003) |
 
-The automatic Meter read "unknown" on all sixteen: `estimateMeter` (UC2) was not yet written.
+The files outside `source/` are 45 s excerpts from 30 s, re-encoded. They are modified versions.
+Excerpts of CC BY 4.0 tracks remain under CC BY 4.0 with attribution to Linh Hương Linux;
+CC0 excerpts carry no conditions and are credited here anyway. Full notices are in `THIRD_PARTY.md`.
 
-Track 04's clip runs from 130.85 s to 175.85 s: 5 bars of lead-in, the chorus at 7.8 s into the clip,
-then the beat solo from 20.3 s. The points come from signal analysis, not from listening.
-The clip reads 154 BPM as wav, mp3, flac and ogg, but 102.7 BPM as m4a.
+## Level 4: non-English vocal
+
+All six tracks come from Jamendo under the licences in the table. The level has no beat truth.
+The files outside `source/` are 45 s excerpts from 30 s, re-encoded. They are modified versions.
+Excerpts of CC BY 3.0 tracks remain under CC BY 3.0 with attribution; excerpts of CC BY-SA 3.0
+tracks are shared under the same CC BY-SA 3.0. Full notices are in `THIRD_PARTY.md`.
+
+| # | Title | Artist | Language and style | Licence | Source |
+|---|---|---|---|---|---|
+| 01 | personne a part moi | Udigrudi | French, indie rock | CC BY 3.0 | [1237273](https://www.jamendo.com/track/1237273) |
+| 02 | En tu mente | Loon Attic | Spanish, rock/pop | CC BY-SA 3.0 | [74363](https://www.jamendo.com/track/74363) |
+| 03 | CHANTAGEM_EMOCIONAL [Qualidade Alta] | GRUPO SEQUENCIAL | Portuguese, pop/samba | CC BY 3.0 | [1397387](https://www.jamendo.com/track/1397387) |
+| 04 | 3376 ft STUF - 日曜日 | SMOKESEMPAI 3376 | Japanese, hip-hop/trap | CC BY-SA 3.0 | [1719037](https://www.jamendo.com/track/1719037) |
+| 05 | Icarus Part 2. (이카루스) | NABAN | Korean, heavy metal | CC BY-SA 3.0 | [1548588](https://www.jamendo.com/track/1548588) |
+| 06 | Образование (remastered) | Russian Rednecks | Russian, punk / industrial / country | CC BY 3.0 | [1386589](https://www.jamendo.com/track/1386589) |

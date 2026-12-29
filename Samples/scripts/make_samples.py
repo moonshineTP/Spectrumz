@@ -36,9 +36,7 @@ METERS = [
 ]
 
 # hand-picked clip starts (seconds, on a downbeat); every other song starts at --start
-CUTS = {
-    "04-khong-can-lo-cho-tao-mck": 130.85,  # 5 bars of lead-in, the chorus, then the beat solo
-}
+CUTS = {}
 
 
 def burst(buf, start, freq, amp, tau, freq_end=None):
