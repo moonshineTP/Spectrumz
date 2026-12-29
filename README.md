@@ -15,15 +15,17 @@ __Hướng tiếp cận:__ Xử lý âm thanh nặng nằm ở App, phần thờ
 
 - App giải mã mọi định dạng mà Chrome hỗ trợ, đổi về PCM 22.05 kHz mono, rồi dùng thư viện tìm nhịp để dựng bản đồ nhịp (Beat map) cho cả bài.
 - App gửi file Spectrumz (PCM + Beat map) qua sợi cáp ST-LINK sẵn có, dùng Web Serial của Chrome. Bo xin dữ liệu theo Credit, nên không bao giờ tràn bộ đệm.
-- Bo giữ khoảng 2 s nhạc trong bộ đệm phát, đẩy mẫu ra DAC qua DMA, và lật khung hình mèo theo pha nhịp tính từ Beat map.
+- Bo giữ khoảng 1.5 s nhạc trong bộ đệm phát, đẩy mẫu ra DAC qua DMA, và lật khung hình mèo theo pha nhịp tính từ Beat map.
 
 Lý do của từng lựa chọn nằm trong các [ADR](docs/adr/), và các thuật ngữ được định nghĩa trong [CONTEXT.md](CONTEXT.md).
+
+__Tài liệu:__ [báo cáo đặc tả](Report/spec/spec.pdf) (12 trang), [báo cáo kỹ thuật](Report/report/report.pdf) (4 trang) và [sổ tra cứu vấn đáp](Report/ledger/ledger.pdf). Người mới bắt đầu từ [Report/README.md](Report/README.md).
 
 __Sản phẩm:__
 
 1. Chuyển mọi file nhạc Chrome giải mã được (mp3, wav, flac, ogg, m4a) thành file Spectrumz.
 2. Nhận ra bo qua Chrome và phát nhạc chỉ với một sợi cáp USB.
-3. Phát ra loa thụ động qua ampli, có bộ đệm 2 s chịu được trục trặc ngắn của đường truyền.
+3. Phát ra loa thụ động qua ampli, có bộ đệm khoảng 1.5 s chịu được trục trặc ngắn của đường truyền.
 4. Mèo Dam Dam nhảy đúng nhịp, lật ít nhất 6 khung hình mỗi giây, với ba điệu chọn theo trường canh: **Vô Tư** (2/4, đầu lắc qua lại), **Du Dương** (3/4, đầu và thân lượn như sóng), **Hào Hứng** (4/4, thân nhún mỗi nhịp, đầu ngẩng ở nhịp 2 và 4).
 5. Mèo được vẽ theo kiểu pixel art, đầu và thân là hai lớp chồng nhau nên cổ không bao giờ hở khi nhảy.
 
