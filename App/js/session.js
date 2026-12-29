@@ -1,0 +1,167 @@
+/**
+ * @file session.js
+ * @brief Connect and Play over one transport: handshake, START, BEATS, then PCM by Credit.
+ *
+ * Follows "Play, step by step" in docs/protocol.md. The App never sends PCM past the
+ * last Credit, so the Board's Playout buffer can never overflow, and a lost STATUS
+ * costs nothing because the next one carries a newer Credit.
+ */
+
+import { FrameParser, encodeFrame, parseHelloAck, parseStatus, MSG, STATE, MAX_PAYLOAD } from './link.js';
+import { spzSections } from './spz.js';
+
+export const HELLO_TIMEOUT_MS = 500; // per HELLO try
+export const SILENCE_MS = 2000;      // no STATUS for this long during Play = Link lost
+export const STALL_MS = 1500;        // after the last PCM: empty buffer, still Play position = end
+
+/** One Link to one Board (real or ảo). */
+export class LinkSession {
+  /**
+   * @param {{write(b: Uint8Array): Promise<void>, onData: any, onClose: any, close(): Promise<void>, label: string}} transport
+   */
+  constructor(transport) {
+    this.t = transport;
+    this.info = null;            // HELLO_ACK fields
+    this.status = null;          // last STATUS
+    this.lastStatusAt = 0;
+    this.sent = 0;               // PCM bytes sent since START
+    this.onStatus = () => {};    // (status, sent) per STATUS
+    this.onLog = () => {};       // (text) per LOG
+    this.onClose = () => {};     // Link gone
+    this.waiters = new Set();    // pending waitFrame calls
+    this.parser = new FrameParser((type, p) => this.frame(type, p));
+    transport.onData = (b) => this.parser.feed(b);
+    transport.onClose = () => this.onClose();
+  }
+
+  /** @returns {number} frames dropped for a bad CRC */
+  get crcErrors() { return this.parser.crcErrors; }
+
+  /**
+   * Routes one Board → App frame.
+   * @param {number} type message type
+   * @param {Uint8Array} p payload
+   */
+  frame(type, p) {
+    // Keep the latest STATUS and tell the UI
+    if (type === MSG.STATUS) {
+      const s = parseStatus(p);
+      if (!s) return;
+      this.status = s;
+      this.lastStatusAt = performance.now();
+      this.onStatus(s, this.sent);
+    } else if (type === MSG.LOG) {
+      this.onLog(new TextDecoder().decode(p));
+    }
+    // Wake whoever waits for this kind of frame
+    for (const w of [...this.waiters]) if (w.type === type && w.pred(p)) { this.waiters.delete(w); w.resolve(p); }
+  }
+
+  /**
+   * Waits for a frame of one type that passes a test.
+   * @param {number} type message type
+   * @param {(p: Uint8Array) => boolean} pred test on the payload
+   * @param {number} timeoutMs give up after this long
+   * @param {AbortSignal} [signal] cancels the wait
+   * @returns {Promise<Uint8Array>} the payload
+   */
+  waitFrame(type, pred, timeoutMs, signal) {
+    return new Promise((resolve, reject) => {
+      const w = { type, pred, resolve: (p) => { cleanup(); resolve(p); } };
+      // Time out, or abort with the caller
+      const timer = setTimeout(() => { cleanup(); reject(new Error('timeout')); }, timeoutMs);
+      const onAbort = () => { cleanup(); reject(new DOMException('stopped', 'AbortError')); };
+      const cleanup = () => { clearTimeout(timer); this.waiters.delete(w); signal?.removeEventListener('abort', onAbort); };
+      signal?.addEventListener('abort', onAbort);
+      this.waiters.add(w);
+    });
+  }
+
+  /**
+   * Waits for a STATUS that passes a test, failing only if STATUS stops coming.
+   * @param {(s: ReturnType<typeof parseStatus>) => boolean} pred test
+   * @param {AbortSignal} [signal] cancels the wait
+   * @returns {Promise<ReturnType<typeof parseStatus>>}
+   */
+  async waitStatus(pred, signal) {
+    // Retry per silence window; a Board that still talks is still there
+    for (;;) {
+      try {
+        return parseStatus(await this.waitFrame(MSG.STATUS, (p) => pred(parseStatus(p)), SILENCE_MS, signal));
+      } catch (e) {
+        if (e.message !== 'timeout') throw e;
+        if (performance.now() - this.lastStatusAt >= SILENCE_MS) throw new Error('mất Link: Board ngừng gửi STATUS');
+      }
+    }
+  }
+
+  /**
+   * @param {number} type message type
+   * @param {Uint8Array} [payload] payload
+   * @returns {Promise<void>}
+   */
+  send(type, payload) { return this.t.write(encodeFrame(type, payload)); }
+
+  /**
+   * Connect: HELLO until HELLO_ACK says "SPZ1".
+   * @param {number} [tries] HELLOs to send
+   * @returns {Promise<{ok: boolean, version: number, bufferBytes: number, sampleRate: number}>}
+   */
+  async hello(tries = 3) {
+    // A Board still booting may miss the first HELLO
+    for (let i = 0; i < tries; i++) {
+      const ack = this.waitFrame(MSG.HELLO_ACK, () => true, HELLO_TIMEOUT_MS);
+      await this.send(MSG.HELLO);
+      try {
+        const info = parseHelloAck(await ack);
+        if (!info.ok) throw new Error('thiết bị trả lời nhưng không phải Board Spectrumz');
+        return (this.info = info);
+      } catch (e) {
+        if (e.message !== 'timeout') throw e;
+      }
+    }
+    throw new Error('Board không trả lời HELLO');
+  }
+
+  /**
+   * Play: streams one Spectrumz file and resolves once the Board reports done.
+   * @param {Uint8Array} spz Spectrumz file
+   * @param {AbortSignal} signal abort to stop early (the caller sends STOP)
+   * @returns {Promise<ReturnType<typeof parseStatus>>} the final STATUS
+   */
+  async play(spz, signal) {
+    const { start, beats, pcm } = spzSections(spz);
+    const fresh = (s) => s.state === STATE.LOADING || s.state === STATE.PLAYING;
+    // Clear the Board first, so no STATUS of an older song is read as this one's Credit
+    await this.send(MSG.STOP);
+    await this.waitStatus((s) => s.state === STATE.IDLE, signal);
+    // START, then every Beat mark, before any PCM (ADR 0003)
+    this.sent = 0;
+    await this.send(MSG.START, start);
+    for (let i = 0; i < beats.length; i += MAX_PAYLOAD) await this.send(MSG.BEATS, beats.subarray(i, i + MAX_PAYLOAD));
+    // PCM, never past the last Credit
+    while (this.sent < pcm.length) {
+      const s = await this.waitStatus((x) => fresh(x) && x.credit > this.sent, signal);
+      while (this.sent < Math.min(s.credit, pcm.length)) {
+        signal.throwIfAborted();
+        const n = Math.min(MAX_PAYLOAD, s.credit - this.sent, pcm.length - this.sent) & ~1;
+        await this.send(MSG.PCM, pcm.subarray(this.sent, this.sent + n));
+        this.sent += n;
+      }
+    }
+    // Everything sent: the Board sounds out what it holds. A PCM frame lost on the wire
+    // leaves the Board short of total_samples, so it would never say done: an empty buffer
+    // and a Play position that stands still for STALL_MS also end the song.
+    let lastPos = -1, since = performance.now();
+    return this.waitStatus((s) => {
+      if (s.playPos !== lastPos) { lastPos = s.playPos; since = performance.now(); }
+      return s.state === STATE.DONE || (s.buffered === 0 && performance.now() - since > STALL_MS);
+    }, signal);
+  }
+
+  /** Stop: tells the Board to go idle. @returns {Promise<void>} */
+  stop() { return this.send(MSG.STOP); }
+
+  /** Closes the transport. @returns {Promise<void>} */
+  close() { return this.t.close(); }
+}

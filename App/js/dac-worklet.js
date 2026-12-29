@@ -1,0 +1,47 @@
+/**
+ * @file dac-worklet.js
+ * @brief The Board ảo's DAC: an AudioWorklet that pulls from the Playout buffer.
+ *
+ * Each process() call fills 128 samples, the way each DMA half-transfer callback on the
+ * Board refills half of the DAC buffer (ch.5). The ring and the start/Underrun rule live
+ * in ring.js, shared with the Node tests.
+ */
+
+import { Dac } from './ring.js';
+
+const REPORT_EVERY = 4; // blocks between reports: 4 x 128 / 22,050 Hz = 23 ms
+
+/** Audio thread side of the Board ảo. */
+class SpzDac extends AudioWorkletProcessor {
+  /**
+   * @param {{processorOptions: {cap: number}}} options Playout buffer size in samples
+   */
+  constructor(options) {
+    super();
+    this.dac = new Dac(options.processorOptions.cap);
+    this.blocks = 0;
+    // Main thread commands: arm a song, or hand over PCM
+    this.port.onmessage = ({ data }) => {
+      if (data.type === 'arm') this.dac.reset(data.total);
+      else if (data.type === 'pcm') this.dac.ring.write(data.samples);
+    };
+  }
+
+  /**
+   * Fills one output block and, every few blocks, reports the Play position.
+   * @param {Float32Array[][]} _inputs unused
+   * @param {Float32Array[][]} outputs one mono output
+   * @returns {boolean} true to keep running
+   */
+  process(_inputs, outputs) {
+    this.dac.render(outputs[0][0]);
+    // Report often enough for STATUS every 20 ms
+    if (++this.blocks % REPORT_EVERY === 0) {
+      const { ring } = this.dac;
+      this.port.postMessage({ rd: ring.rd, sounding: this.dac.sounding, underruns: this.dac.underruns, done: this.dac.done() });
+    }
+    return true;
+  }
+}
+
+registerProcessor('spz-dac', SpzDac);

@@ -1,36 +1,122 @@
 <!doctype html>
-<html lang="en">
+<html lang="vi">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Spectrumz App</title>
-<style>
-  body { font: 16px/1.5 system-ui, sans-serif; max-width: 40rem; margin: 3rem auto; padding: 0 1rem; color: #1b1b1f; }
-  h1 { margin-bottom: 0.2rem; }
-  .ok { color: #00796b; }
-  .no { color: #b3261e; }
-</style>
+<meta name="description" content="Chuyển bài hát thành file Spectrumz và phát trên STM32F429I-DISC1; Dam Dam nhảy đúng nhịp.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%231b1f3b'/%3E%3Crect x='3' y='8' width='2' height='5' fill='%239fd3ff'/%3E%3Crect x='7' y='4' width='2' height='9' fill='%23b49bff'/%3E%3Crect x='11' y='6' width='2' height='7' fill='%23ff6b6b'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="js/main.js"></script>
 </head>
 <body>
-<h1>Spectrumz</h1>
-<p>Convert a song, plug in the Board, press play, and Dam Dam dances. This page holds the place while the design settles.</p>
-<h2>Browser check</h2>
-<ul id="checks"></ul>
-<p><a href="https://github.com/moonshineTP/Spectrumz">Source on GitHub</a></p>
-<script>
-  // Capabilities the App may build on; which link to the Board wins is still open.
-  const checks = [
-    ['Web Serial (navigator.serial)', 'serial' in navigator],
-    ['WebUSB (navigator.usb)', 'usb' in navigator],
-    ['Web Audio decoding (AudioContext)', 'AudioContext' in window],
-  ];
-  const list = document.getElementById('checks');
-  for (const [name, ok] of checks) {
-    const li = document.createElement('li');
-    li.className = ok ? 'ok' : 'no';
-    li.textContent = `${ok ? 'available' : 'missing'}: ${name}`;
-    list.append(li);
-  }
-</script>
+<header class="top">
+  <div class="brand">
+    <h1>Spectrum<span>z</span></h1>
+    <p>Thả một bài hát, bấm phát: Board phát nhạc ra loa, còn Dam Dam nhảy đúng nhịp trên màn hình.</p>
+  </div>
+  <ul class="caps" id="caps" aria-label="Khả năng của trình duyệt"></ul>
+</header>
+
+<main class="layout">
+  <div class="steps">
+    <!-- Convert: Source file → Spectrumz file -->
+    <section class="card" id="convert">
+      <h2><span class="n">1</span>Convert <small>bài hát thành file Spectrumz</small></h2>
+      <label class="drop" id="drop">
+        <input type="file" id="file" accept="audio/*,.spz" hidden>
+        <strong>Thả file nhạc vào đây</strong>
+        <span>hoặc bấm để chọn · mp3, wav, flac, ogg, m4a, hoặc một file .spz đã lưu</span>
+      </label>
+      <p class="msg" id="convertMsg" role="status"></p>
+
+      <div id="song" hidden>
+        <div class="song-head">
+          <div class="song-name" id="songName"></div>
+          <div class="facts" id="facts"></div>
+        </div>
+        <canvas id="wave" class="wave" aria-label="Dạng sóng và Beat map"></canvas>
+        <div class="legend"><i class="lg-beat"></i>Beat mark <i class="lg-down"></i>Downbeat <i class="lg-pos"></i>Play position <i class="lg-sent"></i>đã gửi</div>
+        <div class="row meter-row">
+          <label class="field">Meter
+            <select id="meter">
+              <option value="auto">Tự động</option>
+              <option value="4">4/4 · Hào Hứng</option>
+              <option value="3">3/4 · Du Dương</option>
+              <option value="2">2/4 · Vô Tư</option>
+              <option value="0">không rõ · Hào Hứng, không nhấn</option>
+            </select>
+          </label>
+          <div class="field shift">Downbeat đầu
+            <button id="dbPrev" class="icon" title="Dời Downbeat sớm một nhịp">◀</button>
+            <output id="dbVal">–</output>
+            <button id="dbNext" class="icon" title="Dời Downbeat muộn một nhịp">▶</button>
+          </div>
+          <span class="hint" id="meterHint"></span>
+        </div>
+        <div class="row">
+          <button id="dlSpz">Tải file .spz</button>
+          <button id="dlSim" title="Cho Src/port/pc: damdam --wav … --beats …">Tải cho bản giả lập (.wav + .beats.txt)</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Connect: open the Link and handshake -->
+    <section class="card" id="link">
+      <h2><span class="n">2</span>Connect <small>mở Link tới Board</small></h2>
+      <div class="row">
+        <button id="connectBoard" class="primary">Kết nối Board</button>
+        <button id="connectMock">Dùng Board ảo</button>
+        <button id="disconnect" hidden>Ngắt Link</button>
+      </div>
+      <p class="msg" id="linkMsg" role="status"></p>
+      <dl class="kv" id="boardInfo" hidden></dl>
+    </section>
+
+    <!-- Play: stream by Credit, watch the Board's reports -->
+    <section class="card" id="play">
+      <h2><span class="n">3</span>Play <small>phát qua Playout buffer</small></h2>
+      <div class="row">
+        <button id="playBtn" class="primary big" disabled>▶ Phát</button>
+        <button id="stopBtn" disabled>■ Dừng</button>
+      </div>
+      <p class="msg" id="playMsg" role="status"></p>
+      <div class="stats">
+        <div><span>Trạng thái</span><b id="stState">–</b></div>
+        <div><span>Play position</span><b id="stPos">–</b></div>
+        <div class="wide"><span>Playout buffer</span><div class="bar"><i id="stBufBar"></i></div><b id="stBuf">–</b></div>
+        <div><span>Credit</span><b id="stCredit">–</b></div>
+        <div><span>Đã gửi</span><b id="stSent">–</b></div>
+        <div><span>Underrun</span><b id="stUnder">–</b></div>
+        <div><span>Khung lỗi CRC</span><b id="stCrc">–</b></div>
+      </div>
+      <details class="log">
+        <summary>Nhật ký Link</summary>
+        <ol id="log"></ol>
+      </details>
+    </section>
+
+    <!-- Beat tracking check against a reference -->
+    <section class="card" id="check">
+      <h2>Kiểm bám nhịp</h2>
+      <p class="note">So Beat map với một file đáp án, mỗi dòng một nhịp theo giây hoặc theo chỉ số mẫu. Tiêu chí của nhóm: F-measure ≥ 0.80 trong cửa sổ ±70 ms.</p>
+      <label class="field">File đáp án <input type="file" id="refFile" accept=".txt,.beats,.csv,text/plain" disabled></label>
+      <div id="checkOut" class="check-out"></div>
+    </section>
+  </div>
+
+  <aside class="card screen">
+    <h2>Màn hình Board</h2>
+    <div class="bezel"><canvas id="lcd" width="240" height="320" aria-label="Dam Dam trên LCD 240 × 320"></canvas></div>
+    <p class="note" id="lcdCap">Bản sao LCD 240 × 320, vẽ theo Play position mà Board báo về, bằng cùng phép tính số nguyên với <code>Src/core/show.c</code>.</p>
+    <p class="dance" id="danceName"></p>
+  </aside>
+</main>
+
+<footer>
+  <a href="https://github.com/moonshineTP/Spectrumz">Mã nguồn</a> ·
+  <a href="https://github.com/moonshineTP/Spectrumz/blob/main/docs/protocol.md">Giao thức Link</a> ·
+  IT4210 Hệ nhúng · nhóm Hug
+</footer>
 </body>
 </html>

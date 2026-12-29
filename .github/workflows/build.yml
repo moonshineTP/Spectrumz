@@ -1,15 +1,16 @@
 # Proves that a clean clone builds on Windows the way the workstation builds it:
 # MSYS2 mingw64 GCC + SDL2, `mingw32-make -C Src test all`, and the art header
 # matches its generator. The PC build is uploaded so a bench can run it as is.
-# A second job compiles the portable core with arm-none-eabi-gcc for the Board.
+# A second job compiles the portable core with arm-none-eabi-gcc for the Board,
+# and a third checks the App's JavaScript against the C core, frame by frame.
 name: Build and test
 
 on:
   push:
     branches: [main]
-    paths: ["Src/**", ".github/workflows/build.yml"]
+    paths: ["Src/**", "App/**", ".github/workflows/build.yml"]
   pull_request:
-    paths: ["Src/**", ".github/workflows/build.yml"]
+    paths: ["Src/**", "App/**", ".github/workflows/build.yml"]
   workflow_dispatch:
 
 jobs:
@@ -67,3 +68,25 @@ jobs:
               -std=c11 -O2 -Wall -Wextra -Werror -ISrc/core -c "$f" -o /dev/null
             echo "ok $f"
           done
+
+  # The App's JavaScript copy of beat.c and show.c must match the C core exactly.
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      # Node 24, as on the workstation; `node --test` takes a glob
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      # Parity vectors printed by the C core must equal the committed ones
+      - name: Parity vectors are up to date
+        run: |
+          gcc -std=c11 -O2 -ISrc/core App/tests/gen_vectors.c Src/core/beat.c Src/core/show.c -o "$RUNNER_TEMP/gen_vectors"
+          "$RUNNER_TEMP/gen_vectors" 4001 > App/tests/vectors.txt
+          git diff --exit-code -- App/tests/vectors.txt
+
+      # Unit, stream and parity tests of the App
+      - name: App tests
+        run: node --test "App/tests/*.test.mjs"
