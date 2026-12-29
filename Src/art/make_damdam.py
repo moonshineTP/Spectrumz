@@ -480,7 +480,7 @@ def write_preview(path, pairs, zoom=5):
     img.resize((img.width * zoom, img.height * zoom), Image.NEAREST).save(path)
 
 
-def write_layer_pngs(folder, layers, zoom=3):
+def write_layer_pngs(folder, layers, zooms=(3, 2)):
     """Writes each layer as a transparent PNG at screen size, for TouchGFX Image widgets.
 
     Head images cover canvas rows 0..HEAD_H-1 and body images rows BODY_Y..H-1,
@@ -488,31 +488,33 @@ def write_layer_pngs(folder, layers, zoom=3):
     way the renderer places the layers.
 
     Args:
-        folder: output folder; gets damdam_{head,body}[_back].png.
+        folder: output folder; gets damdam_{head,body}[_back][_x2].png.
         layers: dict with keys head, body, head_back, body_back.
-        zoom: screen pixels per art pixel; 3 matches the ILI9341 layout.
+        zooms: screen pixels per art pixel; 3 is the Dance layout (no suffix), 2 the
+            Begin/Ready layout (suffix _x2).
     """
     from PIL import Image
 
     folder.mkdir(parents=True, exist_ok=True)
     rgba = {name: ((v >> 16) & 255, (v >> 8) & 255, v & 255, 255) for name, v, _ in PALETTE}
 
-    # One RGBA image per layer, transparent where the layer has no pixel
+    # One RGBA image per layer and zoom, transparent where the layer has no pixel
     for key, layer in layers.items():
         y0, height = (0, HEAD_H) if key.startswith("head") else (BODY_Y, BODY_H)
-        name = f"damdam_{key}.png"
         img = Image.new("RGBA", (W, height), (0, 0, 0, 0))
         for (x, y), tone in layer.items():
             if y0 <= y < y0 + height:
                 img.putpixel((x, y - y0), rgba[tone])
-        img.resize((W * zoom, height * zoom), Image.NEAREST).save(folder / name)
+        for zoom in zooms:
+            name = f"damdam_{key}.png" if zoom == 3 else f"damdam_{key}_x{zoom}.png"
+            img.resize((W * zoom, height * zoom), Image.NEAREST).save(folder / name)
 
 
 def main():
     """Builds both layers, writes damdam.h next to this script, and optionally a preview and PNGs."""
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--preview", type=pathlib.Path, help="also write a PNG preview here")
-    ap.add_argument("--png", type=pathlib.Path, help="also write the two layers as TouchGFX PNGs into this folder")
+    ap.add_argument("--png", type=pathlib.Path, help="also write every layer as TouchGFX PNGs (zoom 3 and 2) into this folder")
     args = ap.parse_args()
 
     layers = {"head": build_head(), "body": build_body(),
