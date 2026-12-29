@@ -66,7 +66,7 @@ Sản phẩm của Use Case trước là đầu vào của Use Case sau; nhờ h
   \node[uc] (uc1) at (-2.365, 0) {\textbf{\color{damblue}UC1 · Hưng}\\[1pt]
     \footnotesize Dam Dam 2 lớp,\\ 3 Dance, 4 Scene,\\ App và Board ảo.};
   \node[uc] (uc3) at (2.365, 0) {\textbf{\color{damblue}UC3 · Minh}\\[1pt]
-    \footnotesize PAM8403, loa;\\ không breadboard;\\ USART1, LCD, Gyro.};
+    \footnotesize Mạch âm thanh,\\ loa; USART1, LCD,\\ nút, Gyro.};
   \node[uc] (uc4) at (7.095, 0) {\textbf{\color{damblue}UC4 · Tùng}\\[1pt]
     \footnotesize Test C--JS, CI;\\ F-measure $\pm 70$~ms;\\ VCP, clock, 240~fps.};
 
@@ -100,7 +100,7 @@ Dam Dam pixel-art 2 lớp, 3 Dance, 4 Scene đồng bộ; App và Board ảo. &
 PCM 22.05~kHz mono, dò nhịp 44.1~kHz, ước lượng Meter, đóng gói \texttt{SPZ1}, xuất WAV. &
 3 & 540 & 5 & 6 & N1 $F \ge 0.80$;\newline \texttt{.spz} toàn vẹn\\
 \textbf{UC3 · Mạch}\newline {\scriptsize Dương Thanh Minh\newline 20230047} &
-PAM8403 không breadboard; USART1 DMA, Credit 64~KB CCM, TIM7/DAC, LCD, PA0, Gyro SPI5. &
+PAM8403\unverified{} nối thẳng/lọc RC chưa chốt; USART1 DMA, Credit 64~KB CCM, TIM7/DAC, LCD, nút, Gyro SPI5. &
 6 & 820 & 5 & 6 & N5 một cáp USB;\newline N6 3.0--3.5~s\\
 \srow \textbf{UC4 · Kiểm thử}\newline {\scriptsize Phạm Lâm Tùng\newline 20235867} &
 Test C--JS và CI; F-measure $\pm 70$~ms; đo VCP, trôi clock, tải 10 phút; quay 240~fps. &
@@ -146,8 +146,8 @@ Mỗi Use Case tách thành bốn gói việc (Work Package) trên nhánh \textt
 \srow \texttt{WP2.4} & Đóng gói, đọc file \texttt{SPZ1}; xuất WAV và Beat mark cho bản PC. &
 \texttt{App/js/spz.js}\newline (buildSpz, parseSpz, toWav) & Ghi--đọc bảo toàn header, nhịp và PCM.\\\midrule
 \rowcolor{damblue!13}\multicolumn{4}{@{}l@{}}{\textbf{UC3 · Mạch \& Vật lý}\hspace{1.2em}\textbf{Dương Thanh Minh} · 20230047}\\
-\texttt{WP3.1} & Đấu nối không breadboard: 1 cáp USB ST-LINK và 3 dây DuPont (\texttt{PA5}, \texttt{5V}, \texttt{GND}) vào PAM8403 và loa (kiểm dòng 5~V $< 100$~mA theo UM1670 §7.4). &
-Sơ đồ đấu nối;\newline cụm kit + PAM8403 + loa & N5 một cáp USB; dòng chân 5~V $< 100$~mA.\\
+\texttt{WP3.1} & Mạch âm thanh chưa chốt (dự kiến PAM8403\unverified{} nối thẳng hay lọc RC sẽ chốt sau khi đo bàn thử): PA5 ở P2-21, nguồn 5~V $< 100$~mA (UM1670 §7.4); nếu vượt thì giới hạn âm lượng hoặc cấp nguồn rời và sửa N5. &
+Sơ đồ đấu nối;\newline cụm kit + ampli + loa & Dòng chân 5~V $< 100$~mA hoặc cấp nguồn rời.\\
 \srow \texttt{WP3.2} & USART1 (\texttt{PA9/PA10}) nhận DMA vòng 921{,}600 baud, tách khung CRC-16, đệm 64~KB CCM, cấp Credit mỗi 20~ms. &
 \texttt{Src/core/link.c},\newline \texttt{Src/port/board/} & $w - r \le C$ giữ vững; nhịp gửi không tràn cổng VCP.\\
 \texttt{WP3.3} & TIM7 kích \texttt{DAC\_OUT2} (\texttt{PA5}) qua DMA vòng $2H = 512$ mẫu; chờ khởi phát 3~s. &
@@ -159,7 +159,7 @@ Luồng GUI và ngoại vi\newline \texttt{Src/port/board/},\newline \texttt{Src
 \texttt{Src/tests/}, \texttt{App/tests/},\newline \texttt{.github/workflows/}\newline \texttt{build.yml} & 28 test Node + 14 ca C qua; 3 job CI Windows, ARM, Node xanh.\\
 \srow \texttt{WP4.2} & Phân tích Nyquist 11.025~kHz và SNR DAC 12 bit ($\approx 74$~dB); chấm F-measure trên bộ bài chuẩn. &
 \texttt{App/js/check.js};\newline bảng điểm N1 & F-measure $\ge 0.80$ trong $\pm 70$~ms (N1).\\
-\texttt{WP4.3} & Đo thực bàn thử: thông lượng VCP, trôi clock sau 60~s, dòng chân 5~V PAM8403, phát liên tục 10 phút. &
+\texttt{WP4.3} & Đo thực bàn thử: thông lượng VCP, trôi clock sau 60~s, dòng chân 5~V mạch ampli (dự kiến PAM8403\unverified), phát liên tục 10 phút. &
 Nhật ký đo\newline (\texttt{STATUS}, đồng hồ Host, dòng 5~V) & $\ge 52.9$~KB/s; trôi $< 200$~ppm; dòng 5~V $< 100$~mA; 0 Underrun (N2).\\
 \srow \texttt{WP4.4} & Quay 240 khung/s thu tiếng loa và LCD trên bài nhịp gõ; đo lệch pha hình--tiếng. &
 Băng đo 240~fps;\newline mục Kết quả trong \texttt{README.md} & Tiếng trống và Flip $j = 0$ lệch trong $\pm 40$~ms (N3).\\
@@ -178,7 +178,7 @@ Mỗi thành viên trả lời câu hỏi thuộc Use Case mình và bọc lót 
 \hd{Thành viên} & \hd{Câu hỏi chính} & \hd{Bằng chứng} & \hd{Bọc lót}\\\midrule
 \textbf{Phạm Gia Hưng}\newline {\scriptsize UC1} & Luật lật khung số nguyên $k, j$; khóa cổ 14 hàng; đồng bộ 4 Scene; Board ảo. & \texttt{Src/core/show.c}, \texttt{scene.c};\newline demo App Chrome. & Nguyễn Khắc Duy\newline (nhịp $\to$ hình)\\
 \srow \textbf{Nguyễn Khắc Duy}\newline {\scriptsize UC2} & Vì sao 22.05~kHz mono rồi nhân đôi 44.1~kHz khi dò nhịp; cấu trúc \texttt{SPZ1}; lọc bass $< 200$~Hz tìm Meter. & \texttt{App/js/convert.js}, \texttt{spz.js}, \texttt{meter.js};\newline file \texttt{.spz}. & Phạm Lâm Tùng\newline (phổ \& F-measure)\\
-\textbf{Dương Thanh Minh}\newline {\scriptsize UC3} & TIM7, DAC PA5 + PAM8403 không breadboard; USART1 DMA, đệm 64~KB CCM, luật Credit; nút PA0 và Gyro SPI5. & Kit thật, sơ đồ chân;\newline \texttt{Src/core/link.c}, \texttt{Src/port/board/}. & Phạm Gia Hưng\newline (giao thức Link)\\
+\textbf{Dương Thanh Minh}\newline {\scriptsize UC3} & TIM7, DAC PA5 (P2-21) + mạch ampli (dự kiến PAM8403\unverified); USART1 DMA, đệm 64~KB CCM, luật Credit; nút và Gyro SPI5. & Kit thật, sơ đồ chân;\newline \texttt{Src/core/link.c}, \texttt{Src/port/board/}. & Phạm Gia Hưng\newline (giao thức Link)\\
 \srow \textbf{Phạm Lâm Tùng}\newline {\scriptsize UC4} & Vì sao JS khớp C (1{,}000 mã băm khung); SNR 74~dB của DAC 12 bit; quy trình đo VCP, 0 Underrun, 240~fps. & \texttt{parity.test.mjs}, \texttt{check.js};\newline kịch bản đo N1--N6. & Dương Thanh Minh\newline (đo ngoại vi thực)\\
 \bottomrule
 \end{tabularx}}
