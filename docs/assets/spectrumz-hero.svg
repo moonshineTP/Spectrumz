@@ -53,16 +53,22 @@
   <rect x="1" y="1" width="838" height="218" rx="16" fill="#2a201b" stroke="#6d5d4f" stroke-width="1.5"/>
 
   <!-- Left LCD stage (Mocha frame + Espresso stage + animated Dam Dam) -->
+  <defs>
+    <clipPath id="lcd-clip">
+      <rect x="30" y="22" width="156" height="176" rx="8"/>
+    </clipPath>
+  </defs>
   <rect x="24" y="16" width="168" height="188" rx="12" fill="#1e1612" stroke="#6d5d4f" stroke-width="1.2"/>
   <rect x="30" y="22" width="156" height="176" rx="8" fill="#2a201b"/>
 
-  <!-- Ground shadow -->
-  <ellipse class="shadow" cx="108" cy="171" rx="36" ry="5" fill="#0f0b09"/>
+  <g clip-path="url(#lcd-clip)">
+    <!-- Ground shadow (scaled 85% to match cat) -->
+    <ellipse class="shadow" cx="108" cy="171" rx="31" ry="4.5" fill="#0f0b09"/>
 
-  <!-- Two-layer pixel art Dam Dam (64x72 scaled 2x = 128x144) -->
-  <g transform="translate(44, 29) scale(2)" shape-rendering="crispEdges">
-    <g class="body">
-      <rect x="24" y="36" width="16" height="1" fill="#6b5d52"/>
+    <!-- Two-layer pixel art Dam Dam (64x72 scaled 1.7x = 108.8x122.4, 85% of 2x; peak jump y=31.6 inside y=22..179) -->
+    <g transform="translate(53.6, 48.6) scale(1.7)" shape-rendering="crispEdges">
+      <g class="body">
+        <rect x="24" y="36" width="16" height="1" fill="#6b5d52"/>
       <rect x="22" y="37" width="2" height="1" fill="#6b5d52"/>
       <rect x="24" y="37" width="16" height="1" fill="#fbf8f1"/>
       <rect x="40" y="37" width="2" height="1" fill="#6b5d52"/>
@@ -273,9 +279,9 @@
       <rect x="42" y="70" width="2" height="1" fill="#6b5d52"/>
       <rect x="22" y="71" width="6" height="1" fill="#6b5d52"/>
       <rect x="36" y="71" width="6" height="1" fill="#6b5d52"/>
-    </g>
-    <g class="head">
-      <rect x="13" y="0" width="1" height="1" fill="#241812"/>
+      </g>
+      <g class="head">
+        <rect x="13" y="0" width="1" height="1" fill="#241812"/>
       <rect x="50" y="0" width="1" height="1" fill="#241812"/>
       <rect x="12" y="1" width="1" height="1" fill="#241812"/>
       <rect x="13" y="1" width="1" height="1" fill="#907e6d"/>
@@ -768,15 +774,16 @@
       <rect x="36" y="47" width="1" height="1" fill="#e6dccb"/>
       <rect x="37" y="47" width="1" height="1" fill="#c9b9a3"/>
       <rect x="40" y="47" width="1" height="1" fill="#c9b9a3"/>
+      </g>
     </g>
-  </g>
 
-  <!-- Footer beat dots (4/4 bar: Downbeat in Holly) -->
-  <rect x="64" y="179" width="88" height="15" rx="4" fill="#3d312a"/>
-  <circle class="d0" cx="84" cy="186.5" r="3.2"/>
-  <circle class="d1" cx="100" cy="186.5" r="3.2"/>
-  <circle class="d2" cx="116" cy="186.5" r="3.2"/>
-  <circle class="d3" cx="132" cy="186.5" r="3.2"/>
+    <!-- Footer beat dots (4/4 bar: Downbeat in Holly) -->
+    <rect x="64" y="179" width="88" height="15" rx="4" fill="#3d312a"/>
+    <circle class="d0" cx="84" cy="186.5" r="3.2"/>
+    <circle class="d1" cx="100" cy="186.5" r="3.2"/>
+    <circle class="d2" cx="116" cy="186.5" r="3.2"/>
+    <circle class="d3" cx="132" cy="186.5" r="3.2"/>
+  </g>
 
   <!-- Right content: ST BSP Font12 Spectrumz wordmark + stylized Dam Dam -->
   <g transform="translate(222, 34) scale(4.8)" shape-rendering="crispEdges">
