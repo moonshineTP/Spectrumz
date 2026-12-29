@@ -107,6 +107,10 @@ _Avoid_: dải màu, color range
 The eight UI colours, ranked by screen share, that the Board's screens and the App share: Espresso, Mocha, Snow, Sand, Stone, Ash, Ink and Holly (the Downbeat red).
 _Avoid_: colour scheme, skin, bảng màu
 
+**Scene** (cảnh):
+One of the four screens that the Board and the App walk through together. **Begin**: Dam Dam turned away, waiting for Connect. **Ready**: connected, Dam Dam looking over its shoulder, waiting for a song and Play. **Hole**: the screen spirals into a loading ring for at least 3 s while the Playout buffer fills. **Dance**: the show, until Stop or the song ends.
+_Avoid_: page, view, mode, màn hình
+
 **Flip** (lật khung):
 One change of Dam Dam's frame, timed by Beat phase.
 _Avoid_: tick, refresh, redraw
@@ -126,6 +130,7 @@ _Avoid_: role, animation, mode
 - The **Board** starts sounding once its **Playout buffer** is full or the stream has ended, and never sooner than 3 s after START, so the **Play position** trails the stream by up to the buffer depth and the wait before the music is at least 3 s.
 - The **App** sends PCM only within the last **Credit** the **Board** granted, and the **Board** reports its **Play position** back over the same **Link**.
 - Every **Dam Dam** frame draws only from the **Palette**.
+- The **App** and the **Board** always show the same **Scene**; each of **Begin**, **Ready** and **Hole** waits for one App action or condition, and a lost **Link** sends both back to **Begin**.
 
 ## Example dialogue
 

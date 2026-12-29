@@ -1,0 +1,168 @@
+---
+title: Scenes and Theme
+updated: 29-12-2026
+status: approved by the user on 29-12-2026 ("duyệt nhé"); written by the board session with the Frontend session and the host
+tags: [spectrumz, ui, ux, theme, scenes]
+---
+
+# Scenes and Theme
+
+The Board's LCD and the App walk the same four **Scenes**. Each of the first three waits for one App task, and the last one is the dance:
+
+| # | Scene | VN | Board LCD shows | App task that leaves it |
+|---|---|---|---|---|
+| 1 | **Begin** | Chờ | Dam Dam seen from behind, small, swaying in Du Dương; a Holly "z" leaves its head, grows, and lands as the "z" of the wordmark on the golden line | **Kết nối** (Connect) |
+| 2 | **Ready** | Sẵn sàng | same layout; only the face and neck turn to the front, so the cat looks over its shoulder; "● Đã kết nối" | **Chọn bài** (Convert), then **Nạp Spectrumz** (Play) |
+| 3 | **Hole** | Hố | the screen spirals into a black hole that becomes a loading ring; it lasts at least 3 s, longer if the Playout buffer needs it | none: the Board leaves it at max(START + 3 s, buffer full or stream ended) |
+| 4 | **Dance** | Nhảy | the hole opens like an iris onto Dam Dam dancing (today's show) | **Dừng** (Stop), or the song ends |
+
+User decisions of 29-12-2026 (verbatim, relayed by the Frontend session): "cho nó quay ngược người ngả lưng lên screen, nhảy kiểu du dương ấy, cho nó bí hiểm"; "kích thước nhỏ lại xíu, để title nằm xuống dưới tầm tỉ lệ vàng 1:1.61"; "cứ để chữ z to dần lên đến chữ z ở Spectrumz"; on Ready "chỉ quay mặt và cổ lại nhé, xong đến cảnh vòng xoáy và cho chờ nạp tầm 3 giây bắt buộc và đệm thêm nếu cần".
+
+## Renders
+
+Seven frames dumped from the Board's SDRAM in Renode (240 × 320, shown at 2×), with the real back-view art and the core Palette.
+
+| Begin, first z | Begin, z merging | Ready | Hole, spiral |
+|---|---|---|---|
+| ![Begin, first z](scenes/s1_begin_first_z.png) | ![Begin, z merging](scenes/s2_begin_z_merging.png) | ![Ready](scenes/s3_ready.png) | ![Hole, spiral](scenes/s4_hole_spiral.png) |
+
+| Hole, loading | Dance, iris opening | Dance |
+|---|---|---|
+| ![Hole, loading](scenes/s5_hole_loading.png) | ![Dance, iris opening](scenes/s6_dance_iris.png) | ![Dance](scenes/s7_dance.png) |
+
+## Theme
+
+Eight colours, ranked by share of the screen. The App's CSS variables and the Board's Palette carry exactly these, in slot = rank − 1 (Espresso 0 … Holly 7); CONTEXT.md defines the Palette as the Theme plus Dam Dam's tones. Five of them come from the cat's own tones in `Src/art/damdam.h`, so the UI and the cat are one family.
+
+| Rank | Name | Hex | VN | Role | Source |
+|---|---|---|---|---|---|
+| 1 | Espresso | `#2A201B` | nâu đen | background | new |
+| 2 | Mocha | `#3D312A` | nâu | raised surfaces: footer, cards, chips | new |
+| 3 | Snow | `#FBF8F1` | trắng | wordmark, primary text, lit beat dot | art tone 0 |
+| 4 | Sand | `#C9B9A3` | trắng ngà | secondary text, icons, lit Flip segment | art tone 2 |
+| 5 | Stone | `#907E6D` | xám đá | hints (≥ 18 px), ring track, unlit dots | art tone 4 |
+| 6 | Ash | `#6D5D4F` | xám tro | borders, dividers, unlit Flip segment | art tone 5 |
+| 7 | Ink | `#0F0B09` | đen | the black hole, the cat's shadow, insets | new |
+| 8 | Holly | `#FF6B6B` | đỏ giáng sinh | Downbeat dot, the "z", live dot, CTA, hole rim | today's Downbeat red |
+
+Rules, from measured WCAG 2 contrast on Espresso: Snow 15.0, Sand 8.3, Holly 5.7, Stone 4.1, Ash 2.5.
+- Text uses Snow or Sand. Stone only for text ≥ 18 px. Ash, Mocha and Ink never carry text.
+- Holly stays under about 5 % of the screen. A Holly button carries an **Ink** label (7.1:1); Snow on Holly is only 2.6:1.
+- Ink is the darkest colour on screen, so the hole reads as a hole. Ink on Espresso is 1.23:1, about today's shadow on navy.
+- The cat never stands on Mocha: there the tabby shade drops to 1.99:1 and the stripe to 1.19:1. On Espresso every cat tone keeps the contrast it had on navy (outline 1.09, tabby shade 2.52, tabby 4.08).
+- The cat's tones stay in Palette slots 16–29 as now. The Theme replaces today's navy UI slots (BG, FLOOR, DOT_*, SHADOW).
+
+## Use cases
+
+```mermaid
+flowchart LR
+  U((User))
+  U --> C[UC1 Kết nối Board]
+  U --> V[UC2 Chọn bài: Convert]
+  U --> P[UC3 Nạp Spectrumz: Play]
+  U --> S[UC4 Dừng]
+  C -. Board: Begin to Ready .-> B1[(Board)]
+  P -. Board: Ready to Hole to Dance .-> B1
+  S -. Board: Dance to Ready .-> B1
+  X[UC5 Link lost] -. Board: any to Begin .-> B1
+```
+
+| UC | Trigger | Main flow | Ends in |
+|---|---|---|---|
+| UC1 Kết nối | user presses **Kết nối Board** | Chrome picks the port, HELLO, HELLO_ACK | both sides in **Ready** |
+| UC2 Chọn bài | user drops an audio file | decode, Beat map, Meter; the App previews the dance on its LCD mirror | Spectrumz file held by the App; Board stays in **Ready** |
+| UC3 Nạp | user presses **Nạp Spectrumz** | START, BEATS, PCM within Credit | **Hole** for at least 3 s and until the Playout buffer is full, then **Dance** |
+| UC4 Dừng | user presses **Dừng**, or the song ends | STOP, or Board state done | **Ready** |
+| UC5 Link lost | cable pulled, tab closed | no frame for 3 s (a playing Board first plays out its buffer) | Board in **Begin**; App shows **Begin** with "mất kết nối Board" |
+
+Each scene keeps exactly one task. "Dùng Board ảo" is also a Connect: the in-page Board answers HELLO_ACK, so it lands in Ready too, and it is the offline path. A converted song survives a fall back to Begin, so after reconnecting the user can Nạp again without converting twice. The App's scene machine mirrors the Board's 1:1: HELLO_ACK → Ready, Nạp → Hole, STATUS state 2 → Dance, STOP or done → Ready, Link lost → Begin.
+
+## Sequence
+
+```mermaid
+sequenceDiagram
+  actor U as User
+  participant A as App
+  participant B as Board
+  Note over A,B: App Begin / Board Begin (z drifts)
+  U->>A: Kết nối Board
+  A->>B: HELLO
+  B-->>A: HELLO_ACK
+  Note over A,B: App Ready / Board Ready
+  U->>A: drop audio (Convert)
+  U->>A: Nạp Spectrumz
+  A->>B: START, BEATS
+  Note over B: Hole: spiral in, 600 ms
+  loop until the buffer is full and 3 s have passed
+    B-->>A: STATUS (state 1 loading, buffered, Credit)
+    A->>B: PCM within Credit
+    Note over A,B: ring arc = buffered / buffer bytes, on both
+  end
+  B-->>A: STATUS (state 2 playing)
+  Note over A,B: Hole releases, iris opens, 400 ms, then Dance
+  B-->>A: STATUS (state 3 done)
+  Note over A,B: back to Ready
+```
+
+## Board scene machine
+
+```mermaid
+stateDiagram-v2
+  [*] --> Begin
+  Begin --> Ready: HELLO
+  Ready --> Hole: START
+  Hole --> Dance: state playing (3 s passed, and buffer full or stream ended)
+  Hole --> Ready: STOP
+  Dance --> Ready: STOP or state done
+  Ready --> Begin: link silent 3 s
+  Hole --> Begin: link silent 3 s (stream dropped)
+  Dance --> Begin: link silent 3 s, after the buffer plays out
+```
+
+Liveness (docs/protocol.md, 10ff629): the App sends HELLO after 1 s without any frame, so the Link never goes quiet, even during the 2 s drain after the last PCM. HELLO moves the Board only from Begin to Ready. The App falls back to Begin, with "mất kết nối Board", after 3 s without HELLO_ACK or STATUS.
+
+## Board LCD layout (240 × 320)
+
+| Element | Scene | Where | Colour |
+|---|---|---|---|
+| Dam Dam | Begin, Ready | ZOOM 2 (128 × 144), x 56–184, top y 20, feet y 164. Begin: back head + back body. Ready: front head + back body, so it looks over its shoulder. Both sway in Du Dương on a synthetic 3/4 clock at 54 BPM with no music; rig amplitudes × 2/3 for zoom 2, head slack 8 / 8 / 4 px | art tones: `ART_HEAD_BACK` / `ART_BODY_BACK` (1e6a179), same silhouettes as the front, ringed tail curling up the right side as a "?"; PNGs at zoom 2: `damdam_head_back_x2.png`, `damdam_body_back_x2.png`, and `damdam_head_x2.png` for Ready |
+| Shadow | Begin, Ready | ground y 164, rx 35 − h/2, ry 4 (zoom-3 values × 2/3) | Ink |
+| Wordmark "Spectrum" + "z" | Begin, Ready | Font12 at ×3 (189 × 36), centred on the golden line y = 198 (0.618 × 320): y 180–216; the "z" slot is x 193–214 | Snow, "z" in Holly |
+| Flying "z" | Begin | every 3 s a "z" leaves the head top at ×1, arcs out right and down to the wordmark's "z" slot and grows to ×3, 1.5 s ease-in-out. The wordmark's own "z" first appears when the first one lands (1.5 s into Begin); later ones merge into it | Holly |
+| Status line | Begin, Ready | centred under the wordmark, y 224–239: dot, 5 px gap, text | Begin "○ Chưa kết nối": hollow Stone dot; Ready "● Đã kết nối": Holly dot; text Sand |
+| Footer with hint line | Begin, Ready | full-width Mocha band, y 286–320, one 15 px line centred: "Mở App, bấm Kết nối" / "Chọn bài, bấm Nạp Spectrumz" | Sand on Mocha |
+| Ring | Hole | centre (120, 160), radius 48, 6 px wide; arc = min(t / 3 s, buffered / buffer bytes) | Stone track, Holly arc, Snow percent |
+| Footer, beat dots, Flips | Dance | today's half-width footer (FOOT_W 120) | Mocha, Snow / Holly / Stone, Sand / Ash |
+
+The footer changes width on purpose. Begin and Ready need the full 240 px for a hint line (192 px at most). Dance needs only the beat dots and Flips, and a half-width stage under the cat frames the dance. The jump is never seen: the Hole covers the whole screen between Ready and Dance, and STOP or done goes back through the Ready scene, which redraws everything. Text uses Snow or Sand only. Stone appears as dots and tracks, never as text below 18 px.
+
+## Hole timing
+
+| Phase | Time | Motion |
+|---|---|---|
+| Spiral in | 0–600 ms after START | the Ready frame at START turns and shrinks towards the centre, twisting harder near the middle; an Ink disc grows to radius 56 |
+| Loading | until max(START + HOLE_MIN_MS, state playing) | Ink disc, ring arc = min(t / HOLE_MIN_MS, buffered / buffer bytes) |
+| Release | 400 ms, ease-out | Dance shows through the hole: the hole's Ink rim, 24 px wide with a 2 px Holly edge, widens from the centre past the corners; outside the rim the finished loading frame stays until the rim passes |
+
+HOLE_MIN_MS = 3000 (user: "chờ nạp tầm 3 giây bắt buộc và đệm thêm nếu cần"). Two rules bind both sides:
+1. The release starts at max(START + HOLE_MIN_MS, STATUS state 2).
+2. Dance is drawn under the iris from the first release frame, so the cat already dances while the iris opens.
+
+Ruled (fef1594, docs/protocol.md "When sound starts"): the Board sounds at max(buffer full or song fully arrived, START + 3 s). The 3 s are 66,150 silent DAC samples, so the wait is sample-exact; during it the Board reports state loading with Play position 0. State 2 and the release coincide, the music starts as the iris opens, and no protocol message changes, because Credit simply stops while the buffer is full. HOLE_MIN_MS = 3000 lives in Src/core/scene.h with the other scene constants.
+
+**Dừng** stays visible in Hole and cancels the load (Hole → Ready).
+
+Cost on the Board: the L8 prototype warps every pixel through polar tables (radius 76.8 KB + angle 153.6 KB in SDRAM, built once at boot), a full 240 × 320 remap per spiral frame. In the TouchGFX build, measure the spiral's frame time on the first flash. If it misses a frame, pre-render the spiral as N frames, or warp at half resolution.
+
+Shared constants: times and ratios, not pixels, live as `#define`s in `Src/core/scene.h` (simulator session), next to the pure `scene_pose(scene, t_ms)` that returns the rig and the flying "z"; every port draws from it. `App/tests/gen_vectors.c` prints them as a "consts" line, plus a "palette" line that prints `show_palette`, and `parity.test.mjs` asserts the App's tables match. That second line matters now: the frame hash covers Palette indices only, so an RGB change would otherwise slip past CI. The App scales radii by its stage: ring radius = 48/240 of the stage width.
+
+## App side
+
+| Scene | App layout (one viewport, no scroll) | Technique |
+|---|---|---|
+| Begin | wordmark, sleeping cat, CTA "Kết nối Board" (Holly, Ink label), secondary "Dùng Board ảo" | static |
+| Ready | "● Đã kết nối", drop zone "Chọn bài", CTA "Nạp Spectrumz" once a song is converted | static |
+| Hole | the scene root spirals into an Ink disc; an SVG ring shows buffered / buffer bytes | Web Animations API: rotate + scale 600 ms ease-in; ring by stroke-dasharray |
+| Dance | LCD mirror (Dance only), transport, "Chi tiết" panel with stats, Link log, beat check, downloads | iris by clip-path: circle() growing to the half-diagonal, 400 ms |
+
+With prefers-reduced-motion, the Hole becomes a 200 ms cross-fade. App-only elements use the Theme: waveform Sand, Beat marks Ash, Downbeats and the "z" Holly, Play position Snow, send cursor and buffer band Stone, errors Holly text, success Snow text. Green, yellow and violet leave the App.
