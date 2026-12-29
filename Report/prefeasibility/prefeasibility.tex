@@ -1,0 +1,507 @@
+% Dam Dam: bao cao tien kha thi. Build tu trong thu muc nay: latexmk -pdf prefeasibility.tex
+% Hinh sinh boi scripts/make_figures.py; so lieu duoc kiem boi scripts/verify_report.py.
+\documentclass[a4paper,10pt]{article}
+\usepackage[T5]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[vietnamese]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath}
+\usepackage[left=1.8cm,right=1.8cm,top=1.45cm,bottom=1.45cm,headsep=3.5mm]{geometry}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{colortbl}
+\usepackage{booktabs,array,tabularx}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{placeins}
+\usepackage{titlesec}
+\usepackage{tcolorbox}
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds,shapes.symbols}
+\usepackage{hyperref}
+
+\definecolor{damblue}{HTML}{0072B2}
+\hypersetup{colorlinks=true,urlcolor=damblue,linkcolor=black,citecolor=black}
+\definecolor{okgreen}{HTML}{009E73}
+\definecolor{okamber}{HTML}{E69F00}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.32em}
+\setlength{\intextsep}{5pt}
+\setlength{\textfloatsep}{7pt}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\textfraction}{0.05}
+\renewcommand{\floatpagefraction}{0.85}
+\setlength{\abovecaptionskip}{3pt}
+\setlength{\belowcaptionskip}{3pt}
+\setlength{\abovedisplayskip}{4pt}
+\setlength{\belowdisplayskip}{4pt}
+\captionsetup{font=footnotesize,labelfont=bf}
+\titleformat{\section}{\large\bfseries\color{damblue}}{\thesection}{0.6em}{}
+\titlespacing*{\section}{0pt}{1.1ex}{0.3ex}
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.3pt}
+\fancyhead[L]{\footnotesize Dam Dam: báo cáo tiền khả thi}
+\fancyhead[R]{\footnotesize \thepage/\pageref{LastPage}}
+
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\hd}[1]{\textcolor{white}{\bfseries #1}}
+\newcommand{\rf}[1]{\textsuperscript{[#1]}}
+\newcommand{\vG}{\textcolor{okgreen}{$\bullet$}~Xanh}
+\newcommand{\vA}{\textcolor{okamber}{$\bullet$}~Vàng}
+\newenvironment{dtab}{\footnotesize\renewcommand{\arraystretch}{1.0}\setlength{\tabcolsep}{4pt}}{}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=damblue!7,colframe=damblue,arc=3pt,boxrule=0.7pt,left=6pt,right=6pt,top=3pt,bottom=3pt]
+\begin{minipage}[c]{0.11\textwidth}\includegraphics[width=\linewidth]{figures/mascot.png}\end{minipage}\hfill
+\begin{minipage}[c]{0.87\textwidth}
+{\LARGE\bfseries\color{damblue} Dam Dam}\hfill{\small Báo cáo tiền khả thi, phiên bản 1.7, ngày 23-11-2026}\\[3pt]
+{\large Chiếc loa USB có chú mèo nhảy theo nhịp}\hfill{\small Đồ án cuối kỳ môn IT4210 Hệ nhúng}
+\end{minipage}
+\end{tcolorbox}
+
+\textbf{Kết luận trước.} Dự án khả thi trên bo STM32F429I-DISC1 mà nhóm đã có sẵn, với lộ trình hai bậc cần 30 giờ trong quỹ 60 giờ của ba người. Dam Dam là một chiếc loa USB có hình: nhạc vào qua một sợi cáp, tiếng ra loa, còn chỗ của cột sóng âm thuộc về một chú mèo. Thiết bị tự tính pha nhịp $\varphi$ rồi lật khung hình đúng lúc $\varphi = j/k$, nên mèo nhảy đúng nhịp của tiếng đang ra loa. Trái tim của nó là một bộ học nhỏ, vừa nghe vừa đoán trường canh, tức nhóm nhịp lặp lại sau mỗi nhịp mạnh. Trong mô phỏng, bộ học quen bài, tức đủ tin vào trường canh đã đoán, sau 28 nhịp với một bài rõ trường canh. Khi tín hiệu thiếu trường canh, nó quen nhầm khoảng 2\% số lần, và cả bộ học chỉ cần 220 byte RAM.
+
+{\footnotesize Về nguồn số liệu: số về khung hình và flash được đo bằng script trên atlas của nhóm ngày 20-11-2026. Số về bộ học đến từ mô phỏng trên tín hiệu tổng hợp, và nhạc thật được đo ở bậc 2. Số giờ, thời gian vẽ và tải CPU là ước lượng của báo cáo, còn thông số linh kiện lấy từ tài liệu hãng ở danh mục nguồn.}
+
+\section{Sứ mệnh và bài toán}
+Nhạc vốn để nghe, còn Dam Dam biến nó thành thứ để nhìn. Một chú mèo nhỏ trên bàn bắt lấy nhịp của bài hát đang phát rồi nhảy theo, dù nhạc đến từ máy tính hay điện thoại.
+
+\begin{tcolorbox}[colback=damblue!7,colframe=damblue,arc=3pt,boxrule=0.6pt,halign=center,top=2pt,bottom=2pt]
+{\large\bfseries\itshape\color{damblue} Cắm một sợi cáp, bật một bài hát, mèo nhảy.}
+\end{tcolorbox}
+
+\textbf{Sứ mệnh.} Dam Dam biến mọi nguồn nhạc thành một điệu nhảy trên bàn. Mọi phép tính làm nên điệu nhảy ấy nằm gọn trong một vi điều khiển.
+
+\textbf{Bài toán.} Đầu vào là âm thanh từ máy chủ, tức máy tính hoặc điện thoại đang phát nhạc, đi qua đúng một sợi cáp USB. Đầu ra gồm hai thứ cùng lúc: tiếng nhạc từ loa của thiết bị và chú mèo nhảy đúng nhịp trên màn hình. Vì máy chủ chỉ gửi âm thanh, thiết bị tự suy ra nhịp, rồi tự học trường canh của bài ngay trong lúc nghe.
+
+\textbf{Cơ chế cốt lõi.} Thiết bị theo dõi pha nhịp $\varphi$, tức vị trí hiện tại bên trong một nhịp, chạy từ 0 tới 1. Với tempo $B$ nhịp mỗi phút và tốc độ $f = 8$ khung hình mỗi giây, mỗi nhịp được chia thành $k$ lần lật:
+\[ k = \lceil 60f/B \rceil, \qquad \text{lật lần thứ } j \text{ khi } \varphi = j/k, \qquad i_j = \lfloor jN/k \rfloor, \qquad j = 0, \dots, k-1. \]
+Ở đây $N$ là số khung hình của vai đang diễn, $i_j$ là khung hình được hiện, và dấu $\lceil\,\cdot\,\rceil$ là phép làm tròn lên. Nhờ làm tròn lên, tốc độ lật luôn đạt từ 8 khung hình mỗi giây. Vì lần lật $j = 0$ rơi đúng đầu nhịp, cú nhún trùng với tiếng trống ở mọi tempo.
+
+\textbf{Trái tim: trường canh.} Nhịp của một bài hát đi thành nhóm: cứ hai, ba hoặc bốn nhịp lại có một nhịp mạnh. Nhóm ấy là trường canh, và một điệu valse khác một bài diễu hành ở chính chỗ này. Thiết bị đoán số nhịp $M$ của trường canh, rồi cho mỗi nhịp diễn một vai và dành vai lớn nhất cho nhịp mạnh. Vì lúc mới nghe nó chưa biết gì, chú mèo đi qua ba trạng thái: mới nghe, bắt nhịp, rồi quen. Bảng~\ref{tab:terms} gom các thuật ngữ và ký hiệu dùng suốt báo cáo.
+
+\begin{table}[H]\centering\caption{Thuật ngữ và ký hiệu; mỗi dòng giữ đúng một nghĩa trong cả báo cáo}\label{tab:terms}
+\begin{dtab}\begin{tabularx}{\textwidth}{L{2.7cm}L{1.0cm}Y}
+\toprule\rowcolor{damblue}\hd{Thuật ngữ} & \hd{Ký hiệu} & \hd{Nghĩa}\\\midrule
+PCM & & âm thanh số chưa nén; ở đây là 48 kHz, 16 bit, stereo\\
+\rowcolor{damblue!6}UAC1 & & USB Audio Class 1, chuẩn loa USB có sẵn driver trong hệ điều hành\\
+Nhịp, tempo & $B$ & cú đập đều của bài hát, nhạc lý gọi là phách; tempo là số nhịp mỗi phút\\
+\rowcolor{damblue!6}Onset & & thời điểm một nốt bật lên, nhận ra qua độ tăng của phổ\\
+Pha nhịp & $\varphi$ & vị trí bên trong một nhịp, chạy từ 0 tới 1\\
+\rowcolor{damblue!6}Dấu nhịp & & thời điểm thiết bị xác định một nhịp bắt đầu, ghi bằng số thứ tự mẫu PCM\\
+Trường canh, nhịp mạnh & $M$ & nhóm $M$ nhịp lặp lại, mở đầu bằng nhịp mạnh; trường canh ba có $M = 3$, trường canh chẵn có $M$ bằng 2 hoặc 4\\
+\rowcolor{damblue!6}Độ nhấn, độ rõ & $a$, $d$ & độ mạnh của onset tại một nhịp, tính riêng cho từng dải tần; độ rõ là biên độ của mẫu nhấn so với nhiễu\\
+Giả thuyết, độ tin & $w$, $c$ & một lời đoán về trường canh, mang trọng số $w$; độ tin $c$ là phần trọng số của phe dẫn đầu\\
+\rowcolor{damblue!6}Độ chia & & bước nhỏ nhất mà thiết kế phân biệt, do nhóm chọn: một ô của lưới hình, một lần lật trong nhịp\\
+Lấy mẫu & & đọc một giá trị thật về vạch chia gần nhất, nên mỗi mẫu bằng vạch chia cộng nhiễu\\
+\rowcolor{damblue!6}Khung hình, vai & $f$, $N$, $i$ & một ảnh của chú mèo trên màn hình, và màn hình là giới hạn của nó; thiết bị lật ít nhất $f = 8$ khung hình mỗi giây; một vai là chuỗi $N$ khung hình, đánh số $i$\\
+Số lần lật mỗi nhịp & $k$, $j$ & mỗi nhịp có $k$ lần lật, đánh số $j$ từ 0\\
+\rowcolor{damblue!6}Độ trễ hiển thị & $\tau$ & quãng từ lúc firmware chọn khung hình tới lúc điểm ảnh đổi màu\\
+\bottomrule\end{tabularx}\end{dtab}\end{table}
+
+\textbf{Hai bậc của sản phẩm.} Mỗi linh kiện thêm là một điểm gãy, tức một chỗ có thể hỏng. Vì vậy thiết bị chỉ thêm đúng thứ một chiếc loa buộc phải có: một tụ, một jack 3.5 mm và một loa có ampli. Sản phẩm lớn lên qua hai bậc, và bậc 1 tự đứng được một mình. Bảng~\ref{tab:tiers} nêu mỗi bậc thêm điều gì và được chứng minh bằng tiêu chí nào.
+
+\begin{table}[H]\centering\caption{Hai bậc nối nhau của sản phẩm}\label{tab:tiers}
+\begin{dtab}\begin{tabularx}{\textwidth}{L{2.5cm}YL{3.3cm}L{2.5cm}L{2.2cm}}
+\toprule\rowcolor{damblue}\hd{Bậc} & \hd{Thêm điều gì} & \hd{Thiết bị gồm} & \hd{Tiêu chí} & \hd{Quỹ giờ}\\\midrule
+\textbf{1 Loa có hình} & máy chủ gửi nhạc qua USB, thiết bị phát tiếng ra loa, mèo pixel art nhún theo năng lượng âm trầm & bo, 1 tụ, 1 jack 3.5 mm, loa có ampli\rf{1,15,17} & tương thích, mượt, tự chủ, khớp ba bên & 21 giờ\\
+\rowcolor{damblue!6}\textbf{2 Quen bài} & thêm bám tempo, pha nhịp và bộ học trường canh; bo gửi dấu nhịp, trạng thái và trường canh về máy tính để chấm điểm & thêm cáp ST-LINK sẵn có & bám nhịp, quen bài & thêm 9 giờ; dư 30 trong quỹ 60\\
+\bottomrule\end{tabularx}\end{dtab}\end{table}
+
+Bảng~\ref{tab:goal} đổi lời hứa của sản phẩm thành sáu tiêu chí đo được, mỗi tiêu chí gắn với bậc chứng minh nó. Thang thử là bộ tín hiệu xếp từ dễ tới khó của Bảng~\ref{tab:ladder}, và mỗi mức của nó là một nấc.
+
+\begin{table}[H]\centering\caption{Tiêu chí thành công đo được; các ngưỡng do báo cáo đề xuất}\label{tab:goal}
+\begin{dtab}\begin{tabularx}{\textwidth}{L{2.3cm}YL{4.3cm}L{3.5cm}}
+\toprule\rowcolor{damblue}\hd{Tiêu chí} & \hd{Phát biểu} & \hd{Ngưỡng} & \hd{Cách đo}\\\midrule
+Tương thích & máy chủ nhận thiết bị là loa và gửi được nhạc với driver có sẵn & máy tính Windows; điện thoại Android thử khi bậc 1 xong & cắm vào máy lạ\\
+\rowcolor{damblue!6}Bám nhịp & dấu nhịp trùng đáp án trong cửa sổ $\pm$70 ms & F-measure $\geq$ 0.80 trên ba nấc đầu của thang thử & đối chiếu số ở bậc 2\\
+Quen bài & thiết bị gọi đúng trường canh ba hay chẵn, và đứng ngoài khi tín hiệu thiếu trường canh & $\geq$ 16 trên 20 đoạn không lời; $\geq$ 14 trên 20 đoạn có lời; 0 lần quen nhầm trên 8 đoạn & thang thử ở bậc 2\\
+\rowcolor{damblue!6}Khớp ba bên & mèo, loa và màn hình máy tính đi cùng nhau & mèo lệch loa trong $\pm$40 ms; loa trễ sau hình trên máy tính dưới 125 ms\rf{18} & một đoạn phim 240 khung hình mỗi giây thu cả ba, ở bậc 1\\
+Mượt & hình đủ khung hình, tiếng và dòng nhạc liên tục & $\geq$ 8 khung hình/s, lật đúng pha nhịp; loa phát liền mạch 10 phút & đếm khung hình, đếm gói USB, nghe thử\\
+\rowcolor{damblue!6}Tự chủ & thiết bị tự quyết định mọi động tác & 0 trigger từ máy chủ & soát bản mô tả USB\\
+\bottomrule\end{tabularx}\end{dtab}\end{table}
+
+\section{Ranh giới bài toán và thiết bị}
+Ranh giới trả lời một câu hỏi: ai làm việc gì. Dam Dam chia thật dứt khoát, để máy chủ chỉ phát nhạc như với mọi chiếc loa, còn thiết bị lo trọn phần còn lại.
+
+Một trigger từ máy chủ luôn đòi một ứng dụng cài thêm, nên thiết bị chỉ nhận dòng âm thanh chuẩn. Nhờ vậy mọi máy lạ đều dùng được ngay, theo phân định ở Bảng~\ref{tab:boundary}.
+
+\begin{table}[H]\centering\caption{Phân định công việc giữa máy chủ, thiết bị và máy của nhóm}\label{tab:boundary}
+\begin{dtab}\begin{tabularx}{\textwidth}{L{5.0cm}L{3.5cm}Y}
+\toprule\rowcolor{damblue}\hd{Việc} & \hd{Nơi chạy} & \hd{Lý do}\\\midrule
+Giải mã mp3, video thành PCM & máy chủ & hệ điều hành làm sẵn cho mọi ứng dụng\\
+\rowcolor{damblue!6}Nhận PCM & thiết bị & giao kèo duy nhất với máy chủ\\
+Phát tiếng ra loa & thiết bị & máy chủ đưa tiếng ra đúng một đầu ra, nên chiếc loa phải tự kêu\\
+\rowcolor{damblue!6}Bám nhịp và học trường canh & thiết bị & yêu cầu cốt lõi của đề tài\\
+Chọn vai, tính khung hình, vẽ & thiết bị & phụ thuộc pha nhịp vừa tính\\
+\rowcolor{damblue!6}Cắt atlas, lượng tử màu, đóng gói khung hình & máy của nhóm, lúc build & chạy một lần, trước khi thiết bị hoạt động\\
+\bottomrule\end{tabularx}\end{dtab}\end{table}
+
+\textbf{Thiết bị gồm gì.} Bo STM32F429I-DISC1 là bộ kit giảng dạy của môn\rf{14}. Nó mang vi điều khiển Cortex-M4 có FPU, 2 MB flash, 256 KB RAM, SDRAM 64 Mbit, màn hình 2.4 inch 240 x 320 và cổng USB OTG micro-AB\rf{1,2}. Nguồn 5 V đi vào qua cổng ST-LINK, còn cổng USB người dùng dành cho nhạc\rf{1}. Firmware nằm trong flash nên thiết bị chạy ngay khi có điện, và I2C giữ vai bus điều khiển cho bộ cảm ứng trên bo. Phần tiếng thêm một tụ, một jack 3.5 mm và một loa có ampli ở chân PA5 còn trống\rf{15}.
+
+\textbf{Ngoài phạm vi.} Bluetooth, Wi-Fi, kênh lệnh từ máy chủ, giải mã tệp nhạc trên thiết bị, pin và vỏ hộp nằm ngoài cả hai bậc. Nhờ vậy thiết bị khai báo đúng một chức năng loa, hình thức gọn nhất đối với máy chủ.
+
+\section{Kiến trúc: điểm chạm và dòng dữ liệu}\label{sec:arch}
+Nhạc đi một chặng đường dài trước khi thành một cú nhún. Phần này vẽ chặng đường ấy, chỉ ra đúng chỗ thiết bị chạm vào máy chủ, rồi kể lại thứ tự mọi việc diễn ra.
+
+Thiết bị chạm vào máy chủ ở đúng một chỗ: nó hiện ra như một đầu ra âm thanh, ngang hàng với loa trong và tai nghe. Ứng dụng nhạc chỉ giao PCM cho bộ trộn của hệ điều hành, nên mọi ứng dụng đều dùng được. Driver là loại dùng chung có sẵn, vì vậy phía máy chủ giữ nguyên như Hình~\ref{fig:arch} cho thấy.
+
+\begin{figure}[!htb]\centering
+\begin{tikzpicture}[font=\scriptsize, >={Stealth[length=1.8mm]},
+  box/.style={draw=black!55, rounded corners=2pt, align=center, inner sep=2.5pt, minimum height=8.5mm, minimum width=19mm},
+  own/.style={box, fill=damblue!10, draw=damblue},
+  ext/.style={box, fill=black!6},
+  lab/.style={font=\tiny, text=black!75, align=center}]
+\node[ext, minimum width=42mm] (app) {Ứng dụng nhạc\\giải mã tệp thành PCM};
+\node[ext, minimum width=42mm, below=4mm of app] (mix) {Bộ trộn của hệ điều hành\\trộn, đổi tần số, âm lượng};
+\node[ext, below=4mm of mix.south west, anchor=north west] (spk) {Driver của máy\\loa máy tính};
+\node[ext, below=4mm of mix.south east, anchor=north east] (uac) {Driver lớp USB\\UAC1, có sẵn};
+\node[own, right=20mm of uac] (ep) {Endpoint USB\\192 byte mỗi ms};
+\node[own, right=3mm of ep] (ring) {Bộ đệm vòng\\mẫu thô};
+\node[own, right=8mm of ring] (beat) {Bám nhịp, bộ học\\pha nhịp, trường canh};
+\node[own, right=3mm of beat] (cho) {Biên đạo\\vai và khung hình};
+\node[own, above=4mm of cho] (blit) {Bộ vẽ\\2.7 ms mỗi lần};
+\node[ext, left=3mm of blit] (fb) {Bộ nhớ khung\\SDRAM};
+\node[ext, left=8mm of fb] (lcd) {LTDC và LCD\\quét 65 Hz};
+\node[own, above=4mm of blit] (flash) {Flash\\74 khung hình};
+\node[own, below=4mm of ring] (dac) {DAC 12 bit\\chân PA5};
+\node[ext, right=8mm of dac] (loa) {Loa có ampli\\tụ, jack 3.5 mm};
+\draw[->] (app) -- (mix);
+\draw[->] (mix.south -| spk.north) -- (spk.north);
+\draw[->] (mix.south -| uac.north) -- (uac.north);
+\draw[->, damblue, thick] (uac) -- node[lab, above, text=damblue]{cáp USB} node[lab, below]{gói PCM, 1 ms} node[pos=0.5, circle, fill=damblue, inner sep=1.7pt] (touch) {} (ep);
+\draw[->] (ep) -- (ring);
+\draw[->] (ring) -- (beat);
+\draw[->] (ring) -- (dac);
+\draw[->] (dac) -- (loa);
+\draw[->] (beat) -- (cho);
+\draw[->] (cho) -- (blit);
+\draw[->] (flash) -- (blit);
+\draw[->] (blit) -- (fb);
+\draw[->] (fb) -- (lcd);
+\draw[black!55, dashed] ([xshift=4mm]ring.north east) -- ([xshift=4mm,yshift=-4.5mm]ring.south east);
+\node[lab, below=0.6mm of ep.south east, anchor=north] {trong ngắt USB};
+\node[lab, below=0.6mm of beat.south east, anchor=north] {trong vòng chính};
+\node[lab, text=damblue, above=7mm of touch] (tl) {điểm chạm:\\đầu ra âm thanh\\tên Dam Dam};
+\draw[damblue, thin] (tl) -- (touch);
+\begin{scope}[on background layer]
+\node[draw=black!50, dashed, rounded corners=3pt, fit=(app)(mix)(spk)(uac), inner sep=3.5pt] (hostbox) {};
+\node[draw=damblue, dashed, rounded corners=3pt, fit=(ep)(ring)(beat)(cho)(blit)(fb)(lcd)(flash)(dac)(loa), inner sep=3.5pt] (devbox) {};
+\end{scope}
+\node[lab, anchor=south west] at (hostbox.north west) {Máy chủ: giữ nguyên};
+\node[lab, text=damblue, anchor=south east] at (devbox.north east) {Thiết bị Dam Dam: bo STM32F429I-DISC1};
+\end{tikzpicture}
+\caption{Kiến trúc lớp và điểm chạm. Khối nền xám là thứ có sẵn, khối nền xanh do nhóm viết. Khi người dùng chọn đầu ra Dam Dam, bản trộn rời nhánh loa máy tính và đi vào nhánh USB.}\label{fig:arch}
+\end{figure}
+
+Ba ranh giới cắt qua kiến trúc này. Ranh giới thứ nhất là sợi cáp USB: qua nó chỉ có bản mô tả thiết bị và các gói PCM. Ranh giới thứ hai nằm giữa ngắt USB và vòng chính: ngắt chỉ chép 192 byte vào bộ đệm, còn phép tính nặng chạy ở vòng chính. Ranh giới thứ ba là thời gian, vì khung hình được chuẩn bị lúc build và lúc chạy thiết bị chỉ đọc chúng từ flash. Hình~\ref{fig:seq} kể lại trình tự, còn Bảng~\ref{tab:flow} ghi chu kỳ và kích cỡ của từng chặng.
+
+\begin{figure}[!htb]\centering
+\begin{tikzpicture}[font=\scriptsize, >={Stealth[length=1.6mm]}, x=0.94cm, y=0.69cm,
+  head/.style={draw=black!55, rounded corners=2pt, fill=black!6, align=center, inner sep=2.5pt, minimum height=5.5mm, minimum width=19mm},
+  dev/.style={head, fill=damblue!10, draw=damblue},
+  msg/.style={font=\scriptsize, inner sep=0.7pt, fill=white},
+  note/.style={font=\tiny, text=black!75}]
+\node[head] (U) at (0,0) {Người dùng};
+\node[head] (A) at (2.9,0) {Ứng dụng nhạc};
+\node[head] (O) at (5.8,0) {Hệ điều hành};
+\node[dev] (D) at (10.2,0) {USB trên bo};
+\node[dev] (N) at (13.4,0) {Bám nhịp};
+\node[dev] (L) at (16.3,0) {Loa, màn hình};
+\foreach \x in {0, 2.9, 5.8, 10.2, 13.4, 16.3} {\draw[black!40] (\x,-0.28) -- (\x,-7.25);}
+\draw[damblue, dashed] (8.0,0.3) -- (8.0,-7.25);
+\node[note, text=damblue, anchor=south] at (8.0,0.3) {điểm chạm: cáp USB};
+\draw[->] (0,-0.75) -- node[msg, above]{cắm cáp USB} (5.8,-0.75);
+\draw[->] (5.8,-1.25) -- node[msg, above]{hỏi: bạn là thiết bị gì?} (10.2,-1.25);
+\draw[->, dashed] (10.2,-1.75) -- node[msg, above]{loa UAC1: 48 kHz, 16 bit, stereo} (5.8,-1.75);
+\draw[->] (0,-2.25) -- node[msg, above]{chọn đầu ra Dam Dam} (5.8,-2.25);
+\draw[->] (0,-2.75) -- node[msg, above]{bấm phát} (2.9,-2.75);
+\draw[->] (2.9,-3.25) -- node[msg, above]{PCM đã giải mã} (5.8,-3.25);
+\draw[black!50, rounded corners=2pt] (5.25,-3.45) rectangle (16.95,-5.95);
+\node[note, anchor=south west] at (5.3,-5.95) {lặp khi nhạc đang phát};
+\draw[->] (5.8,-3.95) -- node[msg, above]{mỗi 1 ms một gói 192 byte} (10.2,-3.95);
+\draw[->] (10.2,-4.45) -- node[msg, above, pos=0.76]{mẫu ra DAC, tới loa} (16.3,-4.45);
+\draw[->] (10.2,-4.95) -- node[msg, above]{512 mẫu, mỗi 10.7 ms} (13.4,-4.95);
+\draw[->] (13.4,-5.45) -- node[msg, above]{pha nhịp, khung hình} (16.3,-5.45);
+\node[note, anchor=east] at (16.2,-5.75) {vẽ 2.7 ms, lên hình ở lượt quét kế};
+\draw[->] (0,-6.35) -- node[msg, above]{dừng nhạc} (2.9,-6.35);
+\draw[->] (5.8,-6.7) -- node[msg, above]{đóng luồng} (10.2,-6.7);
+\draw[->] (10.2,-7.1) -- node[msg, above]{loa im, mèo về vai chờ} (16.3,-7.1);
+\end{tikzpicture}
+\caption{Trình tự từ lúc cắm cáp tới lúc mèo nhún. Mũi tên nét đứt là câu trả lời của thiết bị; khung chữ nhật là phần lặp lại suốt lúc nhạc phát.}\label{fig:seq}
+\end{figure}
+
+\begin{table}[H]\centering\caption{Dòng dữ liệu theo từng chặng}\label{tab:flow}
+\begin{dtab}\begin{tabularx}{\textwidth}{L{4.6cm}YL{2.9cm}L{2.2cm}L{2.2cm}}
+\toprule\rowcolor{damblue}\hd{Chặng} & \hd{Dữ liệu} & \hd{Chu kỳ} & \hd{Cỡ mỗi lần} & \hd{Chạy ở}\\\midrule
+Ứng dụng, bộ trộn, driver lớp USB & PCM & liên tục & 192,000 byte mỗi giây & máy chủ\\
+\rowcolor{damblue!6}Cáp USB tới bộ đệm vòng & gói đẳng thời chứa mẫu thô & 1 ms & 192 byte & ngắt USB\\
+Bộ đệm vòng tới DAC và loa & mẫu mono, làm tròn về 12 bit & 48,000 lần mỗi giây & 1 mẫu & timer và DMA\\
+\rowcolor{damblue!6}Bộ đệm vòng tới bám nhịp & cửa sổ 1,024 mẫu mono, bước 512 & 10.7 ms & 2,048 byte & vòng chính\\
+Bám nhịp tới biên đạo & tempo, pha nhịp, năng lượng, trạng thái, trường canh & 10.7 ms & vài byte & vòng chính\\
+\rowcolor{damblue!6}Biên đạo và flash tới bộ vẽ & chỉ số khung hình, rồi khung hình pixel art 48 x 52, 4 bit & 8 đến 12 lần mỗi giây & 1,248 byte & vòng chính\\
+Bộ vẽ tới bộ nhớ khung & 39,936 điểm ảnh 16 bit & 8 đến 12 lần mỗi giây & 79,872 byte & vòng chính\\
+\rowcolor{damblue!6}Bộ nhớ khung tới LCD & toàn màn 240 x 320 & 65 lần mỗi giây & 153,600 byte & phần cứng LTDC\\
+\bottomrule\end{tabularx}\end{dtab}\end{table}
+
+\section{Tiền lệ và khoảng trống}
+Thú cưng nhảy theo nhạc đã có người làm, và bộ dò nhịp cũng vậy. Phần còn trống là một thiết bị gom cả hai trong khi máy chủ giữ nguyên.
+
+\begin{table}[H]\centering\caption{Tiền lệ gần nhất, theo lượt tìm kiếm ngày 20-11-2026}\label{tab:prior}
+\begin{dtab}\begin{tabularx}{\textwidth}{L{4.3cm}L{3.3cm}L{3.7cm}Y}
+\toprule\rowcolor{damblue}\hd{Tiền lệ} & \hd{Nhạc đến từ đâu} & \hd{Nhịp tính ở đâu} & \hd{Khoảng trống}\\\midrule
+Desktop-pet: STM32 Black Pill, OLED\rf{9} & phần mềm đồng hành nghe loa máy tính & trên máy tính; mặc định 115 BPM & đòi cài phần mềm ở máy chủ\\
+\rowcolor{damblue!6}WLED audioreactive: ESP32\rf{10} & micro I2S & trên MCU, so ngưỡng năng lượng & dừng ở năng lượng, trước tempo và pha nhịp\\
+BTrack: thư viện C++, GPL v3\rf{11} & PCM bất kỳ & cửa sổ 1,024 mẫu, bước 512 & là mốc thuật toán, chạy trên máy tính\\
+\rowcolor{damblue!6}Gouyon và Herrera: phân loại trường canh\rf{20} & 70 đoạn âm thanh dài 20 giây & trên máy tính, sau khi nghe hết đoạn & đạt khoảng 95\% với hai lớp ba và chẵn; dành cho tệp đã thu sẵn\\
+\bottomrule\end{tabularx}\end{dtab}\end{table}
+
+Chỗ đứng của Dam Dam là phần ghép bốn thứ mà Bảng~\ref{tab:prior} cho thấy từng mảnh riêng lẻ. Đầu vào là loa USB chuẩn, còn tempo, pha nhịp và trường canh đều tính trên vi điều khiển ngay lúc nghe. Khung hình thì khóa theo pha nhịp. Vì BTrack mang giấy phép GPL v3, nhóm tự viết thuật toán và dùng BTrack làm mốc so sánh.
+
+\section{Nhạc vào, tiếng ra}
+Sợi cáp USB là lời hứa tương thích của Dam Dam. Thiết bị tự giới thiệu là một chiếc loa, và các hệ điều hành phổ biến đều mang sẵn driver cho loa USB. Đã nhận là loa thì nó tự kêu, bằng chính những mẫu vừa nhận.
+
+Chuẩn được chọn là UAC1, nên máy chủ tự giải mã mọi tệp nhạc rồi gửi PCM sang thiết bị. Windows mang sẵn driver \texttt{usbaudio.sys} cho lớp thiết bị này\rf{3,4}, còn macOS và Linux nhận loa UAC1 bằng driver có sẵn\rf{4}. Android hỗ trợ từ bản 5.0 khi máy giữ vai host\rf{5}, và iOS được thử cùng điện thoại Android khi bậc 1 hoàn tất.
+
+Dòng PCM cần 1.536 Mbit/s, tức 192 byte mỗi mili giây, nên nằm gọn trong một endpoint USB full speed với phần dư hơn năm lần. Ngược lại, I2C chở 0.4 Mbit/s và cần 1.8 giây cho một khung hình màu nguyên cỡ. Vì vậy âm thanh đi USB, hình ảnh đi cổng song song của bo, còn I2C lo việc điều khiển.
+
+\textbf{Tiếng ra từ thiết bị.} Máy chủ mặc định đưa tiếng ra đúng một đầu ra, và Android chuyển hẳn sang loa USB vừa cắm\rf{5}, nên tiếng phải vang lên từ thiết bị. Mỗi mẫu PCM rời bộ đệm vòng theo hai ngả: một ngả tới phần bám nhịp, ngả kia tới DAC ở chân PA5\rf{15}. Phần bám nhịp làm việc trọn vẹn trên dữ liệu số, còn DAC phục vụ đôi tai: tiếng qua một tụ và jack 3.5 mm tới loa có ampli\rf{17}. DAC có độ chia 12 bit, nên mỗi mẫu 16 bit được làm tròn về 4,096 mức, với nhiễu thấp hơn tín hiệu khoảng 74 dB.
+
+\textbf{Giữ khớp hai đồng hồ.} Máy chủ gửi mẫu theo đồng hồ của nó, còn DAC rút mẫu theo thạch anh của bo. Với độ lệch ước lượng 100 phần triệu, bộ đệm trôi gần 5 mẫu mỗi giây, nên thiết bị theo dõi mức đầy rồi bỏ hoặc lặp một mẫu\rf{7}. Endpoint phản hồi của gói UM2195 và TinyUSB là đường lùi\rf{6,8}. Hình và tiếng cùng đếm trên một dãy mẫu, nên thiết bị biết mẫu nào đang ra loa và lật khung hình đúng vào mẫu mang nhịp.
+
+\textbf{Chiếc đồng hồ thứ ba.} Người xem còn nhìn màn hình máy tính, nơi lời bài hát và sóng âm đang chạy. Tiếng đến sau hình ấy một quãng gồm phần của máy chủ và khoảng 11 ms của thiết bị. Người xem bắt đầu nhận ra khi tiếng trễ quá 125 ms\rf{18}. Vì vậy nhóm đo quãng ấy bằng phim quay chậm ngay ở bậc 1, rồi dành phần ngưỡng còn dư cho bộ đệm.
+
+\section{Hình ra: animation và màn hình}
+Chú mèo đã có sẵn 74 khung hình, và phần này cho nó điệu nhảy cùng phong cách. Sau đó là phép cân: mỗi lựa chọn nặng bao nhiêu.
+
+Atlas của thú cưng Dam Dam, xuất từ ứng dụng Codex, rộng 1,536 x 2,288 điểm ảnh và chia lưới 8 x 11 với mỗi ô 192 x 208. Tệp mô tả đi kèm chỉ ghi tên nhân vật, nên nhóm tự biên đạo tám vai từ mười một hàng có sẵn. Theo yêu cầu của nhóm, chú mèo hiện ở dạng cách điệu, và một script chuyển từng khung hình sang ba phong cách ứng viên của Hình~\ref{fig:styles}.
+
+\begin{figure}[t]\centering\includegraphics[width=0.87\textwidth]{figures/fig_styles.png}
+\caption{Nguyên liệu và phong cách, sinh trực tiếp từ atlas của nhóm. Hàng trên: tám vai của điệu nhảy. Hàng dưới: cùng một khung hình ở ảnh gốc và ở ba phong cách ứng viên, kèm số byte lưu mỗi khung hình.}\label{fig:styles}
+\end{figure}
+
+\begin{table}[!htb]\centering\caption{Độ nặng khi vẽ trong cửa sổ 192 x 208. Flash và điểm ảnh là số đo; thời gian tính với 10 chu kỳ CPU mỗi điểm ảnh ở 168 MHz, cộng chi phí cố định mỗi ký tự hay tam giác.}\label{tab:weight}
+\begin{dtab}\begin{tabularx}{\textwidth}{L{4.0cm}L{1.55cm}L{1.4cm}L{1.6cm}L{1.3cm}L{1.5cm}Y}
+\toprule\rowcolor{damblue}\hd{Phong cách} & \hd{Byte mỗi khung hình} & \hd{Flash, 74 khung hình} & \hd{Điểm ảnh ghi mỗi lần} & \hd{Vẽ một khung hình} & \hd{CPU ở 8 khung hình/s} & \hd{Phần phải viết thêm}\\\midrule
+Ảnh gốc, chỉ số 4 bit & 19,968 & 1,443 KB & 39,936 & 2.4 ms & 1.9\% & chỉ để đối chiếu\\
+\rowcolor{damblue!6}\textbf{Pixel art 48 x 52, 16 màu} & 1,248 & 90 KB & 39,936 & 2.7 ms & 2.1\% & vòng tô khối 4 x 4\\
+ASCII 32 x 26 ký tự & 832 & 60 KB & 19,782 & 1.3 ms & 1.1\% & bảng font 760 byte\\
+\rowcolor{damblue!6}Low-poly, trung bình 111 tam giác & 593 & 43 KB & 20,652 & 2.1 ms & 1.7\% & bộ tô tam giác\\
+\bottomrule\end{tabularx}\end{dtab}\end{table}
+
+Cả ba phong cách đều nhẹ: vẽ một khung hình tốn dưới 3 ms, tức quanh 2\% CPU ở 8 khung hình mỗi giây. Vì vậy thứ phân biệt chúng là độ dễ nhận ra chú mèo và công viết công cụ. Nhóm chọn pixel art cho bản đầu, do nó giữ rõ tai, mắt và hai tay với bộ vẽ đơn giản nhất.
+
+Nhóm chốt $f = 8$ khung hình mỗi giây là mức sàn của độ mượt, và Bảng~\ref{tab:algo} giữ cho nhịp rơi đúng chỗ ở tốc độ ấy. Ở 120 BPM thì $k$ bằng 4 và tốc độ đúng bằng 8, còn ở 180 BPM thì $k$ bằng 3, tức 9 khung hình mỗi giây. Bước 1 làm tròn lên, nên tốc độ lật nằm từ 8 đến dưới 12 khung hình mỗi giây. Phép làm tròn gần nhất thì tụt xuống 6.4 khung hình mỗi giây ở vài tempo. Bước 2 cộng độ trễ hiển thị $\tau$ vào pha nhịp, nên lệnh lật đi sớm đúng bằng quãng trễ.
+
+\begin{table}[H]\centering\caption{Thuật toán lật khung hình theo pha nhịp, chạy ở mỗi lượt của vòng chính. Bộ nhớ: ba biến nguyên, bảng 16 màu 32 byte, và khung hình nguồn 1,248 byte đọc tại chỗ từ flash.}\label{tab:algo}
+\begin{dtab}\begin{tabularx}{\textwidth}{L{1.0cm}YL{5.6cm}}
+\toprule\rowcolor{damblue}\hd{Bước} & \hd{Phép tính} & \hd{Chi phí}\\\midrule
+1 & $k \leftarrow \lceil 60f/B \rceil$ & một phép chia, chỉ khi tempo đổi\\
+\rowcolor{damblue!6}2 & $\varphi' \leftarrow \varphi + \tau B/60$, rồi $j \leftarrow \lfloor \varphi' k \rfloor \bmod k$ & ba phép nhân mỗi lượt\\
+3 & khi $j$ đổi: $i \leftarrow \lfloor jN/k \rfloor$ & một phép chia nguyên\\
+\rowcolor{damblue!6}4 & chép khung hình $i$ từ flash vào bộ nhớ khung, phóng 4 lần & 39,936 điểm ảnh, 2.7 ms\\
+5 & LTDC đưa hình lên ở lượt quét kế & tối đa 15.3 ms, do phần cứng lo\\
+\bottomrule\end{tabularx}\end{dtab}\end{table}
+
+Màn hình có sẵn trên bo cao ngang tấm LCD rời lớn nhất trong tầm 190,000 VND\rf{13}, mà giá mua thêm bằng 0. Nó tự làm tươi qua cổng song song riêng, độc lập với USB\rf{1}, và hình nằm sẵn trong bộ nhớ khung. Một màn IPS rời qua SPI 15 MHz cần 42.6 ms để nhận 79,872 byte\rf{12}, còn OLED đơn sắc qua I2C cần 23 ms. Với màn hình trên bo, độ trễ hiển thị $\tau$ chỉ gồm 2.7 ms vẽ và tối đa một lượt quét 15.3 ms ở 65 Hz\rf{19}.
+
+\textbf{Độ chia, lấy mẫu, khung hình.} Ba khái niệm này hay bị gọi lẫn, nên Bảng~\ref{tab:grid} đặt chúng cạnh nhau. Độ chia là bước nhỏ nhất mà thiết kế phân biệt, và nhóm tự chọn nó. Lấy mẫu là lúc một giá trị thật bị ép về vạch chia gần nhất, nên mỗi mẫu bằng vạch chia cộng một phần nhiễu. Khung hình là thứ màn hình cho hiện, và phần cứng định sẵn sức chứa của nó.
+
+\begin{table}[H]\centering\caption{Ba khái niệm, mỗi khái niệm ở hình và ở chuyển động}\label{tab:grid}
+\begin{dtab}\begin{tabularx}{\textwidth}{L{1.7cm}L{3.6cm}YY}
+\toprule\rowcolor{damblue}\hd{Khái niệm} & \hd{Ai quyết định, hỏi gì} & \hd{Ở hình} & \hd{Ở chuyển động}\\\midrule
+Độ chia & nhóm chọn: chia mịn tới đâu & lưới 48 x 52, tức 2,496 ô, mỗi ô một trong 16 màu & $k$ lần lật mỗi nhịp, mỗi bước dài 84 đến 125 ms\\
+\rowcolor{damblue!6}Lấy mẫu & giá trị thật góp nhiễu: lệch bao nhiêu & mỗi ô gom 16 điểm ảnh của ảnh gốc về một màu; đường viền lệch tới nửa ô & lệnh lật chờ lượt quét kế, nên lệch tới 15.3 ms\\
+Khung hình & màn hình giới hạn: hiện được bao nhiêu & 240 x 320 điểm ảnh; mèo phóng 4 lần chiếm 192 x 208, tức 52\% màn hình & 65 lượt quét mỗi giây; mỗi khung hình đứng 5 đến 8 lượt\\
+\bottomrule\end{tabularx}\end{dtab}\end{table}
+
+Ở hình, độ chia thô hơn điểm ảnh của màn hình bốn lần mỗi chiều, vì một ô phủ 4 x 4 điểm ảnh. Trên tấm màn 2.4 inch, một ô rộng 0.61 mm, và từ khoảng cách 50 cm nó chắn một góc 4.2 phút cung. Mắt thường tách được chừng 1 phút cung, nên các ô vuông hiện rõ, đúng chất pixel art. Ở mức phóng 4, màn hình còn dư 112 dòng cho thanh phổ và số BPM. Phóng 5 lần thì chú mèo rộng trọn 240 điểm ảnh và vẽ mất 4.0 ms.
+
+Ở chuyển động cũng vậy: độ chia thô hơn lượt quét của màn hình, vì mỗi khung hình đứng yên 5 đến 8 lượt quét. Nhiễu lấy mẫu là quãng chờ lượt quét kế, tối đa 15.3 ms, chỉ bằng 6\% của nhịp ngắn nhất ở 240 nhịp mỗi phút. Cảm giác đúng nhịp vì thế đến từ vạch chia $j = 0$ đặt đúng đầu nhịp, còn số khung hình mỗi giây quyết định độ mượt.
+
+\textbf{Trần của số khung hình.} Số khung hình mỗi giây có ba cái trần: CPU cho khoảng 300, màn hình cho 65, và tranh vẽ cho 8 đến 32 ở 120 BPM. Trần thấp nhất thuộc về tranh vẽ, vì một vai có 4 đến 16 khung hình và mỗi nhịp diễn một vai. Vai ngắn nhất vừa khít mức $f = 8$ ở tempo ấy, còn bốn vai từ 8 khung hình trở lên cho phép nâng $f$ lên 16 với 4.3\% CPU. Ngay cả trần của màn hình cũng chỉ tốn 17\% CPU. Ở tempo chậm, $k$ lớn dần, nên bảng biên đạo chọn vai có $N \geq k$ để mỗi lần lật hiện một khung hình mới. Nhóm giữ mức 8 cho mọi vai, vì chú mèo đã đúng nhịp ở mức ấy.
+
+\section{Bám nhịp, quen bài và đo kiểm}
+Trái tim của Dam Dam nghe nhạc như một người vừa bước vào buổi tiệc. Lúc đầu nó chỉ gõ chân theo tiếng trống, rồi bắt được nhịp, và sau vài chục nhịp thì thuộc luôn điệu của bài. Phần này kể nó học ra sao và nhóm chấm điểm nó thế nào.
+
+Chuỗi xử lý gồm bốn bước nối nhau. Trước hết, tín hiệu được trộn về mono và cắt thành cửa sổ 1,024 mẫu với bước 512, tức gần 94 lần phân tích mỗi giây. Độ chia của thời điểm onset vì thế là 10.7 ms. Kế đó, một phép FFT cho ra cường độ onset, tức tổng phần tăng của phổ giữa hai cửa sổ liền nhau. Từ sáu giây lịch sử onset, phép tự tương quan ước lượng tempo $B$. Cuối cùng, một vòng khóa pha cập nhật pha nhịp $\varphi$ và dự đoán nhịp kế, nên chú mèo nhún đúng nhịp.
+
+\textbf{Bộ học trường canh.} Tại mỗi nhịp, thiết bị đo độ nhấn $a$ trong ba dải tần: trầm dưới 200 Hz, trung tới 3.2 kHz, và cao. Nó nuôi chín giả thuyết, mỗi giả thuyết ghép một dải tần với một chiều dài trường canh $M$ bằng 2, 3 hoặc 4. Giả thuyết thứ mười nói rằng bài thiếu trường canh, và trọng số $w_0$ của nó đứng yên. Mỗi giả thuyết $h$ đoán độ nhấn kế tiếp bằng trung bình $\hat a_h$ của các độ nhấn đã nghe ở cùng vị trí. Trọng số của nó được nhân với tỉ số giữa hai mật độ chuẩn $\mathcal{N}$ tại độ nhấn vừa tới:
+\[ w_h \leftarrow w_h \cdot \frac{\mathcal{N}(a;\ \hat a_h,\ v_h)}{\mathcal{N}(a;\ \hat a_0,\ v_0)}, \qquad c = \frac{\max\big(\sum_{M = 3} w_h,\ \sum_{M \in \{2, 4\}} w_h\big)}{w_0 + \sum_h w_h}. \]
+Ở đây $\hat a_0$ là trung bình mọi độ nhấn của dải tần ấy, và phương sai $v = 1 + 1/(n+1)$ co lại theo số lần nghe $n$.
+
+Độ tin $c$ là phần trọng số của phe dẫn đầu, phe ba với $M = 3$ hoặc phe chẵn. Đây là phép học trọng số nhân\rf{21}: giả thuyết đoán trúng thì lớn dần, nên bộ học tự nghiêng về dải tần mang trường canh. Vì trọng số chung là một tổng, tổng log mật độ của bộ học kém giả thuyết tốt nhất nhiều nhất $\ln 18 \approx 2.9$. Khi bài kết thúc, trọng số của từng dải tần được giữ lại làm vốn cho bài sau. Cả bộ học giữ 55 số thực, tức 220 byte, và cập nhật 36 lần mỗi giây ở tempo cao nhất.
+
+\textbf{Ba trạng thái.} Độ tin đưa chú mèo qua ba trạng thái của Hình~\ref{fig:states}. Khi độ tin giữ trên 0.98 suốt 8 nhịp liền, nó quen: mỗi nhịp của trường canh diễn một vai, và vai lớn nhất rơi vào nhịp mạnh. Cách lật khung hình giữ nguyên, nên tốc độ vẫn từ 8 khung hình mỗi giây. Ngưỡng rời là 0.6, thấp hơn ngưỡng vào, nên chú mèo giữ điệu qua một đoạn nhạc lặng.
+
+\begin{figure}[!htb]\centering
+\begin{tikzpicture}[font=\scriptsize, >={Stealth[length=1.8mm]},
+  st/.style={draw=damblue, fill=damblue!10, rounded corners=3pt, align=center, inner sep=3pt, minimum width=39mm, minimum height=12mm},
+  lab/.style={font=\scriptsize, text=black!75, align=center}]
+\node[st] (cold) {\textbf{Mới nghe}\\biết: năng lượng âm trầm\\mèo nhún theo từng cú trống};
+\node[st, right=25mm of cold] (beat) {\textbf{Bắt nhịp}\\biết: tempo và pha nhịp\\mèo lật hình theo pha nhịp};
+\node[st, right=25mm of beat] (fam) {\textbf{Quen}\\biết: trường canh, nhịp mạnh\\vai lớn rơi vào nhịp mạnh};
+\draw[->, damblue, thick] ([yshift=2.2mm]cold.east) -- node[lab, above]{tempo vững\\sau khoảng 6 giây} ([yshift=2.2mm]beat.west);
+\draw[->, damblue, thick] ([yshift=2.2mm]beat.east) -- node[lab, above]{$c \geq 0.98$\\suốt 8 nhịp} ([yshift=2.2mm]fam.west);
+\draw[->, black!55] ([yshift=-2.2mm]fam.west) -- node[lab, below]{$c < 0.6$} ([yshift=-2.2mm]beat.east);
+\draw[->, black!55] ([yshift=-2.2mm]beat.west) -- node[lab, below]{mất tempo\\hoặc im lặng} ([yshift=-2.2mm]cold.east);
+\node[lab, below=0.8mm of cold] {tiếng nói dừng ở đây};
+\node[lab, below=0.8mm of beat] {metronome đều dừng ở đây};
+\node[lab, below=0.8mm of fam] {nhạc có trường canh tới được đây};
+\end{tikzpicture}
+\caption{Ba trạng thái của chú mèo. Mũi tên xanh là đường tiến, mũi tên xám là đường lùi. Dòng chữ dưới mỗi khối là tín hiệu thử phải dừng ở khối ấy.}\label{fig:states}
+\end{figure}
+
+\textbf{Bộ học cần nghe bao lâu.} Nhóm mô phỏng bộ học trên dãy độ nhấn tổng hợp, mỗi cấu hình 4,000 bài, một nửa có trường canh ba. Theo Hình~\ref{fig:meter}, một bài rõ với $d = 1$ được quen sau 28 nhịp, tức 14 giây ở 120 nhịp mỗi phút. Bài vừa với $d = 0.7$ cần 42 nhịp, còn bài mờ với $d = 0.5$ cần 68 nhịp. Khi tín hiệu thiếu trường canh, bộ học quen nhầm 2.2\% số lần trong 240 nhịp. Bỏ giả thuyết thứ mười thì con số ấy lên 10.5\%, nên chính nó dạy chú mèo biết đứng ngoài.
+
+\begin{figure}[!htb]\centering\includegraphics[width=0.92\textwidth]{figures/fig_meter.pdf}
+\caption{Mô phỏng bộ học trên dãy độ nhấn tổng hợp. Trái: phần bài đã quen đúng theo số nhịp đã nghe, với ba độ rõ; đường đứt là quen nhầm. Phải: mỗi ngưỡng quen đổi tốc độ lấy độ chắc.}\label{fig:meter}
+\end{figure}
+
+Mô phỏng còn đổi hai mốc của tiêu chí quen bài thành yêu cầu về độ rõ. Để gọi đúng 16 trên 20 đoạn dài 45 giây, độ rõ cần từ khoảng 0.25; mốc 14 trên 20 cần khoảng 0.20. Ngay tuần đầu, bản mẫu Python đo độ rõ trên nhạc thật rồi đặt nó cạnh hai mốc ấy.
+
+Bảng~\ref{tab:budget} đặt nhu cầu của cả chuỗi cạnh sức chứa của bo, và Bảng~\ref{tab:verdict} tóm tắt phán quyết cho từng phân hệ.
+
+\begin{table}[!htb]\centering\caption{Ngân sách tài nguyên trên STM32F429I-DISC1}\label{tab:budget}
+\begin{dtab}\begin{tabularx}{\textwidth}{L{2.0cm}YL{4.0cm}L{2.3cm}}
+\toprule\rowcolor{damblue}\hd{Tài nguyên} & \hd{Nhu cầu} & \hd{Sức chứa} & \hd{Phần dư}\\\midrule
+CPU & bám nhịp 10\%, vẽ 2\% đến 3\%, USB 5\%, tiếng ra DAC 1\% & Cortex-M4F, 168 MHz khi dùng USB\rf{16} & khoảng 81\%\\
+\rowcolor{damblue!6}RAM nội & 40 KB cho bộ đệm tiếng, FFT và lịch sử onset; bộ học thêm 220 byte & 256 KB\rf{2} & 216 KB\\
+SDRAM & hai bộ nhớ khung 240 x 320, tổng 300 KB & 8 MB\rf{1} & trên 7 MB\\
+\rowcolor{damblue!6}Flash & 90 KB khung hình pixel art và 150 KB firmware & 2,048 KB\rf{2} & khoảng 1,800 KB\\
+\bottomrule\end{tabularx}\end{dtab}\end{table}
+
+\begin{table}[!htb]\centering\caption{Phán quyết tiền khả thi theo phân hệ của lộ trình đã chọn}\label{tab:verdict}
+\begin{dtab}\begin{tabularx}{\textwidth}{L{4.4cm}L{1.35cm}Y}
+\toprule\rowcolor{damblue}\hd{Phân hệ} & \hd{Kết luận} & \hd{Lý do}\\\midrule
+Màn hình, bộ vẽ và khung hình & \vG & màn hình, SDRAM và cổng RGB đã nằm trên bo\rf{1}; 74 khung hình pixel art chiếm 90 KB, dưới một phần hai mươi flash\\
+\rowcolor{damblue!6}Biên đạo và lật theo pha nhịp & \vG & một bảng tra cùng ba phép tính của Bảng~\ref{tab:algo}\\
+Gửi dấu nhịp về máy tính & \vG & cổng COM ảo có sẵn trên ST-LINK của bo\rf{2}; chân UART được chốt khi dựng dự án\\
+\rowcolor{damblue!6}Nhận PCM qua UAC1 & \vA & lớp có sẵn trong thư viện ST, được thử với máy chủ thật ngay tuần đầu\\
+Tiếng ra loa & \vA & DAC 12 bit ở chân PA5 còn trống\rf{1,15}; hai đồng hồ được giữ khớp bằng cách bỏ hoặc lặp một mẫu\\
+\rowcolor{damblue!6}Bám nhịp trên vi điều khiển & \vA & thuật toán đã có mốc BTrack; nhạc ít trống là ca khó\\
+Bộ học trường canh & \vA & mô phỏng quen một bài rõ sau 28 nhịp; nhạc có lời là ca khó, được chấm bằng thang thử\\
+\bottomrule\end{tabularx}\end{dtab}\end{table}
+
+\textbf{Thang thử.} Bảng~\ref{tab:ladder} xếp tín hiệu thử từ dễ tới khó, và mỗi nấc chỉ thêm một cái khó. Hai đầu thang kiểm tra khả năng đứng ngoài: metronome đều có nhịp mà thiếu trường canh, còn tiếng nói thiếu cả hai. Cả thang gồm 60 đoạn dài 45 giây, tức 45 phút nhạc. Một bộ đoán mò vượt mốc 16 trên 20 với xác suất 0.6\%, và vượt mốc 14 trên 20 với xác suất 5.8\%.
+
+\begin{table}[!htb]\centering\caption{Thang thử năm nấc và phép đối chứng; mỗi đoạn dài 45 giây}\label{tab:ladder}
+\begin{dtab}\begin{tabularx}{\textwidth}{L{2.7cm}L{3.4cm}YL{2.2cm}L{3.4cm}L{0.8cm}}
+\toprule\rowcolor{damblue}\hd{Nấc} & \hd{Tín hiệu} & \hd{Cái khó thêm vào} & \hd{Đáp án lấy từ} & \hd{Phải đạt} & \hd{Đoạn}\\\midrule
+1 Metronome & tiếng gõ đều, mọi tiếng như nhau & chưa có; tempo từ 60 tới 180 & script sinh ra & dừng ở bắt nhịp, 0 lần quen nhầm & 4\\
+\rowcolor{damblue!6}2 Trường canh cơ bản & tiếng gõ có nhấn nhịp mạnh, $M$ bằng 2, 3, 4 & độ nhấn & script sinh ra & quen, gọi đúng cả 6 & 6\\
+3 Chỉ có bộ gõ & vòng trống xếp từ mẫu trống & âm sắc, nhấn lệch, nhịp phụ to hơn nhịp mạnh & lưới xếp trống & quen, gọi đúng cả 6 & 6\\
+\rowcolor{damblue!6}4 Nhạc không lời & hòa tấu, một nửa trường canh ba & nốt ngân, tiếng vào mềm, tempo co giãn & một nhãn mỗi bài & gọi đúng $\geq$ 16 trên 20 & 20\\
+5 Nhạc có lời & bài hát, một nửa trường canh ba & giọng hát lệch lưới nhịp & một nhãn mỗi bài & gọi đúng $\geq$ 14 trên 20 & 20\\
+\rowcolor{damblue!6}Đối chứng & tiếng nói thường & thiếu cả nhịp lẫn trường canh & đáp án là không có & dừng ở mới nghe, 0 lần quen nhầm & 4\\
+\bottomrule\end{tabularx}\end{dtab}\end{table}
+
+\textbf{Đo kiểm bằng hai kiểu đối chiếu.} Một chú mèo trông đúng nhịp vẫn cần bằng chứng, nên mỗi bậc mang theo một phép so: bậc 1 so bằng phim, bậc 2 so bằng số. Ở bậc 2, bo gửi từng dấu nhịp, trạng thái và trường canh về máy tính qua cổng COM ảo, kèm số thứ tự của mẫu PCM. Máy tính so chúng với đáp án của thang thử theo số thứ tự mẫu. Nhờ đếm bằng mẫu thay cho giờ đồng hồ, độ trễ và lệch đồng hồ tự triệt tiêu. Kênh này đi một chiều và chỉ dùng lúc đo, nên tiêu chí tự chủ vẫn nguyên vẹn. Bảng~\ref{tab:verify} đặt hai kiểu cạnh nhau.
+
+\begin{table}[!htb]\centering\caption{Hai kiểu đối chiếu trong đo kiểm}\label{tab:verify}
+\begin{dtab}\begin{tabularx}{\textwidth}{L{3.0cm}L{0.8cm}YL{4.6cm}L{2.1cm}}
+\toprule\rowcolor{damblue}\hd{Kiểu} & \hd{Bậc} & \hd{Hai thứ được so} & \hd{Thước đo chung} & \hd{Tiêu chí}\\\midrule
+Đối chiếu bằng phim & 1 & hình trên máy tính, khung hình mèo trên LCD và tiếng từ loa của thiết bị, khi máy tính phát một video thử có chớp sáng kèm tiếng tách & đoạn phim 240 khung hình mỗi giây có thu tiếng, độ chia 4.2 ms & khớp ba bên\\
+\rowcolor{damblue!6}Đối chiếu số & 2 & dấu nhịp, trạng thái và trường canh của bo; đáp án của thang thử, cùng bộ dò trên máy tính\rf{11} & số thứ tự mẫu PCM, tính từ tiếng tách mở đầu tệp thử & bám nhịp, quen bài\\
+\bottomrule\end{tabularx}\end{dtab}\end{table}
+
+\section{Lựa chọn: điều rút ra và độ co giãn}
+Mỗi lựa chọn trong báo cáo đứng được nhờ hai lẽ: nó dạy nhóm một điều, và nó biết co giãn khi điều kiện thay đổi. Bảng~\ref{tab:elastic} gom hai lẽ ấy lại, để thấy vì sao lộ trình đã chọn đủ vững.
+
+\begin{table}[!htb]\centering\caption{Tám lựa chọn, điều rút ra từ mỗi lựa chọn và độ co giãn của nó}\label{tab:elastic}
+\begin{dtab}\begin{tabularx}{\textwidth}{L{2.9cm}YY}
+\toprule\rowcolor{damblue}\hd{Lựa chọn} & \hd{Điều rút ra} & \hd{Co giãn khi điều kiện đổi}\\\midrule
+Thiết bị tự phát tiếng & hình và tiếng đếm trên cùng một dãy mẫu, nên mèo khớp loa ngay từ trong thiết bị & bộ đệm tiếng 10 ms nới được tới phần còn dư của ngưỡng 125 ms, đổi lấy quãng nhìn trước cho bám nhịp\\
+\rowcolor{damblue!6}Màn hình trên bo & hình nằm trong bộ nhớ nên độ trễ truyền bằng 0 & màn rời tới 190,000 VND vẫn giữ nguyên chiều cao mèo\rf{13}; nếu đề bài buộc I2C thì OLED đơn sắc vẫn chạy, trễ 23 ms\\
+Pixel art 48 x 52 & cả ba phong cách vẽ dưới 3 ms, nên CPU đứng ngoài cuộc chọn, theo Bảng~\ref{tab:weight} & mang thêm ASCII và low-poly chỉ tốn 103 KB flash\\
+\rowcolor{damblue!6}8 khung hình mỗi giây & lật theo pha nhịp giữ cảm giác đúng nhịp ở tốc độ thấp & bốn vai dài chịu được 16 khung hình mỗi giây ở 120 BPM, và phần vẽ chỉ từ 2\% lên 4.3\% CPU\\
+Bám nhịp ba mức & so theo số thứ tự mẫu thì độ trễ tự triệt tiêu, theo Bảng~\ref{tab:verify} & nhún theo năng lượng cần 3 giờ; bám tempo và pha nhịp thêm 2 giờ; bộ học và thang thử thêm 5 giờ\\
+\rowcolor{damblue!6}Học ngay lúc nghe & mọi giả thuyết đều được chấm ở từng nhịp, nên trọng số nhân là đủ, và bộ học chạy được khi chưa có tập nhạc gắn nhãn & nếu nhạc có lời dưới mốc, độ nhấn được thay bằng một lớp học sẵn trên 698 đoạn Ballroom\rf{22}; mạng nơ-ron dò nhịp mạnh\rf{23} là bước xa hơn\\
+Ngưỡng quen 0.98 & tỉ lệ quen nhầm bám sát phần bù của ngưỡng, nên ngưỡng 0.98 cho 2.2\%, theo Hình~\ref{fig:meter} & ngưỡng 0.90 quen sớm hơn 11 nhịp, quen nhầm 11\%; ngưỡng 0.995 chậm hơn 9 nhịp, quen nhầm 0.4\%\\
+\rowcolor{damblue!6}Nhớ dải tần qua các bài & trọng số dải tần của bài trước làm vốn cho bài sau: bài cùng thể loại được quen sau 35 nhịp thay cho 42 & đổi thể loại thì bài đầu cần 55 nhịp; sàn 5\% cho mỗi dải tần giữ đường quay lại\\
+\bottomrule\end{tabularx}\end{dtab}\end{table}
+
+\section{Kế hoạch, nguồn lực và mốc}
+Kế hoạch đặt việc rủi ro nhất lên trước và giữ phạm vi vừa với quỹ giờ thật. Ba người chạy ba mũi song song trong tuần đầu, rồi mới ghép lại thành một chú mèo biết nhảy.
+
+Nhóm có ba người, làm bốn tuần từ ngày 23-11-2026, mỗi người 5 giờ một tuần, tức 60 giờ. Mã nguồn, script và bản nháp báo cáo được soạn cùng trợ lý AI. Mốc đo sẵn có là chính báo cáo này: bốn phần đầu tốn khoảng 5 giờ của một người. Vì vậy số giờ dưới đây dành cho phần chỉ con người làm được: nạp bo, gỡ lỗi trên bàn, đo và duyệt. Việc thuần phần mềm nhận ít giờ nhất, còn phần giữ lại bám vào thời gian thật: mỗi lượt thang thử dài 45 phút. Bảng~\ref{tab:wp} gói hai bậc thành 12 việc, mỗi người bốn việc với 10 giờ, và chừa lại 30 giờ dự phòng.
+
+\begin{table}[!htb]\centering\caption{Mười hai việc cho ba người, mỗi người một mảng. Tuần 1 bắt đầu ngày 23-11-2026, tuần 4 kết thúc ngày 20-12-2026.}\label{tab:wp}
+\begin{dtab}\begin{tabularx}{\textwidth}{L{1.5cm}L{6.3cm}L{1.0cm}L{0.7cm}L{1.1cm}Y}
+\toprule\rowcolor{damblue}\hd{Người} & \hd{Việc} & \hd{Tuần} & \hd{Giờ} & \hd{Bậc} & \hd{Xong khi}\\\midrule
+Firmware & dựng dự án: xung 168 MHz, LCD, SDRAM, USB chạy riêng & 1 & 2 & 1 & mỗi khối tự chạy được\\
+Firmware & bo hiện ra là loa USB và nhận mẫu PCM & 1--2 & 4 & 1 & máy tính liệt kê thiết bị, bộ đếm mẫu tăng đều\\
+Firmware & bộ đệm vòng và ngắt, chuyển mẫu cho bám nhịp & 2 & 1 & 1 & dòng PCM ổn định 10 phút\\
+Firmware & tiếng ra DAC ở chân PA5, giữ khớp hai đồng hồ; ghép hệ thống & 2--4 & 3 & 1 & loa phát liền mạch 10 phút; demo chạy trên máy lạ\\
+\rowcolor{damblue!6}Tín hiệu & bản mẫu Python: bám nhịp và bộ học; dựng thang thử 60 đoạn & 1 & 3 & 1 và 2 & in ra trường canh và độ rõ của nhạc thật\\
+\rowcolor{damblue!6}Tín hiệu & chuyển phép đo năng lượng âm trầm sang C trên bo & 2 & 1 & 1 & đèn LED chớp theo trống từ dòng USB\\
+\rowcolor{damblue!6}Tín hiệu & bám tempo và pha nhịp bằng vòng khóa pha & 2--3 & 2 & 2 & mèo nhún đúng nhịp ở ba nấc đầu\\
+\rowcolor{damblue!6}Tín hiệu & bộ học và ba trạng thái; gửi dấu nhịp qua cổng COM ảo; chạy thang thử & 4 & 4 & 2 & có điểm bám nhịp, điểm quen bài\\
+Đồ họa & xuất 74 khung hình pixel art thành mảng C; bộ vẽ lên LCD & 1--2 & 2 & 1 & mèo lặp 8 khung hình mỗi giây\\
+Đồ họa & bảng biên đạo: ba vai, rồi mỗi nhịp một vai theo trạng thái & 2--4 & 2 & 1 và 2 & mèo đổi vai theo trạng thái\\
+Đồ họa & nối tụ, jack và loa; quay phim đo khớp ba bên & 3 & 2 & 1 & có ba số đo độ lệch\\
+Đồ họa & báo cáo mốc, video demo, báo cáo cuối & 1--4 & 4 & 1 và 2 & ba báo cáo và một video\\
+\rowcolor{damblue!6}\textbf{Tổng} & 12 việc; firmware 10 giờ, tín hiệu 10 giờ, đồ họa 10 giờ & & \textbf{30} & & cộng 30 giờ dự phòng thành 60 giờ\\
+\bottomrule\end{tabularx}\end{dtab}\end{table}
+
+Mỗi người có đầu vào thử riêng: máy tính cho firmware, tệp wav cho tín hiệu, máy đếm nhịp giả cho đồ họa. Nhờ đó ba mũi tiến song song tới mốc 06-12-2026 của Bảng~\ref{tab:ms}, còn Bảng~\ref{tab:risk} xếp các rủi ro theo mức nặng.
+
+\begin{table}[!htb]\centering\caption{Mốc và điều kiện qua cổng}\label{tab:ms}
+\begin{dtab}\begin{tabularx}{\textwidth}{L{2.6cm}L{1.75cm}Y}
+\toprule\rowcolor{damblue}\hd{Mốc} & \hd{Hạn} & \hd{Điều kiện qua cổng}\\\midrule
+Ba mũi thử & 29-11-2026 & mèo pixel art hiện trên LCD; máy tính nhận bo là loa USB; bản mẫu Python in ra dấu nhịp, trường canh và độ rõ từ tệp wav\\
+\rowcolor{damblue!6}Đi tiếp hay cắt & 06-12-2026 & đèn LED chớp theo âm trầm từ dòng USB thật; mèo lặp $\geq$ 8 khung hình/s theo máy đếm nhịp giả; độ rõ của nhạc thật so với mốc 0.25 và 0.20; nhóm quyết định giữ hay cắt bậc 2\\
+Xong bậc 1 & 13-12-2026 & loa của thiết bị phát nhạc từ Windows và mèo nhún theo; phim quay chậm cho số đo khớp ba bên; tải CPU được đo trên bo\\
+\rowcolor{damblue!6}Xong bậc 2 & 20-12-2026 & thang thử cho ra điểm bám nhịp và điểm quen bài; demo trên máy lạ; báo cáo cuối\\
+\bottomrule\end{tabularx}\end{dtab}\end{table}
+
+\begin{table}[!htb]\centering\caption{Sổ rủi ro kỹ thuật, xếp theo tích của xác suất P và tác động I, hai thang từ 0 đến 1 do báo cáo đánh giá}\label{tab:risk}
+\begin{dtab}\begin{tabularx}{\textwidth}{L{5.4cm}L{0.5cm}L{0.5cm}L{0.8cm}Y}
+\toprule\rowcolor{damblue}\hd{Rủi ro} & \hd{P} & \hd{I} & \hd{P x I} & \hd{Giảm thiểu và phương án lùi}\\\midrule
+Bám nhịp kém với nhạc ít trống & 0.5 & 0.4 & 0.20 & thang thử năm nấc; bậc 1 chỉ cần nhún theo năng lượng\\
+\rowcolor{damblue!6}Gọi sai trường canh ở nhạc có lời & 0.5 & 0.4 & 0.20 & dải trung tự hạ trọng số; mèo lùi về bắt nhịp, vẫn nhún đúng nhịp\\
+Gỡ lỗi USB kéo dài & 0.5 & 0.4 & 0.20 & dùng lớp âm thanh có sẵn của ST; chặn ở 10 giờ rồi xin trợ giúp ở giờ lab\\
+\rowcolor{damblue!6}Giờ thực tế vượt cả phần dự phòng & 0.4 & 0.4 & 0.16 & 30 giờ kế hoạch kèm 30 giờ dự phòng; bậc 1 tự đứng được\\
+Hai đồng hồ lệch làm tiếng vấp & 0.4 & 0.4 & 0.16 & bỏ hoặc lặp một mẫu theo mức đầy của bộ đệm; lùi sang endpoint phản hồi\\
+\rowcolor{damblue!6}Tiếng trễ sau hình trên máy tính quá ngưỡng & 0.3 & 0.4 & 0.12 & đo bằng phim ở mốc 13-12-2026; rút bộ đệm của thiết bị về 5 ms\\
+\bottomrule\end{tabularx}\end{dtab}\end{table}
+
+\FloatBarrier
+\textbf{Kết luận.} Dam Dam đủ điều kiện đi tiếp sang giai đoạn đặc tả, với hai bậc cần 30 giờ và 30 giờ dự phòng trong quỹ 60 giờ. Vật tư mua thêm là một sợi cáp USB khoảng 30,000 VND, một tụ, một jack 3.5 mm và một chiếc loa máy tính thông dụng. Câu hỏi dành cho giảng viên là đề bài có buộc màn hình dùng I2C hay không, và khi đó OLED SH1106 đơn sắc của bộ lab thay vào. Bo mạch, lộ trình hai bậc, phong cách hình và quy mô nhóm đã được chốt.
+
+\vspace{2pt}
+{\scriptsize\setlength{\parskip}{0pt}
+\textbf{Nguồn.}
+[1] ST, \href{https://www.st.com/resource/en/user_manual/um1670-discovery-kit-with-stm32f429zi-mcu-stmicroelectronics.pdf}{UM1670, Discovery kit with STM32F429ZI MCU}.
+[2] ST, \href{https://www.st.com/resource/en/data_brief/32f429idiscovery.pdf}{data brief 32F429IDISCOVERY}; \href{https://www.newark.com/stmicroelectronics/stm32f429i-disc1/dev-board-advanced-line-mcu/dp/72Y1169}{Newark}.
+[3] Microsoft Learn, \href{https://learn.microsoft.com/pl-pl/windows-hardware/drivers/audio/usb-audio-class-system-driver--usbaudio-sys-}{USB Audio Class system driver}.
+[4] XMOS, \href{https://www.xmos.com/software/usb-audio/driver-support/}{USB Audio driver support}.
+[5] AOSP, \href{https://source.android.com/docs/core/audio/usb}{USB digital audio}; \href{https://source.android.com/docs/core/audio/combined-audio-routing}{Combined audio device routing}.
+[6] ST, \href{https://www.st.com/resource/en/user_manual/dm00383815-usb-device-audio-streaming-expansion-package-for-stm32cube-stmicroelectronics.pdf}{UM2195, USB device audio streaming expansion package}.
+[7] ST Community, \href{https://community.st.com/t5/stm32-mcus-products/stm32l476-usb-device-audio-class-sample-rate-cannot-set-to-44100/td-p/420081}{USB device audio class thread}.
+[8] TinyUSB, \href{https://docs.tinyusb.org/en/latest/reference/class/audio.html}{Audio class reference}.
+[9] \href{https://github.com/BiswasMosam/Desktop-pet}{BiswasMosam/Desktop-pet}.
+[10] \href{https://github.com/wled/WLED/blob/main/usermods/audioreactive/audio_reactive.cpp}{WLED audioreactive usermod}.
+[11] \href{https://github.com/adamstark/BTrack}{adamstark/BTrack}.
+[12] Sitronix, \href{https://newhavendisplay.com/content/datasheets/ST7789V.pdf}{ST7789V datasheet}.
+[13] Giá lẻ: \href{https://www.thegioiic.com/lcd-2-0inch-240x320-ic-st7789v-giao-tiep-spi}{Thegioiic} và \href{https://icdayroi.com/man-hinh-lcd-tft-2-inch-240x320-ic-st7789}{icdayroi} cho ST7789V 2.0 inch; \href{https://dientutuyetnga.com/products/man-hinh-cam-ung-tft-2-4-inch-spi-ili9341}{Tuyết Nga} cho ILI9341 2.4 inch.
+[14] HUST, tài liệu Lab 02 môn IT4210, bản 2025: phần cứng thực hành là bo STM32F429I và OLED SH1106.
+[15] ST, \href{https://www.st.com/resource/en/datasheet/stm32f429zi.pdf}{datasheet STM32F427xx, STM32F429xx}, bảng chân; \href{https://www.st.com/resource/en/user_manual/dm00093903.pdf}{UM1670}, bảng chân của bo.
+[16] ST Community, \href{https://community.st.com/t5/stm32-mcus-embedded-software/questions-related-to-usb-in-stm32f429/td-p/356074}{Questions related to USB in STM32F429}.
+[17] ST, \href{https://www.st.com/resource/en/application_note/cd00259245-audio-and-waveform-generation-using-the-dac-in-stm32-products-stmicroelectronics.pdf}{AN3126, Audio and waveform generation using the DAC}; \href{https://community.st.com/t5/stm32-mcus-products/stm32-dac-output-buffer-maximum-safe-output-current/td-p/892568}{ST Community, tải của bộ đệm DAC}.
+[18] ITU-R, \href{https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.1359-1-199811-I!!MSW-E.doc}{BT.1359-1, Relative timing of sound and vision for broadcasting}, 1998: người xem nhận ra khi tiếng trễ quá 125 ms.
+[19] ST, \href{https://github.com/STMicroelectronics/32f429idiscovery-bsp/blob/main/stm32f429i_discovery_lcd.c}{BSP màn hình của bo 32F429IDISCOVERY}: thông số quét; tần số 65 Hz do báo cáo tính.
+[20] F. Gouyon, P. Herrera, \href{https://www.academia.edu/1835690/Determination_of_the_meter_of_musical_audio_signals_Seeking_recurrences_in_beat_segment_descriptors}{Determination of the meter of musical audio signals}, AES 114th Convention, 2003.
+[21] Y. Freund, R. Schapire, \href{https://doi.org/10.1006/jcss.1997.1504}{A decision-theoretic generalization of on-line learning and an application to boosting}, J. Comput. Syst. Sci. 55, 1997.
+[22] \href{https://github.com/CPJKU/BallroomAnnotations}{CPJKU/BallroomAnnotations}; U. Marchand, G. Peeters, \href{https://wp.nyu.edu/ismir2016/wp-content/uploads/sites/2294/2016/08/marchand-extended.pdf}{The Extended Ballroom dataset}, ISMIR 2016: 698 đoạn, trong đó 175 đoạn valse.
+[23] \href{https://arxiv.org/abs/1906.03870}{Deep Learning-Based Automatic Downbeat Tracking: A Brief Review}, arXiv:1906.03870.
+}
+
+\end{document}
