@@ -11,7 +11,7 @@
  */
 
 import { FrameParser, encodeFrame, MSG, STATE, helloAckPayload, statusPayload } from './link.js';
-import { creditOf, Dac } from './ring.js';
+import { creditOf, Dac, HOLD_SAMPLES } from './ring.js';
 import { SAMPLE_RATE } from './spz.js';
 
 export const MOCK_CAP = 32768;   // Playout buffer, samples: 1.49 s at 22,050 Hz, a power of two
@@ -24,13 +24,14 @@ export class WorkletDac {
   /**
    * Opens a 22,050 Hz AudioContext and loads the worklet; call from a click.
    * @param {number} cap Playout buffer size in samples
+   * @param {number} [hold] silent samples after START before sound may start
    * @returns {Promise<WorkletDac>}
    */
-  static async create(cap) {
+  static async create(cap, hold = HOLD_SAMPLES) {
     // The context runs at the Board's own rate, so one sample sounded = one Play position step
     const ctx = new AudioContext({ sampleRate: SAMPLE_RATE, latencyHint: 'playback' });
     await ctx.audioWorklet.addModule(new URL('./dac-worklet.js', import.meta.url));
-    const node = new AudioWorkletNode(ctx, 'spz-dac', { numberOfInputs: 0, outputChannelCount: [1], processorOptions: { cap } });
+    const node = new AudioWorkletNode(ctx, 'spz-dac', { numberOfInputs: 0, outputChannelCount: [1], processorOptions: { cap, hold } });
     node.connect(ctx.destination);
     return new WorkletDac(ctx, node);
   }
@@ -63,9 +64,12 @@ export class WorkletDac {
 
 /** DAC driven by hand, for tests: advance(n) sounds n samples at once. */
 export class ManualDac {
-  /** @param {number} cap Playout buffer size in samples */
-  constructor(cap) {
-    this.dac = new Dac(cap);
+  /**
+   * @param {number} cap Playout buffer size in samples
+   * @param {number} [hold] silent samples after START before sound may start
+   */
+  constructor(cap, hold = HOLD_SAMPLES) {
+    this.dac = new Dac(cap, hold);
     this.block = new Float32Array(128);
   }
 

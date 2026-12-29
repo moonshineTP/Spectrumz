@@ -43,21 +43,13 @@ a:hover { color: var(--snow); }
   padding: 32px 20px 12px;
 }
 
-/* Wordmark: "Spectrum" in Snow, the "z" in Holly, as on the Board's Begin screen */
-.brand h1 { margin: 0; font-size: 44px; letter-spacing: -0.02em; line-height: 1; color: var(--snow); }
-.brand h1 span { color: var(--holly); }
-.brand p { margin: 8px 0 0; color: var(--sand); max-width: 46ch; }
-
-.caps { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; }
-.caps li {
-  font-size: 12px;
-  padding: 3px 10px;
-  border-radius: 999px;
-  border: 1px solid var(--ash);
-  color: var(--sand);
-}
-.caps li.ok::before { content: "● "; color: var(--snow); }
-.caps li.no::before { content: "● "; color: var(--holly); }
+/* Wordmark: the Board's own pixel font (BSP Font12, 7 x 12 per glyph) at an integer 4x,
+   "Spectrum" in Snow and the "z" in Holly, as on the Begin screen */
+.brand h1 { margin: 0; line-height: 0; }
+.wordmark { width: 252px; height: 48px; display: block; }
+.wm-word { fill: var(--snow); }
+.wm-z { fill: var(--holly); }
+.brand p { margin: 10px 0 0; color: var(--sand); max-width: 46ch; }
 
 /* ------------------------------------------------------------ layout */
 

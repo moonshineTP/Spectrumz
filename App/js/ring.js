@@ -6,6 +6,10 @@
  * so this file imports nothing and touches no DOM.
  */
 
+/** Silent DAC samples after START before sound may start: 3 s at 22,050 Hz, so the Hole
+ *  always lasts at least 3 s (protocol.md "When sound starts", HOLE_MIN_MS). */
+export const HOLD_SAMPLES = 66150;
+
 /**
  * Credit: total PCM bytes, counted from START, the Board can hold right now.
  * @param {number} rd samples read (sounded) since START
@@ -86,14 +90,16 @@ export class PlayoutRing {
 export class Dac {
   /**
    * @param {number} cap Playout buffer size in samples
+   * @param {number} [hold] silent samples after START before sound may start
    */
-  constructor(cap) {
+  constructor(cap, hold = HOLD_SAMPLES) {
     this.ring = new PlayoutRing(cap);
+    this.hold = hold;
     this.reset(0);
   }
 
   /**
-   * Arms a new song: silent until the buffer fills (protocol.md "Play, step by step").
+   * Arms a new song: silent until protocol.md "When sound starts" allows it.
    * @param {number} total samples announced by START
    */
   reset(total) {
@@ -101,6 +107,7 @@ export class Dac {
     this.sounding = false;
     this.starved = false;
     this.underruns = 0;
+    this.waited = 0; // silent samples played since START
   }
 
   /**
@@ -110,9 +117,15 @@ export class Dac {
    */
   render(out) {
     const r = this.ring;
-    // Sound starts once the buffer is full or the whole song has arrived
-    if (!this.sounding && (r.buffered() >= r.cap || (r.receivedAll() && r.total > 0))) this.sounding = true;
-    if (!this.sounding) { out.fill(0); return 0; }
+    // Sound starts once the buffer is full or the whole song has arrived, and never before
+    // `hold` silent samples have played: the wait runs on the music's own clock
+    const ready = r.buffered() >= r.cap || (r.receivedAll() && r.total > 0);
+    if (!this.sounding && ready && this.waited >= this.hold) this.sounding = true;
+    if (!this.sounding) {
+      out.fill(0);
+      if (r.total > 0) this.waited += out.length;
+      return 0;
+    }
     // Take what is there; a short read mid-song is one Underrun episode
     const got = r.readFloat(out, out.length);
     out.fill(0, got);

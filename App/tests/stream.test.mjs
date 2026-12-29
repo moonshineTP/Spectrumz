@@ -19,10 +19,13 @@ const CAP = 4096;
 /**
  * Builds a Board ảo whose DAC plays `rate` samples per STATUS tick.
  * @param {number} rate samples sounded per 2 ms tick
- * @param {{helloEveryMs?: number, silentMs?: number}} [live] liveness periods for both sides
+ * @param {{helloEveryMs?: number, silentMs?: number, stallMs?: number}} [live] liveness periods
+ *        for both sides and the App's end-of-song stall window
+ * @param {number} [hold] silent samples after START before sound; 0 keeps the other tests fast,
+ *        and the 3 s wait has tests of its own
  */
-function rig(rate, live = {}) {
-  const dac = new ManualDac(CAP);
+function rig(rate, live = {}, hold = 0) {
+  const dac = new ManualDac(CAP, hold);
   const board = new MockBoard(dac, { cap: CAP, statusMs: 2, silentMs: live.silentMs });
   // Record what reaches the DAC and step time before each STATUS
   const heard = [];
@@ -182,6 +185,25 @@ test('liveness: a silent App lets a playing Board ảo play out its buffer, then
   assert.equal(rdAtDrop, received, 'Board dropped samples it still held');
   ac.abort();
   await run;
+  await session.close();
+});
+
+test('When sound starts: the stall rule cannot end Play during the wait before sound', async () => {
+  // A song shorter than the buffer is sent whole at once, so Play spends the entire wait in its
+  // end-of-song check, with the Play position standing at 0 far longer than the stall window
+  const { session } = rig(32, { stallMs: 20 }, 1024);
+  await session.hello();
+  const s = song();
+  const short = { ...s, pcm: s.pcm.subarray(0, 3000), marks: Uint32Array.of(0, 1500, 3000) };
+  const seen = [];
+  session.onStatus = (st) => seen.push({ ...st, at: performance.now() });
+  const fin = await session.play(buildSpz(short), new AbortController().signal);
+  assert.equal(fin.state, STATE.DONE, 'Play ended on the stall rule, not on done');
+  // The wait really happened: loading, PCM buffered, Play position 0, for longer than stallMs
+  const waiting = seen.filter((x) => x.state === STATE.LOADING && x.buffered > 0);
+  assert.ok(waiting.every((x) => x.playPos === 0));
+  const span = waiting[waiting.length - 1].at - waiting[0].at;
+  assert.ok(span > 3 * 20, `the wait lasted only ${Math.round(span)} ms`);
   await session.close();
 });
 

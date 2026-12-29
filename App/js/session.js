@@ -20,9 +20,10 @@ export const STALL_MS = 1500;        // after the last PCM: empty buffer, still 
 export class LinkSession {
   /**
    * @param {{write(b: Uint8Array): Promise<void>, onData: any, onClose: any, close(): Promise<void>, label: string}} transport
-   * @param {{helloEveryMs?: number, silentMs?: number}} [opt] liveness periods; tests shorten them
+   * @param {{helloEveryMs?: number, silentMs?: number, stallMs?: number}} [opt] liveness periods and
+   *        the end-of-song stall window; tests shorten them
    */
-  constructor(transport, { helloEveryMs = HELLO_EVERY_MS, silentMs = SILENT_MS } = {}) {
+  constructor(transport, { helloEveryMs = HELLO_EVERY_MS, silentMs = SILENT_MS, stallMs = STALL_MS } = {}) {
     this.t = transport;
     this.info = null;            // HELLO_ACK fields
     this.status = null;          // last STATUS
@@ -31,6 +32,7 @@ export class LinkSession {
     this.lastTxAt = 0;           // last frame sent
     this.helloEveryMs = helloEveryMs;
     this.silentMs = silentMs;
+    this.stallMs = stallMs;
     this.liveTimer = null;
     this.sent = 0;               // PCM bytes sent since START
     this.onStatus = () => {};    // (status, sent) per STATUS
@@ -192,11 +194,12 @@ export class LinkSession {
     }
     // Everything sent: the Board sounds out what it holds. A PCM frame lost on the wire
     // leaves the Board short of total_samples, so it would never say done: an empty buffer
-    // and a Play position that stands still for STALL_MS also end the song.
+    // and a Play position that stands still for stallMs also end the song. During the
+    // 3 s wait before sound the buffer holds PCM, so that rule cannot fire there.
     let lastPos = -1, since = performance.now();
     return this.waitStatus((s) => {
       if (s.playPos !== lastPos) { lastPos = s.playPos; since = performance.now(); }
-      return s.state === STATE.DONE || (s.buffered === 0 && performance.now() - since > STALL_MS);
+      return s.state === STATE.DONE || (s.buffered === 0 && performance.now() - since > this.stallMs);
     }, signal);
   }
 

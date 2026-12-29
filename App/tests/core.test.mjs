@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { crc16, encodeFrame, FrameParser, MSG, parseStatus, statusPayload, parseHelloAck, helloAckPayload } from '../js/link.js';
 import { buildSpz, parseSpz, spzSections, toWav, HEADER_BYTES } from '../js/spz.js';
-import { PlayoutRing, Dac, creditOf } from '../js/ring.js';
+import { PlayoutRing, Dac, creditOf, HOLD_SAMPLES } from '../js/ring.js';
 import { beatGrid, tempoOfMarks } from '../js/convert.js';
 import { fMeasure, parseBeats } from '../js/check.js';
 import { foldMeans } from '../js/meter.js';
@@ -90,7 +90,7 @@ test('ring: Credit, clamp to free space, wraparound', () => {
 });
 
 test('DAC waits for a full buffer, then counts one Underrun per gap', () => {
-  const d = new Dac(256);
+  const d = new Dac(256, 0); // no wait after START here; the wait has its own tests
   d.reset(1000);
   const block = new Float32Array(128);
   d.ring.write(new Int16Array(200));
@@ -100,6 +100,48 @@ test('DAC waits for a full buffer, then counts one Underrun per gap', () => {
   assert.equal(d.render(block), 128);
   d.render(block); d.render(block); // starved twice in a row
   assert.equal(d.underruns, 1);
+});
+
+/**
+ * Renders silent blocks until the DAC sounds.
+ * @param {Dac} d armed DAC
+ * @param {() => void} [each] called before every block, e.g. to feed PCM
+ * @returns {number} silent samples played before the first sounding block
+ */
+function silenceBeforeSound(d, each = () => {}) {
+  const block = new Float32Array(128);
+  let silent = 0;
+  for (;;) {
+    each();
+    if (d.render(block) > 0) return silent;
+    silent += block.length;
+    if (silent > 10 * HOLD_SAMPLES) throw new Error('never sounded');
+  }
+}
+
+test('When sound starts: a fast fill still waits 3 s (66,150 silent samples) after START', () => {
+  const d = new Dac(256);
+  d.reset(100000);
+  d.ring.write(new Int16Array(256)); // full at once
+  const silent = silenceBeforeSound(d);
+  // The first sounding block is the first one that starts at or after the 3 s mark
+  assert.ok(silent >= HOLD_SAMPLES && silent < HOLD_SAMPLES + 128, `sounded after ${silent} silent samples`);
+  assert.equal(d.ring.rd, 128);
+});
+
+test('When sound starts: a slow fill sounds the moment it is full, after the 3 s', () => {
+  const d = new Dac(1024);
+  d.reset(100000);
+  d.ring.write(new Int16Array(500)); // half full at START
+  // The rest arrives only 10 blocks after the 3 s mark
+  const fullAt = HOLD_SAMPLES + 10 * 128;
+  let clock = 0; // samples played so far
+  const silent = silenceBeforeSound(d, () => {
+    if (clock >= fullAt && d.ring.buffered() < 1024) d.ring.write(new Int16Array(524));
+    clock += 128;
+  });
+  // Not at the 3 s mark (still half full), but in the very block where it becomes full
+  assert.ok(silent >= fullAt && silent < fullAt + 128, `sounded after ${silent} silent samples`);
 });
 
 test('beat grid: closing mark at or past the end, no drift', () => {

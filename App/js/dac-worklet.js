@@ -14,11 +14,12 @@ const REPORT_EVERY = 4; // blocks between reports: 4 x 128 / 22,050 Hz = 23 ms
 /** Audio thread side of the Board ảo. */
 class SpzDac extends AudioWorkletProcessor {
   /**
-   * @param {{processorOptions: {cap: number}}} options Playout buffer size in samples
+   * @param {{processorOptions: {cap: number, hold: number}}} options Playout buffer size and
+   *        the silent samples after START before sound may start
    */
   constructor(options) {
     super();
-    this.dac = new Dac(options.processorOptions.cap);
+    this.dac = new Dac(options.processorOptions.cap, options.processorOptions.hold);
     this.blocks = 0;
     // Main thread commands: arm a song, or hand over PCM
     this.port.onmessage = ({ data }) => {

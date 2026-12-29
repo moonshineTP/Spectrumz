@@ -94,20 +94,11 @@ const theme = (name) => getComputedStyle(document.documentElement).getPropertyVa
 
 /* ------------------------------------------------------------ capabilities */
 
-/** Lists what this browser offers; Web Serial is the one only Chrome and Edge have. */
-function showCaps() {
-  const caps = [
-    ['Web Serial', SerialTransport.supported()],
-    ['Web Audio', 'OfflineAudioContext' in window],
-    ['AudioWorklet', 'AudioWorkletNode' in window],
-    ['HTTPS / localhost', window.isSecureContext],
-  ];
-  for (const [name, ok] of caps) {
-    const li = document.createElement('li');
-    li.className = ok ? 'ok' : 'no';
-    li.textContent = name;
-    $('caps').append(li);
-  }
+/** Speaks up only when the browser lacks something the App needs; silent otherwise. */
+function checkSupport() {
+  // Without Web Audio there is no Convert and no Board ảo
+  if (!('OfflineAudioContext' in window) || !('AudioWorkletNode' in window))
+    say('convertMsg', 'Trình duyệt này thiếu Web Audio: hãy mở App bằng Chrome hoặc Edge bản mới.', 'err');
   // Without Web Serial only the Board ảo can play
   if (!SerialTransport.supported()) {
     $('connectBoard').disabled = true;
@@ -527,7 +518,7 @@ async function checkBeats(file) {
 
 /** Hooks every control, loads the art, and starts the frame loop. */
 function init() {
-  showCaps();
+  checkSupport();
   // Source file: picker and drag and drop
   $('file').addEventListener('change', (e) => e.target.files[0] && loadFile(e.target.files[0]));
   const drop = $('drop');
