@@ -11,7 +11,7 @@ Spectrumz uses libraries rather than hand-rolled code ([ADR 0005](docs/adr/0005-
 | Component | Licence | Where | How it arrives |
 |---|---|---|---|
 | STMicroelectronics BSP **Font12** glyphs (7 × 12), for the "Spectrumz" wordmark and the LCD mirror's text | BSD-3-Clause, © 2014 STMicroelectronics | `App/index.html` (inline SVG), `App/js/font12.js` (glyph table) | the wordmark's 9 glyphs as SVG rectangles, and the table the LCD mirror draws with; each file carries the notice |
-| Five Vietnamese text lines rendered in Arial Bold 13 px (Monotype) | bitmaps of the rendered lines only; no font file or glyph table is included | `App/js/text_vi.js` | baked once to 1-bit rows, because Font12 has no Vietnamese accents |
+| Five Vietnamese text lines rendered in Arial Bold 13 px (Monotype) | bitmaps of the rendered lines only; no font file or glyph table is included | `App/js/text_vi.js`, `Src/port/metronome/text_vi.h` | baked once to 1-bit rows, because Font12 has no Vietnamese accents |
 | [web-audio-beat-detector](https://github.com/chrisguttandin/web-audio-beat-detector) 8.2.39 | MIT | `App/js/convert.js` | loaded at run time from jsDelivr; not vendored |
 
 The Board firmware (`Src/port/board/`) will add STM32CubeF4 HAL/BSP, FreeRTOS (MIT) and TouchGFX (ST Software License Agreement) through STM32CubeMX. Their notices travel with the generated project and will be listed here when it lands.

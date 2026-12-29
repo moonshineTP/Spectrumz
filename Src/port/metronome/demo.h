@@ -1,0 +1,53 @@
+/**
+ * @file demo.h
+ * @brief The UC1 demo's stand-ins for the App and the music: a script that raises the events of
+ *        the scene machine at fixed times, and a silent metronome for the Dance.
+ *
+ * Begin 6 s, then for ever: Ready 4 s, Hole 3 s, Dance 12 s. Each Dance takes the next song, so
+ * the three Meters pass in one round of 57 s. DEMO_MEASURE swaps the calm show tempos for 60,
+ * 120 and 180 BPM, where the Flip rule gives exactly its floor of 6 a second (criterion N4).
+ */
+#ifndef DEMO_H
+#define DEMO_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "beat.h"
+#include "scene_machine.h"
+
+#define DEMO_BEGIN_MS 6000u
+#define DEMO_READY_MS 4000u
+#define DEMO_DANCE_MS 12000u /* whole bars of every song in demo_songs */
+#define DEMO_SONGS 3
+#define DEMO_FS 22050u       /* the beat grid's unit, as in ADR 0003; every song's beat is a whole number */
+#define DEMO_MAX_BPM 180u
+#define DEMO_MARKS (DEMO_DANCE_MS / 1000u * DEMO_MAX_BPM / 60u + 1u) /* a closing mark included */
+
+/** One "song": a Meter, which picks the Dance, and a tempo. */
+typedef struct {
+    uint8_t meter;
+    uint16_t bpm;
+} demo_song_t;
+
+/** 2/4 Vô Tư, 3/4 Du Dương, 4/4 Hào Hứng. */
+extern const demo_song_t demo_songs[DEMO_SONGS];
+
+typedef struct {
+    scene_t scene;
+    uint32_t since_ms;           /* tick at which the scene began */
+    uint32_t song;               /* index into demo_songs of the next or current Dance */
+    uint32_t cursor;             /* beat_locate's place in marks */
+    uint32_t marks[DEMO_MARKS];  /* the metronome's Beat marks for this song */
+} demo_t;
+
+/** @brief Starts the script in Begin at tick now_ms. */
+void demo_start(demo_t *d, uint32_t now_ms);
+
+/** @brief Raises the event that is due at now_ms, if any; returns true when the scene changed. */
+bool demo_tick(demo_t *d, uint32_t now_ms);
+
+/** @brief Where the metronome stands at now_ms; false outside the Dance. */
+bool demo_beat(demo_t *d, uint32_t now_ms, beat_pos_t *out);
+
+#endif

@@ -90,6 +90,10 @@ jobs:
           "$RUNNER_TEMP/gen_vectors" 4001 > App/tests/vectors.txt
           git diff --exit-code -- App/tests/vectors.txt
 
+      # The board demo's scene machine and script, compiled for the PC
+      - name: Metronome demo tests
+        run: python3 Src/port/metronome/build.py --test
+
       # Unit, stream and parity tests of the App
       - name: App tests
         run: node --test --test-timeout=60000 --test-force-exit "App/tests/*.test.mjs"

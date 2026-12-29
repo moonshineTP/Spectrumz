@@ -1,0 +1,70 @@
+/**
+ * @file demo.c
+ * @brief The scripted events and the metronome (see demo.h). Pure logic, tested on the PC.
+ */
+#include "demo.h"
+
+#ifdef DEMO_MEASURE
+const demo_song_t demo_songs[DEMO_SONGS] = {{2, 120}, {3, 60}, {4, 180}};
+#else
+const demo_song_t demo_songs[DEMO_SONGS] = {{2, 100}, {3, 90}, {4, 120}};
+#endif
+
+/** One line of the script: how long a scene stays, and the event that then ends it. */
+static const struct {
+    uint32_t ms;
+    scene_event_t event;
+} SCRIPT[] = {
+    [SCENE_BEGIN] = {DEMO_BEGIN_MS, EV_HELLO},
+    [SCENE_READY] = {DEMO_READY_MS, EV_START},
+    [SCENE_HOLE] = {SCENE_HOLE_MIN_MS, EV_PLAYING},
+    [SCENE_DANCE] = {DEMO_DANCE_MS, EV_DONE},
+};
+
+/** @brief Lays the current song's Beat marks: one every 60 / BPM s, from sample 0. */
+static void lay_marks(demo_t *d)
+{
+    /* Exact for every tempo in demo_songs, so each beat holds the same number of Flips. */
+    for (uint32_t i = 0; i < DEMO_MARKS; ++i)
+        d->marks[i] = i * (DEMO_FS * 60u / demo_songs[d->song].bpm);
+    d->cursor = 0;
+}
+
+/** @brief Starts the script in Begin (see demo.h). */
+void demo_start(demo_t *d, uint32_t now_ms)
+{
+    d->scene = SCENE_BEGIN;
+    d->since_ms = now_ms;
+    d->song = 0;
+    lay_marks(d);
+}
+
+/** @brief Raises the event that is due, if any (see demo.h). */
+bool demo_tick(demo_t *d, uint32_t now_ms)
+{
+    const uint32_t stay = SCRIPT[d->scene].ms;
+    if (now_ms - d->since_ms < stay)
+        return false;
+    /* The scene machine decides; the script only says when. Adding the planned time instead of
+     * taking now_ms keeps a late call from pushing the whole script back. */
+    const scene_t from = d->scene;
+    d->scene = scene_next(from, SCRIPT[from].event);
+    d->since_ms += stay;
+    /* Leaving a Dance moves on to the next song. */
+    if (from == SCENE_DANCE) {
+        d->song = (d->song + 1u) % DEMO_SONGS;
+        lay_marks(d);
+    }
+    return d->scene != from;
+}
+
+/** @brief Where the metronome stands (see demo.h). */
+bool demo_beat(demo_t *d, uint32_t now_ms, beat_pos_t *out)
+{
+    if (d->scene != SCENE_DANCE)
+        return false;
+    /* The Dance's own clock, in samples; the core's beat_locate applies the Flip rule. */
+    const beat_map_t map = {d->marks, DEMO_MARKS, DEMO_FS, demo_songs[d->song].meter, 0};
+    const uint32_t n = (uint32_t)((uint64_t)(now_ms - d->since_ms) * DEMO_FS / 1000u);
+    return beat_locate(&map, n, &d->cursor, out);
+}
