@@ -96,14 +96,14 @@ bash Report/build.sh
 
 ![Sơ đồ đấu nối kit STM32F429I-DISC1, mạch khuếch đại và loa thụ động](docs/assets/spectrumz-schematic.svg)
 
-Tín hiệu âm thanh lấy ở chân `P2-21` (`PA5`). Chân `P2-22` ngay cạnh là `PA4`, đường VSYNC của LCD, nên phải đếm chân trước khi cắm. Nguồn `5 V` ở `P1-1` và `P1-2`; mass ở `P1-63`, `P1-64`, `P2-11`, `P2-29` và `P2-63` theo UM1670 Rev 6, Bảng 7.
+Tín hiệu âm thanh lấy ở chân `P2-21` (`PA5`). Chân `P2-22` ngay cạnh là `PA4`, đường VSYNC của LCD, nên phải đếm chân trước khi cắm. Nguồn `5 V` ở `P1-1` và `P1-2`; mass ở `P1-63`, `P1-64`, `P2-11`, `P2-29` và `P2-63` theo UM1670 Rev 6, Bảng 7; thêm `P2-64` theo sơ đồ MB1075 Rev E-01, trang 2.
 
 Mạch âm thanh chưa chốt: nối thẳng hay qua lọc RC sẽ quyết định sau khi nghe và đo ở bàn thử. Chân `5 V` của kit chỉ cấp dưới `100 mA` cho mạch ngoài theo UM1670, mục 7.4. Nếu vượt, nhóm giới hạn âm lượng hoặc cấp nguồn rời và phát biểu lại `N5`.
 
 | Chân header và STM32F429 | Kết nối ngoại vi | Ghi chú kỹ thuật |
 |---|---|---|
 | `P2-21`, `PA5` / `DAC_OUT2` | Ngõ vào mạch khuếch đại, dự kiến `PAM8403` chưa xác nhận | Tín hiệu `0–3 V` 12-bit, SNR $\approx 74\text{ dB}$; tránh chân `P2-22` `PA4` VSYNC ngay cạnh |
-| `P1-63`, `P1-64`, `P2-11`, `P2-29`, `P2-63` | `GND` mạch khuếch đại | Nối chung mass một điểm để giảm nhiễu nền |
+| `P1-63`, `P1-64`, `P2-11`, `P2-29`, `P2-63`, `P2-64` | `GND` mạch khuếch đại | Nối chung mass một điểm để giảm nhiễu nền |
 | `P1-1`, `P1-2`, nguồn `5V` | `5V` / `VCC` mạch khuếch đại | Giới hạn dưới `100 mA` theo UM1670 mục 7.4; đo dòng ở bàn thử trước khi chốt cấp nguồn trực tiếp hay nguồn rời |
 | `OUT+`, `OUT−` mạch khuếch đại | Hai cực loa thụ động `4–8 Ω` | Ngõ ra kéo loa |
 | `PA0` và `SPI5` gồm `PF7/8/9`, `PC1` | Nút `USER` và cảm biến Gyro `L3GD20`/`I3G4250D` trên kit | `F7`: nút `USER` đổi vòng tròn 3 Dance (`20/20` lần nhấn, `≤ 100 ms`); `F8`: Gyro tích phân suy giảm kèm vùng chết nghiêng thân mèo (`≤ 100 ms`, `0` trôi trong `60 s` yên) |
