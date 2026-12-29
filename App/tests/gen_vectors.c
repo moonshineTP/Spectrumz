@@ -161,7 +161,8 @@ int main(int argc, char **argv)
     uint32_t marks[N_MARKS];
     static show_fb_t fb;
     make_marks(marks);
-    static const uint8_t meters[] = {0, 2, 3, 4};
+    /* Every Meter with a Dance, the unknown one, and 1 and 8, which must draw as unknown */
+    static const uint8_t meters[] = {0, 1, 2, 3, 4, 5, 6, 7, 8};
     uint32_t cases = 0;
     /* First line: the Beat marks themselves, so the JS side needs no copy of make_marks */
     printf("marks");
@@ -187,14 +188,14 @@ int main(int argc, char **argv)
     /* Then the Scenes: constants, poses, ring arcs */
     print_scenes();
     /* Every Meter, two first Downbeats, positions from before the first mark to past the last */
-    for (int mi = 0; mi < 4; ++mi) {
+    for (size_t mi = 0; mi < sizeof meters / sizeof meters[0]; ++mi) {
         for (uint32_t fd = 0; fd < 2; ++fd) {
-            beat_map_t map = {marks, N_MARKS, 22050, meters[mi], meters[mi] ? fd : 0};
+            beat_map_t map = {marks, N_MARKS, 22050, meters[mi], meters[mi] > 1 ? fd : 0};
             uint32_t cursor = 0;
             for (uint32_t n = 0; n < marks[N_MARKS - 1] + 3000; n += step) {
                 beat_pos_t p = {0};
                 bool ok = beat_locate(&map, n, &cursor, &p);
-                show_rig_t r = show_rig(show_dance(map.meter), ok ? &p : NULL, map.meter);
+                show_rig_t r = show_rig(ok ? &p : NULL, map.meter);
                 int16_t cx, cy, rx, ry;
                 show_shadow(&r, &cx, &cy, &rx, &ry);
                 /* A fresh show_t forces a full redraw of this frame */

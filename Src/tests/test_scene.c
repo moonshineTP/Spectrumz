@@ -47,7 +47,7 @@ static show_rig_t ref_rig(uint64_t t_ms)
     p.flips = 60000u;
     p.flip = (uint32_t)(q % 60000u);
     p.bar_beat = (uint8_t)(q / 60000u % SCENE_IDLE_METER);
-    show_rig_t r = show_rig(DANCE_DU_DUONG, &p, SCENE_IDLE_METER);
+    show_rig_t r = show_rig(&p, SCENE_IDLE_METER);
     /* Scale to zoom 2 the same way. */
     r.body.x = (int16_t)(r.body.x * 2 / 3);
     r.body.y = (int16_t)(r.body.y * 2 / 3);
@@ -61,7 +61,7 @@ static show_rig_t ref_rig(uint64_t t_ms)
 static void test_sway(void)
 {
     /* The idle dance is Du Dương, and the zoom-2 slack is the art's slack doubled. */
-    CHECK(show_dance(SCENE_IDLE_METER) == DANCE_DU_DUONG);
+    CHECK(SCENE_IDLE_METER == 3);
     CHECK(ART_SLACK_X * SCENE_IDLE_ZOOM == 8 && ART_SLACK_Y * SCENE_IDLE_ZOOM == 8 &&
           ART_SLACK_DOWN * SCENE_IDLE_ZOOM == 4);
     int lean_lo = 0, lean_hi = 0, hx_lo = 0, hx_hi = 0;

@@ -3,6 +3,7 @@
 #include <stddef.h> /* NULL: newlib's stdint.h does not bring it in */
 
 #include "../art/damdam.h"
+#include "input.h" /* STALL_DONE */
 
 /* Roles on screen, as aliases of Theme slots (CONTEXT.md "Theme"). */
 enum {
@@ -37,12 +38,13 @@ _Static_assert(SHOW_ART_BASE + ART_COLORS <= SHOW_PALETTE_SIZE, "cat tones overf
 #define FOOT_H 34
 #define FOOT_X ((SHOW_W - FOOT_W) / 2)
 #define FOOT_Y (SHOW_H - FOOT_H)
-#define GROUND_Y (FOOT_Y - 17) /* feet bottom at rest; the shadow stays on it */
+#define GROUND_Y (FOOT_Y - 27) /* feet bottom at rest, the shadow on it: the cat's height (user, 30-12-2026) */
 #define SHADOW_RX 47 /* shadow half-width at rest, px: about the body's base, tuned by eye */
 #define SHADOW_RY 5  /* shadow half-height at rest, px */
 #define DOTS_Y (FOOT_Y + 12)
 #define DOT_R 4
-#define DOT_PITCH 20
+#define DOT_PITCH 20       /* px between bar dots, up to 5 beats */
+#define DOT_PITCH_LONG 16  /* for 6 and 7 beats, so that they fit the footer */
 #define SEG_Y (FOOT_Y + 24)
 #define SEG_H 4
 #define SEG_W_TOTAL 100
@@ -57,54 +59,60 @@ _Static_assert(SHOW_ART_BASE + ART_COLORS <= SHOW_PALETTE_SIZE, "cat tones overf
 _Static_assert(SHOW_GLOW_Y + SHOW_GLOW_H == FOOT_Y, "the glow ends on the footer");
 _Static_assert(SHOW_GLOW_X == FOOT_X && SHOW_GLOW_W == FOOT_W, "the glow is as long as the footer");
 _Static_assert(SHOW_GLOW_H == GLOW_BAND * (SHOW_FADE_STEPS + 1), "one band per brightness step");
+#define HEAD_GAP 2   /* px that stay free between the head and either side of the screen */
 #define HEAD_FIRST 9 /* the head art's leftmost column; column 54, its mirror image, is the last */
 #define HEAD_LAST (ART_HEAD_H - 1) /* the head's ruff row; the head hangs on the body here */
 
 /* ------------------------------------------------------------------ choreography */
 
-enum { WAVE_NONE, WAVE_SIN, WAVE_HOP };
+#define METER_MIN 2 /* Meters with a Dance of their own */
+#define METER_MAX 7
 
-/** One motion term: amp * wave(u + lag), u = place in a cycle of `period` beats. */
+/** One pose of a Dance, reached on its beat, in pixels at SHOW_ZOOM. */
 typedef struct {
-    uint8_t wave;   /* WAVE_SIN: sin(2 pi u); WAVE_HOP: |sin(pi u)|, 0 at the cycle start */
-    uint8_t period; /* cycle length in beats */
-    int8_t amp;     /* peak in screen pixels; negative y is up */
-    int32_t lag;    /* phase shift in Q16 turns of the cycle; negative trails */
-} motion_t;
+    int8_t body_x, body_y, lean, head_x, head_y;
+    int8_t hop; /* height of the jump that leaves this Node and lands on the next beat */
+} node_t;
 
-/** A Dance: separate terms for body and head, so the two move on different breadths.
- *  The head moves as one block: shearing it would bend the eyes. */
-typedef struct {
-    motion_t body_x, body_y, body_lean, head_x, head_y;
-    uint8_t accent_q4; /* scales body_y on the Downbeat; 16 = none */
-} dance_t;
-
-#define TURN(f) ((int32_t)((f) * 65536.0))
-
-static const dance_t DANCES[] = {
-    /* Vô Tư, 2/4: the head shakes once per bar, the body drifts over two bars. */
-    [DANCE_VO_TU] = {
-        .head_x = {WAVE_SIN, 2, -12, TURN(0.25)}, /* left on beat 1, right on beat 2 */
-        .head_y = {WAVE_HOP, 1, -3, 0},           /* small nod between beats */
-        .body_x = {WAVE_SIN, 4, 5, 0},
-        .body_lean = {WAVE_SIN, 4, 4, 0},
-        .accent_q4 = 16,
-    },
-    /* Du Dương, 3/4: one sway per bar from the feet up, the head half a beat behind. */
-    [DANCE_DU_DUONG] = {
-        .body_lean = {WAVE_SIN, 3, 12, 0},
-        .body_x = {WAVE_SIN, 3, 4, 0},
-        .body_y = {WAVE_SIN, 3, 3, TURN(0.25)},        /* dip on the Downbeat: down-up-up */
-        .head_x = {WAVE_SIN, 3, 10, TURN(-1.0 / 6)},   /* 1/6 bar = half a beat behind */
-        .accent_q4 = 16,
-    },
-    /* Hào Hứng, 4/4: the body hops every beat, the head lifts on beats 2 and 4. */
-    [DANCE_HAO_HUNG] = {
-        .body_y = {WAVE_HOP, 1, -14, 0},  /* airborne mid-beat, lands on the beat */
-        .body_lean = {WAVE_SIN, 2, 3, 0},
-        .head_y = {WAVE_SIN, 2, -10, TURN(-0.25)}, /* lifts on beats 2 and 4, dips on 1 and 3 */
-        .accent_q4 = 24,                  /* 1.5x hop on the Downbeat */
-    },
+/* The Nodes of one bar, by Meter (docs/scenes.md "Dance path"): change a number there and here. */
+static const node_t NODES[METER_MAX + 1][METER_MAX] = {
+    /* body x, body y, lean, head x, head y, hop */
+    /* unknown Meter: Hào Hứng with no Downbeat, by the parity of the beat count */
+    [0] = {{ -2,   0,  -3,   0,   4,  14},
+         {  2,   0,   3,   0,  -8,  14}},
+    /* Vô Tư */
+    [2] = {{ -3,   3,  -5, -12,   2,   6},
+         {  3,   0,   5,  12,  -3,   3}},
+    /* Du Dương */
+    [3] = {{  0,   5,   0,  -9,   4,   0},
+         {  4,  -2,  12,   8,  -3,   0},
+         { -4,  -2, -12,   2,  -3,   0}},
+    /* Hào Hứng */
+    [4] = {{  0,   3,   0,   0,   6,  21},
+         { -4,   0,  -6,  -5,  -9,  14},
+         {  4,   1,   6,   5,   4,  17},
+         {  0,   0,   0,   0, -11,  14}},
+    /* 3 + 2: Du Dương, then Vô Tư */
+    [5] = {{  0,   5,   0,  -9,   4,   0},
+         {  4,  -2,  12,   8,  -3,   0},
+         { -4,  -2, -12,   2,  -3,   5},
+         { -3,   3,  -5, -12,   2,   6},
+         {  3,   0,   5,  12,  -3,   3}},
+    /* 3 + 3: Du Dương to the right, then to the left */
+    [6] = {{  0,   5,   0,  -9,   4,   0},
+         {  2,   0,   7,   0,  -1,   0},
+         {  4,  -3,  12,   8,  -4,   0},
+         {  0,   4,   0,   9,   3,   0},
+         { -2,   0,  -7,   0,  -1,   0},
+         { -4,  -3, -12,  -8,  -4,   0}},
+    /* 2 + 2 + 3: Vô Tư twice, then Du Dương */
+    [7] = {{ -3,   5,  -5, -12,   4,   8},
+         {  3,   0,   5,  12,  -3,   3},
+         { -2,   3,  -3,  -8,   2,   5},
+         {  2,   0,   3,   8,  -3,   3},
+         {  0,   4,   0,  -9,   4,   0},
+         {  4,  -2,  12,   8,  -3,   0},
+         { -4,  -2, -12,   2,  -3,   5}},
 };
 
 /* sin(pi/2 * i/64) in Q14, i = 0..64: one quarter wave. */
@@ -125,22 +133,6 @@ static int32_t isin(uint32_t turn)
     return (q & 2u) ? -v : v;
 }
 
-/** @brief One motion term at beat count `count` and Beat phase `phi` (Q16), in screen pixels. */
-static int32_t motion_px(const motion_t *m, int32_t count, uint32_t phi, int32_t boost_q4)
-{
-    /* Unused terms contribute nothing. */
-    if (m->wave == WAVE_NONE || m->period == 0)
-        return 0;
-    /* Place in the cycle: (count mod period + phi) / period, in Q16 turns, plus the lag. */
-    int32_t c = count % m->period;
-    if (c < 0)
-        c += m->period;
-    uint32_t turn = ((((uint32_t)c << 16) + phi) / m->period + (uint32_t)m->lag) & 0xFFFFu;
-    /* HOP takes half a sine wave, so it starts at 0 and never goes negative. */
-    int32_t s = m->wave == WAVE_HOP ? isin(turn >> 1) : isin(turn);
-    return m->amp * boost_q4 * s / (16 << 14);
-}
-
 /* Largest head-minus-body offset the art allows with no gap at the ruff, in pixels at SHOW_ZOOM. */
 const int16_t show_slack_x = ART_SLACK_X * SHOW_ZOOM;
 const int16_t show_slack_up = ART_SLACK_Y * SHOW_ZOOM;
@@ -152,45 +144,58 @@ static int16_t clamp16(int32_t v, int32_t lo, int32_t hi)
     return (int16_t)(v < lo ? lo : v > hi ? hi : v);
 }
 
-/** @brief Picks the Dance for a Meter: 2 Vô Tư, 3 Du Dương, 4 or unknown Hào Hứng. */
-show_dance_t show_dance(uint8_t meter)
+/** @brief n / d to the nearest integer, halves away from zero, so -n gives exactly minus the result. */
+static int round_div(int64_t n, int64_t d)
 {
-    /* 2/4 and 3/4 have their own Dances; 4/4 and an unknown Meter hop. */
-    switch (meter) {
-    case 2: return DANCE_VO_TU;
-    case 3: return DANCE_DU_DUONG;
-    default: return DANCE_HAO_HUNG;
-    }
+    return (int)((n < 0 ? n - d / 2 : n + d / 2) / d);
 }
 
-/** @brief Rig pose at one Flip, sampled at Beat phase j/k; NULL gives the rest pose. */
-show_rig_t show_rig(show_dance_t dance, const beat_pos_t *p, uint8_t meter)
+/** @brief The Meter if it has a Dance of its own, else 0: unknown. */
+static uint8_t known_meter(uint8_t meter)
+{
+    return meter >= METER_MIN && meter <= METER_MAX ? meter : 0;
+}
+
+/**
+ * @brief One coordinate on the way from Node value b to c, t / 1024 of the beat later.
+ *
+ * a and d are the Nodes before and after them. This is the cubic Bezier curve from b to c with
+ * the inner control points b + (c - a) / 6 and c - (d - b) / 6, so it meets the next beat's curve
+ * with no corner. `hop` lifts it by the parabola 4 * hop * t * (1 - t), which is 0 on both beats.
+ */
+static int32_t curve(int64_t a, int64_t b, int64_t c, int64_t d, int64_t hop, int64_t t)
+{
+    /* One numerator over 2^31 and one rounding. Below 2^53, so JavaScript numbers agree. */
+    const int64_t n = 2 * b * (1 << 30) + (c - a) * t * (1 << 20) + (2 * a - 5 * b + 4 * c - d) * t * t * (1 << 10) +
+                      (3 * b - a - 3 * c + d) * t * t * t - 4 * hop * t * (1024 - t) * (1 << 11);
+    return round_div(n, (int64_t)1 << 31);
+}
+
+/** @brief Rig pose at one Flip, sampled at Beat phase j/k; NULL gives the rest pose (see show.h). */
+show_rig_t show_rig(const beat_pos_t *p, uint8_t meter)
 {
     show_rig_t r = {0};
     /* Outside the Beat map the cat stands still. */
     if (!p)
         return r;
+    /* The Nodes around this beat, in the closed bar. Without a Meter two Nodes take turns. */
+    meter = known_meter(meter);
+    const uint32_t m = meter ? meter : 2, b = meter ? p->bar_beat % m : (uint32_t)p->count & 1u;
+    const node_t *n = NODES[meter];
+    const node_t *n0 = &n[(b + m - 1) % m], *n1 = &n[b], *n2 = &n[(b + 1) % m], *n3 = &n[(b + 2) % m];
     /* Sample at the Flip's own phase j/k, so every target draws the same frame. */
-    const dance_t *d = &DANCES[dance];
-    uint32_t phi = p->flips ? (uint32_t)(((uint64_t)p->flip << 16) / p->flips) : 0;
-    int32_t boost = (meter && p->bar_beat == 0) ? d->accent_q4 : 16;
-    /* Body and head each follow their own terms. */
-    r.body.x = (int16_t)motion_px(&d->body_x, p->count, phi, 16);
-    r.body.y = (int16_t)motion_px(&d->body_y, p->count, phi, boost);
-    r.body.lean = (int16_t)motion_px(&d->body_lean, p->count, phi, 16);
-    /* The head stays inside the art's slack, so no gap opens at the ruff. */
-    r.head.x = clamp16(motion_px(&d->head_x, p->count, phi, 16), -show_slack_x, show_slack_x);
-    r.head.y = clamp16(motion_px(&d->head_y, p->count, phi, 16), -show_slack_up, show_slack_down);
+    const uint32_t phi = p->flips ? (uint32_t)(((uint64_t)p->flip << 16) / p->flips) : 0;
+    const int64_t t = phi >> 6;
+    r.body.x = (int16_t)curve(n0->body_x, n1->body_x, n2->body_x, n3->body_x, 0, t);
+    r.body.y = (int16_t)curve(n0->body_y, n1->body_y, n2->body_y, n3->body_y, n1->hop, t);
+    r.body.lean = (int16_t)curve(n0->lean, n1->lean, n2->lean, n3->lean, 0, t);
+    /* The curve may swing a little past a Node; the head stays inside the art's slack. */
+    r.head.x = clamp16(curve(n0->head_x, n1->head_x, n2->head_x, n3->head_x, 0, t), -show_slack_x, show_slack_x);
+    r.head.y = clamp16(curve(n0->head_y, n1->head_y, n2->head_y, n3->head_y, 0, t), -show_slack_up, show_slack_down);
     return r;
 }
 
 /* ------------------------------------------------------------------ on the screen */
-
-/** @brief n / d to the nearest integer, halves away from zero, so -n gives exactly minus the result. */
-static int round_div(int32_t n, int32_t d)
-{
-    return (int)((n < 0 ? n - d / 2 : n + d / 2) / d);
-}
 
 /** @brief Screen x where canvas column col of the cat begins at rest; columns 32 +- k mirror. */
 static int cat_x(int col)
@@ -288,6 +293,7 @@ void show_notes(const beat_pos_t *p, uint8_t meter, show_note_t out[SHOW_NOTES])
         out[i] = (show_note_t){0, SHOW_GLOW_Y, 0, THEME_SNOW, false};
     if (p == NULL)
         return;
+    meter = known_meter(meter);
     const int32_t phi = p->flips ? (int32_t)(((uint64_t)p->flip << 16) / p->flips) : 0;
     const int32_t life = SHOW_NOTES << 16, fade_from = life / 2;
     for (uint32_t back = 0; back < SHOW_NOTES && back <= p->beat; ++back) {
@@ -425,9 +431,10 @@ static void draw_notes(show_fb_t fb, const show_note_t notes[SHOW_NOTES])
 /** @brief Draws one dot per beat of the bar; the lit dot is the current beat, red on the Downbeat. */
 static void draw_bar(show_fb_t fb, int lit, uint8_t meter)
 {
-    /* Dots centred in the footer, DOT_PITCH apart. */
+    /* Dots centred in the footer; a long bar draws them closer together. */
+    const int pitch = meter > 5 ? DOT_PITCH_LONG : DOT_PITCH;
     for (int b = 0; b < meter; ++b) {
-        int cx = SHOW_W / 2 + (2 * b - (meter - 1)) * DOT_PITCH / 2;
+        int cx = SHOW_W / 2 + (2 * b - (meter - 1)) * pitch / 2;
         disc(fb, cx, DOTS_Y, DOT_R, b != lit ? DOT_OFF : b == 0 ? DOT_DOWN : DOT_ON);
     }
 }
@@ -446,6 +453,17 @@ static void draw_flips(show_fb_t fb, uint32_t j, uint32_t k)
         fill_rect(fb, x0 + s * (w + SEG_GAP), SEG_Y, w, SEG_H, (uint32_t)s <= j ? SEG_ON : SEG_OFF);
 }
 
+/** @brief Brings a stalled cat down: feet to the ground, head to its lowest slack, at stall / 255 of the way. */
+static void fall_rig(show_rig_t *rig, uint8_t stall)
+{
+    /* Falling speeds up evenly, so the way covered grows with the square of the time. */
+    const int32_t way = stall * stall, all = STALL_DONE * STALL_DONE;
+    rig->head.y = (int16_t)(rig->head.y + (show_slack_down - rig->head.y) * way / all);
+    /* A cat that stands, or dips below the ground line, keeps its height. */
+    if (rig->body.y < 0)
+        rig->body.y = (int16_t)(rig->body.y - rig->body.y * way / all);
+}
+
 /** @brief Redraws fb on a Flip; returns true when fb changed (see show.h). */
 bool show_update(show_t *s, show_fb_t fb, const beat_pos_t *p, uint8_t meter)
 {
@@ -455,11 +473,13 @@ bool show_update(show_t *s, show_fb_t fb, const beat_pos_t *p, uint8_t meter)
 /** @brief Redraws fb on a Flip or when an input changed; returns true when fb changed (see show.h). */
 bool show_update_in(show_t *s, show_fb_t fb, const beat_pos_t *p, uint8_t meter, const show_in_t *in)
 {
+    meter = known_meter(meter);
     /* No input means no tilt, the calm face and a song that runs. */
-    show_in_t now = in ? *in : (show_in_t){0, false, false};
+    show_in_t now = in ? *in : (show_in_t){0, false, 0};
     /* A stalled cat is stiff: its lean stays as last drawn, and tilting cannot startle it. */
     if (now.stall && s->drawn)
-        now = (show_in_t){s->in.lean, s->in.panic, true};
+        now = (show_in_t){s->in.lean, s->in.panic, now.stall};
+    const bool glare = now.stall == STALL_DONE;
 
     /* Same Flip and same inputs as last time: nothing to draw. */
     bool valid = p != NULL;
@@ -476,20 +496,19 @@ bool show_update_in(show_t *s, show_fb_t fb, const beat_pos_t *p, uint8_t meter,
 
     /* Background, the glow line on the footer, the shadow, the notes over it, the dancing cat
      * in front of them, then the bar dots (only with a known Meter) and the Flips. */
-    show_rig_t rig = show_rig(show_dance(meter), p, meter);
-    /* A stalled cat hangs its head as low as the neck allows. */
+    show_rig_t rig = show_rig(p, meter);
     if (now.stall)
-        rig.head.y = show_slack_down;
+        fall_rig(&rig, now.stall);
     /* The kit's tilt adds to the Dance's lean. */
     rig.body.lean = clamp16(rig.body.lean + now.lean, INT16_MIN, INT16_MAX);
     show_rig_t px = on_screen(&rig);
-    /* The head sits body.x + lean + head.x from its rest place; stop it at the screen's edge. */
-    const int room = cat_x(HEAD_FIRST), off = px.body.x + px.head.x;
+    /* The head sits body.x + lean + head.x from its rest place; stop it short of the screen's edge. */
+    const int room = cat_x(HEAD_FIRST) - HEAD_GAP, off = px.body.x + px.head.x;
     px.body.lean = clamp16(px.body.lean, -room - off, room - off);
     show_note_t notes[SHOW_NOTES];
     show_notes(p, meter, notes);
     fill_rect(fb, 0, 0, SHOW_W, SHOW_H, BG);
-    if (!now.stall)
+    if (!glare)
         draw_glow(fb);
     fill_rect(fb, FOOT_X, FOOT_Y, FOOT_W, FOOT_H, FLOOR);
     /* The raster shears the body in place, so its feet, and the shadow, skip the lean/2
@@ -498,9 +517,9 @@ bool show_update_in(show_t *s, show_fb_t fb, const beat_pos_t *p, uint8_t meter,
     rig.body.lean = 0;
     show_shadow(&rig, &sx, &sy, &srx, &sry);
     ellipse(fb, sx, sy, srx, sry, SHADOW);
-    if (!now.stall)
+    if (!glare)
         draw_notes(fb, notes);
-    draw_cat(fb, &px, now.stall ? ART_HEAD_SULK : now.panic ? ART_HEAD_PANIC : ART_HEAD);
+    draw_cat(fb, &px, glare ? ART_HEAD_SULK : now.panic ? ART_HEAD_PANIC : ART_HEAD);
     if (meter)
         draw_bar(fb, valid ? p->bar_beat : -1, meter);
     draw_flips(fb, valid ? p->flip : 0, valid ? p->flips : 0);

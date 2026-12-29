@@ -1,9 +1,9 @@
 /**
  * @file test_core.c
- * @brief Host tests for the core: Flip rule, Beat phase, bar position, seek, dances.
+ * @brief Host tests for the core: Flip rule, Beat phase, bar position, seek, the Dances' Nodes and paths.
  *
- * Optional argv[1] = dump prefix: writes <prefix>_m2.bin, <prefix>_m3.bin and
- * <prefix>_m4.bin, each an ARGB8888 strip (240 x 320 per frame) of every Flip over two
+ * Optional argv[1] = dump prefix: writes <prefix>_m2.bin to <prefix>_m7.bin,
+ * each an ARGB8888 strip (240 x 320 per frame) of every Flip over two
  * bars at 120 BPM, for Sim/tools/strip_preview.py. Same pixel format as the Renode dump.
  */
 #include <math.h>
@@ -17,6 +17,7 @@
 #include "../art/damdam.h"
 
 #define FS 22050u
+#define GROUND 259 /* the ground line: the first row below the standing cat, GROUND_Y in show.c */
 #define CHECK(cond) (void)((cond) || (fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #cond), ++failures))
 
 static int failures;
@@ -75,62 +76,173 @@ static void test_edges_and_seek(void)
     CHECK(beat_locate(&u, marks[5] + 7, &cursor, &p) && p.bar_beat == 0 && p.count == 5);
 }
 
-/** @brief Dance choice by Meter, the rest pose, and what each dance promises its head and body. */
-static void test_dances(void)
+/* The Nodes as docs/scenes.md lists them: body x, body y, lean, head x, head y, hop. */
+static const int DOC_NODES[8][7][6] = {
+    /* unknown Meter: Hào Hứng with no Downbeat, by the parity of the beat count */
+    [0] = {{ -2,   0,  -3,   0,   4,  14},
+         {  2,   0,   3,   0,  -8,  14}},
+    /* Vô Tư */
+    [2] = {{ -3,   3,  -5, -12,   2,   6},
+         {  3,   0,   5,  12,  -3,   3}},
+    /* Du Dương */
+    [3] = {{  0,   5,   0,  -9,   4,   0},
+         {  4,  -2,  12,   8,  -3,   0},
+         { -4,  -2, -12,   2,  -3,   0}},
+    /* Hào Hứng */
+    [4] = {{  0,   3,   0,   0,   6,  21},
+         { -4,   0,  -6,  -5,  -9,  14},
+         {  4,   1,   6,   5,   4,  17},
+         {  0,   0,   0,   0, -11,  14}},
+    /* 3 + 2: Du Dương, then Vô Tư */
+    [5] = {{  0,   5,   0,  -9,   4,   0},
+         {  4,  -2,  12,   8,  -3,   0},
+         { -4,  -2, -12,   2,  -3,   5},
+         { -3,   3,  -5, -12,   2,   6},
+         {  3,   0,   5,  12,  -3,   3}},
+    /* 3 + 3: Du Dương to the right, then to the left */
+    [6] = {{  0,   5,   0,  -9,   4,   0},
+         {  2,   0,   7,   0,  -1,   0},
+         {  4,  -3,  12,   8,  -4,   0},
+         {  0,   4,   0,   9,   3,   0},
+         { -2,   0,  -7,   0,  -1,   0},
+         { -4,  -3, -12,  -8,  -4,   0}},
+    /* 2 + 2 + 3: Vô Tư twice, then Du Dương */
+    [7] = {{ -3,   5,  -5, -12,   4,   8},
+         {  3,   0,   5,  12,  -3,   3},
+         { -2,   3,  -3,  -8,   2,   5},
+         {  2,   0,   3,   8,  -3,   3},
+         {  0,   4,   0,  -9,   4,   0},
+         {  4,  -2,  12,   8,  -3,   0},
+         { -4,  -2, -12,   2,  -3,   5}},
+};
+
+/** @brief Beat position on beat `count`, Flip j of k, in a bar of m beats (0: unknown). */
+static beat_pos_t in_bar(int32_t count, uint32_t j, uint32_t k, int m)
 {
-    /* 2 Vô Tư, 3 Du Dương, 4 and unknown Hào Hứng. */
-    CHECK(show_dance(2) == DANCE_VO_TU && show_dance(3) == DANCE_DU_DUONG);
-    CHECK(show_dance(4) == DANCE_HAO_HUNG && show_dance(0) == DANCE_HAO_HUNG);
+    return (beat_pos_t){.beat = (uint32_t)(count < 0 ? 0 : count), .count = count, .flip = j, .flips = k,
+                        .bar_beat = (uint8_t)(m ? (count % m + m) % m : 0)};
+}
+
+/** @brief True when the rig is Node b of Meter m. */
+static bool is_node(const show_rig_t *r, int m, int b)
+{
+    const int *n = DOC_NODES[m][b];
+    return r->body.x == n[0] && r->body.y == n[1] && r->body.lean == n[2] && r->head.x == n[3] && r->head.y == n[4] &&
+           r->head.lean == 0;
+}
+
+/** @brief On every beat the cat is exactly in that beat's Node, all Nodes of a bar differ, and one bar is one cycle. */
+static void test_nodes(void)
+{
     /* Outside the Beat map every layer rests. */
-    show_rig_t r = show_rig(DANCE_HAO_HUNG, NULL, 4);
+    show_rig_t r = show_rig(NULL, 4);
     CHECK(!r.body.x && !r.body.y && !r.body.lean && !r.head.x && !r.head.y && !r.head.lean);
+    for (int m = 0; m <= 7; ++m) {
+        if (m == 1)
+            continue;
+        const int bar = m ? m : 2;
+        for (int32_t count = -bar; count < 3 * bar; ++count) {
+            const int b = ((count % bar) + bar) % bar;
+            for (uint32_t k = 1; k <= 9; ++k) {
+                beat_pos_t p = in_bar(count, 0, k, m);
+                r = show_rig(&p, (uint8_t)m);
+                CHECK(is_node(&r, m, b));
+            }
+            /* The same place in the next bar gives the same pose. */
+            for (uint32_t j = 0; j < 64; ++j) {
+                beat_pos_t p = in_bar(count, j, 64, m), q = in_bar(count + bar, j, 64, m);
+                show_rig_t here = show_rig(&p, (uint8_t)m), later = show_rig(&q, (uint8_t)m);
+                CHECK(memcmp(&here, &later, sizeof here) == 0);
+            }
+        }
+        for (int b = 0; b < bar; ++b)
+            for (int c = 0; c < b; ++c)
+                CHECK(memcmp(DOC_NODES[m][b], DOC_NODES[m][c], 5 * sizeof(int)) != 0);
+    }
+}
 
-    /* Vô Tư: the head is left on beat 1 and right on beat 2. */
-    beat_pos_t p = {.count = 0, .flip = 0, .flips = 3, .bar_beat = 0};
-    CHECK(show_rig(DANCE_VO_TU, &p, 2).head.x < 0);
-    p = (beat_pos_t){.count = 1, .flip = 0, .flips = 3, .bar_beat = 1};
-    CHECK(show_rig(DANCE_VO_TU, &p, 2).head.x > 0);
+/** @brief Between beats it follows the document's Bezier curve and jump, without a leap, lowest on the Downbeat. */
+static void test_path(void)
+{
+    static const int slack_lo[] = {-99, -99, -99, -12, -12}, slack_hi[] = {99, 99, 99, 12, 6};
+    for (int m = 0; m <= 7; ++m) {
+        if (m == 1)
+            continue;
+        const int bar = m ? m : 2;
+        int last[5] = {0}, lowest = -99;
+        for (int i = 0; i <= bar * 64; ++i) {
+            const int b = i / 64 % bar;
+            beat_pos_t p = in_bar(i / 64, (uint32_t)(i % 64), 64, m);
+            show_rig_t r = show_rig(&p, (uint8_t)m);
+            const int got[5] = {r.body.x, r.body.y, r.body.lean, r.head.x, r.head.y};
+            const double t = i % 64 / 64.0, s1 = 1 - t;
+            for (int c = 0; c < 5; ++c) {
+                /* The curve in floating point, from its control points, to within the rounding. */
+                const double p0 = DOC_NODES[m][(b + bar - 1) % bar][c], p1 = DOC_NODES[m][b][c];
+                const double p2 = DOC_NODES[m][(b + 1) % bar][c], p3 = DOC_NODES[m][(b + 2) % bar][c];
+                double want = s1 * s1 * s1 * p1 + 3 * s1 * s1 * t * (p1 + (p2 - p0) / 6) +
+                              3 * s1 * t * t * (p2 - (p3 - p1) / 6) + t * t * t * p2;
+                if (c == 1)
+                    want -= 4 * DOC_NODES[m][b][5] * t * s1;
+                want = want < slack_lo[c] ? slack_lo[c] : want > slack_hi[c] ? slack_hi[c] : want;
+                CHECK(fabs(got[c] - want) <= 0.5 + 1e-9);
+                /* No leap from one sample to the next, the end of the bar included. */
+                CHECK(i == 0 || abs(got[c] - last[c]) <= 6);
+                last[c] = got[c];
+            }
+            /* Strictly lowest on beat 1 itself, never lower on the way. */
+            lowest = got[1] > lowest ? got[1] : lowest;
+            CHECK(m == 0 || i % 64 || b == 0 || got[1] < DOC_NODES[m][0][1]);
+        }
+        CHECK(m == 0 || lowest == DOC_NODES[m][0][1]);
+    }
+}
 
-    /* Hào Hứng: grounded on the beat with the head dipping, airborne mid-beat, higher on the Downbeat. */
-    p = (beat_pos_t){.count = 0, .flip = 0, .flips = 3, .bar_beat = 0};
-    CHECK(show_rig(DANCE_HAO_HUNG, &p, 4).body.y == 0 && show_rig(DANCE_HAO_HUNG, &p, 4).head.y > 0);
-    p.flip = 1;
-    int16_t down_hop = show_rig(DANCE_HAO_HUNG, &p, 4).body.y;
-    p = (beat_pos_t){.count = 1, .flip = 1, .flips = 3, .bar_beat = 1};
-    int16_t beat_hop = show_rig(DANCE_HAO_HUNG, &p, 4).body.y;
-    CHECK(beat_hop < 0 && down_hop < beat_hop);
-    /* ...and the head lifts on beat 2, a second breadth over the hop. */
-    p.flip = 0;
-    CHECK(show_rig(DANCE_HAO_HUNG, &p, 4).head.y < 0);
-    /* Without a Meter there is no Downbeat accent. */
-    p = (beat_pos_t){.count = 0, .flip = 1, .flips = 3, .bar_beat = 0};
-    CHECK(show_rig(DANCE_HAO_HUNG, &p, 0).body.y == beat_hop);
+/** @brief A Meter without a Dance of its own is an unknown one, in every frame: no dots, no Downbeat. */
+static void test_unknown_meters(void)
+{
+    static show_fb_t want, fb;
+    static const uint8_t odd[] = {1, 8, 9, 255};
+    for (unsigned i = 0; i < sizeof odd; ++i)
+        for (int32_t count = 0; count < 6; ++count)
+            for (uint32_t j = 0; j < 3; ++j) {
+                beat_pos_t p = in_bar(count, j, 3, 0), q = in_bar(count, j, 3, odd[i]);
+                show_t s = {0}, z = {0};
+                show_update(&s, want, &p, 0);
+                show_update(&z, fb, &q, odd[i]);
+                CHECK(memcmp(want, fb, sizeof fb) == 0);
+                /* A port may call show_notes by itself: no Downbeat pair there either. */
+                show_note_t notes[SHOW_NOTES];
+                show_notes(&q, odd[i], notes);
+                CHECK(notes[0].glyph == 0 && notes[1].glyph == 0 && notes[2].glyph == 0);
+            }
+}
 
-    /* Du Dương: on the Downbeat the body is upright while the head still trails the last swing. */
-    p = (beat_pos_t){.count = 0, .flip = 0, .flips = 3, .bar_beat = 0};
-    r = show_rig(DANCE_DU_DUONG, &p, 3);
-    CHECK(r.body.lean == 0 && r.head.x < 0);
-
-    /* Every Dance, tempo and Flip keeps the head inside the art's slack and unsheared. */
-    static const uint8_t meters[] = {0, 2, 3, 4};
-    static const uint32_t ks[] = {2, 3, 4, 6};
-    for (unsigned mi = 0; mi < sizeof meters; ++mi)
-        for (unsigned ki = 0; ki < sizeof ks / sizeof ks[0]; ++ki)
-            for (int32_t count = -1; count < 8; ++count)
-                for (uint32_t j = 0; j < ks[ki]; ++j) {
-                    uint8_t m = meters[mi];
-                    p = (beat_pos_t){.count = count, .flip = j, .flips = ks[ki],
-                                     .bar_beat = (uint8_t)(m ? (count % m + m) % m : 0)};
-                    r = show_rig(show_dance(m), &p, m);
-                    CHECK(r.head.x >= -show_slack_x && r.head.x <= show_slack_x);
-                    CHECK(r.head.y >= -show_slack_up && r.head.y <= show_slack_down);
-                    CHECK(r.head.lean == 0);
-                }
+/** @brief One dot per beat, all inside the footer box, for every Meter. */
+static void test_dots(void)
+{
+    static show_fb_t fb;
+    for (int m = 0; m <= 8; ++m) {
+        beat_pos_t p = in_bar(1, 0, 3, m);
+        show_t s = {0};
+        show_update(&s, fb, &p, (uint8_t)m);
+        /* Runs of dot colour along the dots' middle row, y 298. */
+        int dots = 0, lit = 0;
+        for (int x = 0; x < SHOW_W; ++x) {
+            const uint8_t c = fb[298][x], was = x ? fb[298][x - 1] : THEME_MOCHA;
+            const bool dot = c == THEME_STONE || c == THEME_SNOW || c == THEME_HOLLY;
+            dots += dot && c != was && !(was == THEME_STONE || was == THEME_SNOW || was == THEME_HOLLY);
+            lit += c == THEME_SNOW && was != THEME_SNOW;
+            CHECK(!dot || (x >= 62 && x < 178));
+        }
+        const bool known = m >= 2 && m <= 7;
+        CHECK(dots == (known ? m : 0) && lit == known);
+    }
 }
 
 /** @brief Screen edge of canvas column c, or of canvas row r, of the resting cat at 2.7 px per art px. */
 static int col_x(int c) { return 120 + (int)lround((c - ART_W / 2) * 2.7); }
-static int row_y(int r) { return 269 + (int)lround((r - ART_H) * 2.7); }
+static int row_y(int r) { return GROUND + (int)lround((r - ART_H) * 2.7); }
 
 /** @brief Screen pixels of the resting cat's layer that differ from its art, from canvas row `top` + first_row on. */
 static int layer_misses(const show_fb_t fb, const char (*layer)[ART_W + 1], int rows, int first_row, int top)
@@ -157,12 +269,12 @@ static void test_place(void)
     CHECK(SHOW_CAT_NUM * 100 == 90 * SHOW_ZOOM * SHOW_CAT_DEN);
     for (int c = 0; c <= ART_W; ++c)
         CHECK(col_x(c) + col_x(ART_W - c) == SHOW_W);
-    /* Rest pose: both images on the canvas grid, the feet still on the ground line y 269. */
+    /* Rest pose: both images on the canvas grid, the feet on the ground line. */
     int16_t bx0, by0, hx0, hy0, bx, by, hx, hy;
-    show_rig_t rest = show_rig(DANCE_HAO_HUNG, NULL, 4);
+    show_rig_t rest = show_rig(NULL, 4);
     show_place(&rest, &bx0, &by0, &hx0, &hy0);
     CHECK(bx0 == col_x(0) && hx0 == col_x(0) && by0 == row_y(ART_BODY_Y) && hy0 == row_y(0));
-    CHECK(bx0 == 34 && by0 == 166 && hx0 == 34 && hy0 == 75);
+    CHECK(bx0 == 34 && by0 == GROUND - 103 && hx0 == 34 && hy0 == GROUND - 194);
 
     /* A pose moves both images by body.x/y plus lean/2, and the head further by its offset, all at
      * 90 %: 5 -> 5, -7 -> -6, the leans to 8, -6, 11; the head's -12 and 6 are cut to -10 and 5. */
@@ -215,12 +327,12 @@ static int holes(const show_fb_t fb)
     return n;
 }
 
-/** @brief In every Dance the cat keeps at least 38 px from either side of the screen, 50 from the top, in one piece. */
+/** @brief In every Dance the cat keeps at least 34 px from either side of the screen, 40 from the top, in one piece. */
 static void test_margins(void)
 {
     static show_fb_t fb;
-    for (uint8_t meter = 2; meter <= 4; ++meter)
-        for (uint32_t j = 0; j < 12 * 6; ++j) {
+    for (uint8_t meter = 2; meter <= 7; ++meter)
+        for (uint32_t j = 0; j < 2 * 6u * meter; ++j) {
             beat_pos_t p = {.beat = j / 6, .count = (int32_t)(j / 6), .flip = j % 6, .flips = 6,
                             .bar_beat = (uint8_t)(j / 6 % meter)};
             show_t s = {0};
@@ -228,11 +340,13 @@ static void test_margins(void)
             int near = 0;
             for (int y = 0; y < SHOW_H; ++y)
                 for (int x = 0; x < SHOW_W; ++x)
-                    near += fb[y][x] >= SHOW_ART_BASE && (x < 38 || x >= SHOW_W - 38 || y < 50);
+                    near += fb[y][x] >= SHOW_ART_BASE && (x < 34 || x >= SHOW_W - 34 || y < 40);
             CHECK(near == 0);
             CHECK(holes(fb) == 0);
-            /* Neither does the lowered, sulking head open a gap. */
-            show_update_in(&s, fb, &p, meter, &(show_in_t){.stall = true});
+            /* Neither does the sinking head open a gap, halfway or all the way down. */
+            show_update_in(&s, fb, &p, meter, &(show_in_t){.stall = 180});
+            CHECK(holes(fb) == 0);
+            show_update_in(&s, fb, &p, meter, &(show_in_t){.stall = 255});
             CHECK(holes(fb) == 0);
         }
 }
@@ -242,9 +356,9 @@ static void test_shadow(void)
 {
     int16_t cx, cy, rx, ry, cx1, cy1, rx1 = 0, ry1 = 0;
     /* Rest: centred under the cat, on the ground line at the feet bottom. */
-    show_rig_t rest = show_rig(DANCE_HAO_HUNG, NULL, 4);
+    show_rig_t rest = show_rig(NULL, 4);
     show_shadow(&rest, &cx, &cy, &rx, &ry);
-    CHECK(cx == 120 && cy == 269 && cy == row_y(ART_H));
+    CHECK(cx == 120 && cy == GROUND && cy == row_y(ART_H));
     CHECK(rx == 47 && ry == 5);
 
     /* Rising shrinks both half-axes, never below 1 px, and never moves the ground line. */
@@ -310,7 +424,7 @@ static void test_notes(void)
     /* Outside the Beat map nothing flies. */
     show_notes(NULL, 4, n);
     CHECK(!n[0].on && !n[1].on && !n[2].on);
-    for (uint8_t meter = 0; meter <= 4; ++meter) {
+    for (uint8_t meter = 0; meter <= 7; ++meter) {
         if (meter == 1)
             continue;
         show_note_t prev[SHOW_NOTES] = {{0}};
@@ -377,14 +491,14 @@ static void test_glow(void)
         }
 }
 
-/** @brief Dumps every Flip of two bars at 120 BPM for Meter 2, 3 and 4 as ARGB8888 strips. */
+/** @brief Dumps every Flip of two bars at 120 BPM for Meters 2 to 7 as ARGB8888 strips. */
 static void dump_dances(const char *prefix)
 {
     static show_fb_t fb;
     static uint32_t row[SHOW_W];
-    for (uint8_t meter = 2; meter <= 4; ++meter) {
+    for (uint8_t meter = 2; meter <= 7; ++meter) {
         /* Two bars of Beat marks plus the closing mark. */
-        uint32_t marks[9], cursor = 0, frames = 0;
+        uint32_t marks[15], cursor = 0, frames = 0;
         beat_map_t m = uniform(marks, 2u * meter + 1, 11025, meter, 0);
         char path[256];
         snprintf(path, sizeof path, "%s_m%u.bin", prefix, (unsigned)meter);
@@ -419,7 +533,10 @@ int main(int argc, char **argv)
 {
     test_flip_rule();
     test_edges_and_seek();
-    test_dances();
+    test_nodes();
+    test_path();
+    test_unknown_meters();
+    test_dots();
     test_place();
     test_margins();
     test_shadow();

@@ -42,7 +42,7 @@ static show_rig_t sway_rig(uint32_t t_ms)
     p.flip = q % MS_PER_MIN;
     p.bar_beat = (uint8_t)(p.beat % SCENE_IDLE_METER);
     p.phase_q16 = (uint16_t)(((uint64_t)p.flip << 16) / p.flips);
-    show_rig_t r = show_rig(show_dance(SCENE_IDLE_METER), &p, SCENE_IDLE_METER);
+    show_rig_t r = show_rig(&p, SCENE_IDLE_METER);
     /* Zoom 3 to zoom 2; C division truncates toward zero, so the head stays inside the slack. */
     r.body.x = (int16_t)(r.body.x * SCENE_RIG_NUM / SCENE_RIG_DEN);
     r.body.y = (int16_t)(r.body.y * SCENE_RIG_NUM / SCENE_RIG_DEN);

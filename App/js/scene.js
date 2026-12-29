@@ -7,7 +7,7 @@
  * never a -0) where it can; parity.test.mjs checks the constants, sampled poses, whole-period
  * digests and the ring against App/tests/vectors.txt, which gen_vectors.c prints from the C core.
  */
-import { showRig, showDance, THEME } from './show.js';
+import { showRig, THEME } from './show.js';
 
 /** scene_t */
 export const SCENE = Object.freeze({ BEGIN: 0, READY: 1, HOLE: 2, DANCE: 3 });
@@ -39,7 +39,7 @@ function swayRig(tMs) {
   const q = tMs * K.IDLE_BPM;
   const beat = Math.floor(q / MS_PER_MIN), flip = q % MS_PER_MIN;
   const p = { beat, count: beat, flip, flips: MS_PER_MIN, barBeat: beat % K.IDLE_METER, phaseQ16: Math.floor((flip * 65536) / MS_PER_MIN) };
-  const r = showRig(showDance(K.IDLE_METER), p, K.IDLE_METER);
+  const r = showRig(p, K.IDLE_METER);
   // Zoom 3 to zoom 2; C truncates toward zero, and | 0 does too without leaving a -0
   const scale = (v) => ((v * K.RIG_NUM) / K.RIG_DEN) | 0;
   r.body.x = scale(r.body.x);
@@ -63,7 +63,7 @@ function nodRig(fMs) {
   // Smoothstep 3u^2 - 2u^3 slows the head at both ends; the lift runs it backwards
   const e = Math.floor((3 * u * u - Math.floor((2 * u * u * u) / 256)) / 256);
   const down = droop ? e : 256 - e;
-  const r = showRig(0, null, 0);
+  const r = showRig(null, 0);
   r.head.y = K.NOD_UP + Math.floor(((K.NOD_DOWN - K.NOD_UP) * down) / 256);
   return r;
 }
@@ -100,7 +100,7 @@ function flyingZ(ageMs) {
  */
 export function scenePose(s, tMs) {
   // Hole and Dance: rest rig, no z, no wordmark
-  const pose = { rig: showRig(0, null, 0), z: Array.from({ length: K.Z_COUNT }, restingZ), wordZ: false };
+  const pose = { rig: showRig(null, 0), z: Array.from({ length: K.Z_COUNT }, restingZ), wordZ: false };
   // Ready is awake: the sway, and the whole wordmark
   if (s === SCENE.READY) {
     pose.rig = swayRig(tMs % K.IDLE_PERIOD_MS);

@@ -86,16 +86,19 @@ bool button_step(button_t *b, bool raw_down, uint32_t dt_ms)
 }
 
 /** @brief Follows whether the song stands still (see input.h). */
-bool stall_step(stall_t *s, bool stalled, uint32_t dt_ms)
+uint8_t stall_step(stall_t *s, bool stalled, uint32_t dt_ms)
 {
     /* The song runs, or has only just stopped: the count starts at 0, for what came before this
      * call still sounded. */
     if (!stalled || !s->stalled) {
         *s = (stall_t){stalled, 0};
-        return false;
+        return 0;
     }
     /* Count up to the limit and no further, so a long pause cannot overflow. */
     const uint32_t left = STALL_MS - s->ms;
     s->ms += dt_ms < left ? dt_ms : left;
-    return s->ms >= STALL_MS;
+    /* Nothing happens at first; then 1..STALL_DONE spread evenly over the fall. */
+    if (s->ms < STALL_MS - STALL_FALL_MS)
+        return 0;
+    return (uint8_t)(1 + (s->ms - (STALL_MS - STALL_FALL_MS)) * (STALL_DONE - 1) / STALL_FALL_MS);
 }

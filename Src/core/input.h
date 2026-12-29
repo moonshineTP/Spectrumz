@@ -25,7 +25,9 @@
 #define TILT_PANIC_ON_MDEG 20000 /* the startled face appears here ... */
 #define TILT_PANIC_OFF_MDEG 15000 /* ... and stays until here, so it cannot flicker */
 #define BUTTON_STABLE_MS 20      /* a level counts once it has held this long */
-#define STALL_MS 1200            /* a shorter gap in the song is nothing special (user, 29-12-2026) */
+#define STALL_MS 1200            /* the song has stood still this long when the cat glares (user, 29-12-2026) */
+#define STALL_FALL_MS 200        /* the last part of it: the cat comes down to the ground (user, 30-12-2026) */
+#define STALL_DONE 255           /* stall_step's value once the cat is down and glares */
 
 /** The kit's tilt. The angle is in millionths of a degree, so one 1 ms step loses nothing:
  *  thousandths of a degree a second times milliseconds is exactly that unit. */
@@ -75,9 +77,10 @@ bool button_step(button_t *b, bool raw_down, uint32_t dt_ms);
  * @brief Follows whether the song stands still, for whatever reason: a pause, or no data.
  * @param stalled no sample sounds now, although the song has not ended
  * @param dt_ms time since the previous call
- * @return true once the song has stood still for STALL_MS after the first stalled call, false as
- *         soon as it runs again. show_in_t takes it as its stall.
+ * @return how far the cat has come down, for show_in_t's stall. 0 while the song runs and for the
+ *         first STALL_MS - STALL_FALL_MS (1 s) after the first stalled call; then rising from 1 to
+ *         STALL_DONE over STALL_FALL_MS. Back to 0 as soon as the song runs again.
  */
-bool stall_step(stall_t *s, bool stalled, uint32_t dt_ms);
+uint8_t stall_step(stall_t *s, bool stalled, uint32_t dt_ms);
 
 #endif

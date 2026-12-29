@@ -11,7 +11,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { BeatLocator } from '../js/beat.js';
-import { showRig, showDance, showShadow, showGlow, showNotes, parseArt, rasterize, frameHash, paletteOf, THEME, SHOW_K, NOTE_ART, SHOW_W, SHOW_H } from '../js/show.js';
+import { showRig, showShadow, knownMeter, NODES, showGlow, showNotes, parseArt, rasterize, frameHash, paletteOf, THEME, SHOW_K, NOTE_ART, SHOW_W, SHOW_H } from '../js/show.js';
 import { scenePose, sceneRingQ16, SCENE_K } from '../js/scene.js';
 import { HOLD_SAMPLES } from '../js/ring.js';
 import { SAMPLE_RATE } from '../js/spz.js';
@@ -80,7 +80,7 @@ test('beat_locate, show_rig, show_shadow and show_update match the C core', () =
     assert.equal(!!p, !!valid, `valid at ${at}`);
     if (p) assert.deepEqual([p.beat, p.count, p.flip, p.flips, p.barBeat, p.phaseQ16], [beat, count, flip, flips, barBeat, phase], `beat at ${at}`);
     // Rig and shadow
-    const r = showRig(showDance(meter), p, meter);
+    const r = showRig(p, meter);
     assert.deepEqual([r.body.x, r.body.y, r.body.lean, r.head.x, r.head.y], [bx, by, bl, hx, hy], `rig at ${at}`);
     const s = showShadow(r);
     assert.deepEqual([s.cx, s.cy, s.rx, s.ry], [cx, cy, rx, ry], `shadow at ${at}`);
@@ -147,4 +147,25 @@ test('show_notes matches field by field at sampled beat positions', () => {
     assert.deepEqual(got, want, `notes at M=${meter} fd=${fd} n=${n}`);
   }
   assert.ok(tagged.notes.length > 100);
+});
+
+test('Dance path: Flip 0 of every beat is that beat\'s Node, and Meters outside 2..7 dance as unknown', () => {
+  for (const meter of [0, 2, 3, 4, 5, 6, 7]) {
+    const m = meter || 2;
+    for (let beat = 0; beat < 2 * m; beat++) {
+      // On the beat itself (Flip 0) the curve stands exactly on the Node; the head within its slack
+      const p = { beat, count: beat, flip: 0, flips: 4, barBeat: meter ? beat % m : -1 };
+      const node = NODES[meter][meter ? beat % m : beat & 1];
+      const r = showRig(p, meter);
+      const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+      assert.deepEqual([r.body.x, r.body.y, r.body.lean, r.head.x, r.head.y],
+        [node[0], node[1], node[2], clamp(node[3], -12, 12), clamp(node[4], -12, 6)], `M=${meter} beat ${beat}`);
+    }
+  }
+  // 1, 8 and anything else draw the unknown Meter's Dance
+  const p = { beat: 5, count: 5, flip: 1, flips: 3, barBeat: 0 };
+  for (const odd of [1, 8, 9, 255]) {
+    assert.equal(knownMeter(odd), 0);
+    assert.deepEqual(showRig(p, odd), showRig({ ...p, barBeat: -1 }, 0));
+  }
 });

@@ -14,7 +14,7 @@ import { SerialTransport, MockTransport } from './transport.js';
 import { MockBoard, WorkletDac, MOCK_CAP } from './board-mock.js';
 import { LinkSession } from './session.js';
 import { BeatLocator } from './beat.js';
-import { loadArt, showDance, DANCE_NAME } from './show.js';
+import { loadArt, danceName, METER_LABEL } from './show.js';
 import { SCENE, sceneRingQ16 } from './scene.js';
 import { LcdMirror, SceneClock } from './lcd.js';
 import { parseBeats, fMeasure, F_TARGET, TOLERANCE_S } from './check.js';
@@ -206,9 +206,10 @@ function showMeter() {
   // Downbeat shifting only means something with a known Meter
   $('dbVal').textContent = s.meter ? `${s.firstDownbeat + 1}/${s.meter}` : '–';
   $('dbPrev').disabled = $('dbNext').disabled = !s.meter || !!app.play;
-  const auto = s.auto.meter ? `ước lượng: ${s.auto.meter}/4, Downbeat ${s.auto.firstDownbeat + 1}` : 'ước lượng: không rõ Meter';
-  $('meterHint').textContent = s.choice === 'auto' ? auto : `${auto} (đang chọn tay)`;
-  $('danceName').textContent = `Dance: ${DANCE_NAME[showDance(s.meter)]}${s.meter ? '' : ' (không nhấn Downbeat)'}`;
+  const auto = s.auto.meter ? `ước lượng: ${METER_LABEL[s.auto.meter] ?? s.auto.meter}, Downbeat ${s.auto.firstDownbeat + 1}` : 'ước lượng: không rõ Meter';
+  // 6/8 and 12/8 are counted the way they are danced: fast 6/8 in two, 12/8 in four
+  $('meterHint').textContent = `${s.choice === 'auto' ? auto : `${auto} (đang chọn tay)`} · 6/8 nhanh đếm 2, 12/8 đếm 4`;
+  $('danceName').textContent = `Dance: ${danceName(s.meter)}${s.meter ? '' : ' (không nhấn Downbeat)'}`;
   drawWaveBase();
 }
 

@@ -6,12 +6,15 @@
  * Every pixel is a Palette index (CONTEXT.md "Palette"). On the Board the LTDC scans
  * this buffer in L8 mode through its CLUT; on the PC the port expands it to ARGB8888.
  *
- * Dances (CONTEXT.md "Dance"), chosen by Meter (user decision, 28-12-2026):
- *   2/4 Vô Tư     head shakes left-right, body drifts slightly
- *   3/4 Du Dương  head and body sway like a wave, the head half a beat behind
- *   4/4 Hào Hứng  body hops every beat, head lifts on beats 2 and 4, dips on 1 and 3
- *   unknown Meter falls back to Hào Hứng with no Downbeat accent.
- * Choreography (show_dance, show_rig) is pure integer math, independent of how the
+ * Dances (CONTEXT.md "Dance"), fixed by the Meter (user decision, 30-12-2026): a bar of M beats
+ * has M Nodes. A Node is a pose, reached exactly on its beat; between two beats every part follows
+ * a smooth curve to the next Node, and the last one leads back to the first.
+ *   2  Vô Tư       the head shakes left-right
+ *   3  Du Dương    head and body sway like a wave
+ *   4  Hào Hứng    the body jumps from beat to beat, highest from the Downbeat
+ *   5  3 + 2, 6  3 + 3, 7  2 + 2 + 3: made of the first two
+ *   any other Meter is unknown: Hào Hứng with no Downbeat.
+ * Choreography (show_rig) is pure integer math, independent of how the
  * rig is drawn; the L8 rasterizer behind show_update is one way to draw it. The art is
  * Src/art/damdam.h: two overlapping layers, so the head may move within the art's slack
  * against the body with no gap at the neck.
@@ -72,8 +75,6 @@ extern const uint32_t show_palette[SHOW_PALETTE_SIZE];
 
 typedef uint8_t show_fb_t[SHOW_H][SHOW_W];
 
-typedef enum { DANCE_VO_TU, DANCE_DU_DUONG, DANCE_HAO_HUNG } show_dance_t;
-
 /** One layer's pose in pixels at SHOW_ZOOM; lean is the shift of the row farthest from the pivot. */
 typedef struct {
     int16_t x, y, lean;
@@ -104,7 +105,7 @@ extern const uint8_t show_note_art[2][SHOW_NOTE_H];
 typedef struct {
     int16_t lean; /* the kit's tilt: extra sideways shift of the neck, px at SHOW_ZOOM, + is right */
     bool panic;   /* draw the startled face */
-    bool stall;   /* the song has stood still too long: go stiff and glare */
+    uint8_t stall; /* the song stands still: 1..254 the cat comes down, STALL_DONE (255) it glares */
 } show_in_t;
 
 /** What the framebuffer shows now. Start from all zeros: nothing drawn yet. */
@@ -114,14 +115,14 @@ typedef struct {
     show_in_t in;
 } show_t;
 
-/** @brief Picks the Dance for a Meter: 2 Vô Tư, 3 Du Dương, 4 or unknown Hào Hứng. */
-show_dance_t show_dance(uint8_t meter);
-
 /**
  * @brief Rig pose at one Flip, sampled at Beat phase j/k so every target draws the same frame.
+ *
+ * On Flip 0 of a beat it is that beat's Node (docs/scenes.md "Dance path").
  * @param p beat position, or NULL outside the Beat map (rest pose).
+ * @param meter beats per bar, 2 to 7; anything else counts as unknown.
  */
-show_rig_t show_rig(show_dance_t dance, const beat_pos_t *p, uint8_t meter);
+show_rig_t show_rig(const beat_pos_t *p, uint8_t meter);
 
 /**
  * @brief Screen top-left of the body and head layer images for a rig pose, lean/2 folded in.
@@ -178,12 +179,13 @@ bool show_update(show_t *s, show_fb_t fb, const beat_pos_t *p, uint8_t meter);
 /**
  * @brief show_update with the kit's inputs: also redraws when lean, panic or stall changed.
  *
- * The lean shears the cat about its feet, on top of the Dance's own lean, and stops where the
- * head would leave the screen; feet, shadow and notes stay put.
+ * The lean shears the cat about its feet, on top of the Dance's own lean, and stops 2 px
+ * before the head reaches the side of the screen; feet, shadow and notes stay put.
  *
- * A stall keeps the lean of the last frame drawn, whatever the kit does, lowers the head by its
- * slack, swaps in the glaring face, and takes the glow and the notes away. The caller keeps
- * passing the beat position where the song stands, and the Dance goes on from it.
+ * A stall makes the cat stiff: it keeps the lean and the face of the last frame drawn, whatever the
+ * kit does. While in->stall rises to 255 a cat caught in the air falls to the ground and the head
+ * sinks to its lowest slack. At 255 the glaring face comes on, and the glow and the notes go out.
+ * The caller keeps passing the beat position where the song stands, and the Dance goes on from it.
  * @param in inputs, or NULL for none: then every frame is exactly show_update's.
  */
 bool show_update_in(show_t *s, show_fb_t fb, const beat_pos_t *p, uint8_t meter, const show_in_t *in);
