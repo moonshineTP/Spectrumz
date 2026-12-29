@@ -4,7 +4,8 @@
  *
  * CONTEXT.md leaves open where the Meter comes from: the beat library gives tempo and
  * first beat only. The App lets the user pick M, and "Tự động" calls estimateMeter here.
- * Accents are bass energies (below 200 Hz) measured at each Beat mark by convert.js.
+ * Accents are bass energies (below 200 Hz) measured at each Beat mark by convert.js,
+ * the same band the Dam Dam v1.7 meter learner leaned on.
  */
 
 /** Meters the Board has a Dance for (CONTEXT.md "Dance"). */
@@ -30,7 +31,7 @@ export function foldMeans(accents, m) {
  *          shows no clear bar; firstDownbeat in [0, meter) (0 when meter is 0)
  */
 export function estimateMeter(accents) {
-  // Too few beats to see a bar repeat: return unknown meter
+  // Too few beats to see a bar repeat: stay out, as the v1.7 learner did
   if (accents.length < 16) return { meter: 0, firstDownbeat: 0 };
 
   // TODO(human): score each M in METERS with foldMeans(accents, M), pick the M and the

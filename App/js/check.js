@@ -2,10 +2,11 @@
  * @file check.js
  * @brief Beat tracking score: F-measure of Beat marks against a reference within ±70 ms.
  *
- * Spectrumz success criterion N1 asks for F >= 0.80 within ±70 ms on the App's Beat map.
+ * The Dam Dam v1.7 success table asks F >= 0.80 on the first three rungs of its test
+ * ladder, and ADR 0002 moves that grading onto the App's analysis.
  */
 
-export const TOLERANCE_S = 0.07; // ±70 ms window for beat-tracking F-measure (N1)
+export const TOLERANCE_S = 0.07; // ±70 ms window of the v1.7 criterion "Bám nhịp"
 export const F_TARGET = 0.8;     // pass mark
 
 /**
