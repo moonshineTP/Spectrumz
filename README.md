@@ -11,8 +11,8 @@
 </p>
 
 > **Spectrumz** là máy phát nhạc thị giác với biểu tượng chú mèo **Dam Dam** nhảy đúng nhịp chỉ qua một sợi cáp USB.
-> - **App (Chrome):** <https://moonshinetp.github.io/Spectrumz/App/> *(có chế độ **Board ảo** chạy thử không cần phần cứng)*
-> - **Học phần:** IT4210 Hệ nhúng (Mã lớp `175676`) · Giảng viên hướng dẫn: **Th.s. Nguyễn Đức Tiến** · Mẫu báo cáo: [ProjectSample](https://github.com/neittien0110/ProjectSample)
+> - **App (Chrome):** <https://moonshinetp.github.io/Spectrumz/App/>
+> - **Học phần:** IT4210 Hệ nhúng (Mã lớp `175676`) · Giảng viên hướng dẫn: **Th.s. Nguyễn Đức Tiến**
 
 ---
 
