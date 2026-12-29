@@ -34,22 +34,34 @@ static void lay_marks(demo_t *d)
 void demo_start(demo_t *d, uint32_t now_ms)
 {
     d->scene = SCENE_BEGIN;
-    d->since_ms = now_ms;
+    d->since_ms = d->song_ms = now_ms;
     d->song = 0;
+    d->paused = false;
     lay_marks(d);
 }
 
 /** @brief Raises the event that is due, if any (see demo.h). */
 bool demo_tick(demo_t *d, uint32_t now_ms)
 {
-    const uint32_t stay = SCRIPT[d->scene].ms;
-    if (now_ms - d->since_ms < stay)
+    if (d->paused)
         return false;
+    const uint32_t stay = SCRIPT[d->scene].ms;
+    if (now_ms - d->song_ms < stay)
+        return false;
+    d->song_ms += stay;
+#ifdef DEMO_HOLD_DANCE
+    /* Measuring: the next song starts, the Dance goes on. */
+    if (d->scene == SCENE_DANCE) {
+        d->song = (d->song + 1u) % DEMO_SONGS;
+        lay_marks(d);
+        return true;
+    }
+#endif
     /* The scene machine decides; the script only says when. Adding the planned time instead of
      * taking now_ms keeps a late call from pushing the whole script back. */
     const scene_t from = d->scene;
     d->scene = scene_next(from, SCRIPT[from].event);
-    d->since_ms += stay;
+    d->since_ms = d->song_ms;
     /* Leaving a Dance moves on to the next song. */
     if (from == SCENE_DANCE) {
         d->song = (d->song + 1u) % DEMO_SONGS;
@@ -58,13 +70,30 @@ bool demo_tick(demo_t *d, uint32_t now_ms)
     return d->scene != from;
 }
 
+/** @brief Pauses the music, or plays on (see demo.h). */
+bool demo_pause(demo_t *d, uint32_t now_ms)
+{
+    if (d->scene != SCENE_DANCE)
+        return false;
+    if (d->paused) {
+        /* Every clock moves on by the length of the pause, so the beat goes on where it stopped. */
+        d->song_ms += now_ms - d->pause_ms;
+        d->since_ms += now_ms - d->pause_ms;
+    }
+    d->paused = !d->paused;
+    d->pause_ms = now_ms;
+    return true;
+}
+
 /** @brief Where the metronome stands (see demo.h). */
 bool demo_beat(demo_t *d, uint32_t now_ms, beat_pos_t *out)
 {
     if (d->scene != SCENE_DANCE)
         return false;
-    /* The Dance's own clock, in samples; the core's beat_locate applies the Flip rule. */
+    if (d->paused)
+        now_ms = d->pause_ms;
+    /* The song's own clock, in samples; the core's beat_locate applies the Flip rule. */
     const beat_map_t map = {d->marks, DEMO_MARKS, DEMO_FS, demo_songs[d->song].meter, 0};
-    const uint32_t n = (uint32_t)((uint64_t)(now_ms - d->since_ms) * DEMO_FS / 1000u);
+    const uint32_t n = (uint32_t)((uint64_t)(now_ms - d->song_ms) * DEMO_FS / 1000u);
     return beat_locate(&map, n, &d->cursor, out);
 }

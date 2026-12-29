@@ -10,6 +10,7 @@
 
 #include <math.h>
 #include <stddef.h> /* NULL: newlib's stdint.h does not bring it in */
+#include <string.h>
 
 #include "art/damdam.h"
 #include "fonts.h"   /* BSP Font12: 7 x 12 ASCII, compiled into the BSP LCD driver */
@@ -30,6 +31,7 @@
 
 static scene_work_t W;
 static show_fb_t canvas;  /* the frame being drawn, in SRAM */
+static show_fb_t spare;   /* a transition's second frame, in SRAM too: the spiral reads it at random */
 static int16_t SIN[1024]; /* sin(2 pi a / 1024) in Q14 */
 
 /** @brief Fills a rectangle with one Palette index, clipped to the screen. */
@@ -180,12 +182,12 @@ static void spiral(show_fb_t dst, const uint8_t *src, uint32_t t_ms)
     /* Each destination pixel samples the source at its warped polar position. */
     uint8_t *out = &dst[0][0];
     for (uint32_t i = 0; i < PIXELS; ++i) {
-        int r = W.radius[i];
+        int r = (int)(W.polar[i] >> 16);
         if (r < ink_r) {
             out[i] = THEME_INK;
             continue;
         }
-        uint32_t rs = from_r[r], a = (W.angle[i] - twist[r]) & 1023u;
+        uint32_t rs = from_r[r], a = (W.polar[i] - twist[r]) & 1023u;
         int xs = CX + (int)((int32_t)rs * SIN[(a + 256u) & 1023u] >> 14);
         int ys = CY + (int)((int32_t)rs * SIN[a] >> 14);
         out[i] = (rs > R_MAX || xs < 0 || xs >= SHOW_W || ys < 0 || ys >= SHOW_H)
@@ -193,20 +195,36 @@ static void spiral(show_fb_t dst, const uint8_t *src, uint32_t t_ms)
     }
 }
 
+/** @brief How many pixels of row y lie inside radius r on each side of the centre line. */
+static int half_width(int r, int y)
+{
+    /* Pixel centres sit at half pixels: count the k with (k + 1/2)^2 + dy^2 < r^2. */
+    const float dy = (float)y + 0.5f - CY, left = (float)(r * r) - dy * dy;
+    if (left <= 0.0f)
+        return 0;
+    const int n = (int)ceilf(sqrtf(left) - 0.5f);
+    return n < 0 ? 0 : n > CX ? CX : n;
+}
+
 /** @brief The loading hole: Ink disc, ring with a Holly arc of arc_q16 / 65536, percent, caption. */
 static void loading(show_fb_t fb, uint16_t arc_q16)
 {
-    /* Disc and ring from the polar tables; the arc runs clockwise from the top. */
+    /* The disc row by row; then the ring, whose angle only its own pixels need. */
     const bool full = arc_q16 == 65535u;
-    uint32_t arc = (uint32_t)arc_q16 >> 6; /* 1024 per turn, like the angle table */
-    uint8_t *out = &fb[0][0];
-    for (uint32_t i = 0; i < PIXELS; ++i) {
-        int r = W.radius[i];
-        uint32_t from_top = (W.angle[i] - 768u) & 1023u;
-        if (r >= SCENE_RING_R - SCENE_RING_W / 2 && r < SCENE_RING_R + SCENE_RING_W / 2)
-            out[i] = full || from_top < arc ? THEME_HOLLY : THEME_STONE;
-        else
-            out[i] = r < SCENE_INK_R ? THEME_INK : THEME_ESPRESSO;
+    const uint32_t arc = (uint32_t)arc_q16 >> 6; /* 1024 per turn, like the polar table */
+    memset(fb, THEME_ESPRESSO, PIXELS);
+    for (int y = CY - SCENE_INK_R; y < CY + SCENE_INK_R; ++y) {
+        const int disc = half_width(SCENE_INK_R, y);
+        const int out = half_width(SCENE_RING_R + SCENE_RING_W / 2, y);
+        const int in = half_width(SCENE_RING_R - SCENE_RING_W / 2, y);
+        memset(&fb[y][CX - disc], THEME_INK, (size_t)(2 * disc));
+        for (int k = 2 * in; k < 2 * out; ++k) {
+            /* Outward from the ring's inner edge, left and right in turn; the arc runs
+             * clockwise from the top. */
+            const int x = k & 1 ? CX + k / 2 : CX - 1 - k / 2;
+            const uint32_t from_top = (W.polar[y * SHOW_W + x] - 768u) & 1023u;
+            fb[y][x] = full || from_top < arc ? THEME_HOLLY : THEME_STONE;
+        }
     }
     /* Percent in Snow at 2x in the middle, the caption in Sand under the disc. */
     char pct[5];
@@ -224,21 +242,25 @@ static void loading(show_fb_t fb, uint16_t arc_q16)
 
 /** @brief Opens the Dance, t_ms into its release: Dance inside the hole, then the Ink rim with
  *         its Holly edge, then what lay outside. */
-static void open_iris(uint8_t *out, const uint8_t *dance, const uint8_t *outside, uint32_t t_ms)
+static void open_iris(show_fb_t out, show_fb_t dance, const uint8_t *outside, uint32_t t_ms)
 {
     /* Ease out: a fast start and a soft landing past the corners. */
     const uint32_t u = t_ms * 256u / SCENE_RELEASE_MS, e = 256u - (256u - u) * (256u - u) / 256u;
     const int inner = (int)((R_MAX + SCENE_RIM_W) * e / 256u);
     const int outer = inner + SCENE_RIM_W > SCENE_INK_R ? inner + SCENE_RIM_W : SCENE_INK_R;
-    for (uint32_t i = 0; i < PIXELS; ++i) {
-        const int r = W.radius[i];
-        out[i] = r < inner ? dance[i]
-               : r < outer - SCENE_RIM_EDGE ? THEME_INK
-               : r < outer ? THEME_HOLLY : outside[i];
+    /* Each row is up to four nested spans; the wider ones go first. */
+    for (int y = 0; y < SHOW_H; ++y) {
+        const int edge = half_width(outer, y), rim = half_width(outer - SCENE_RIM_EDGE, y);
+        const int hole = half_width(inner, y);
+        if (edge < CX)
+            memcpy(out[y], &outside[y * SHOW_W], SHOW_W);
+        memset(&out[y][CX - edge], THEME_HOLLY, (size_t)(2 * edge));
+        memset(&out[y][CX - rim], THEME_INK, (size_t)(2 * rim));
+        memcpy(&out[y][CX - hole], &dance[y][CX - hole], (size_t)(2 * hole));
     }
 }
 
-/** @brief Fills the polar tables in w and keeps w (see scene_draw.h). */
+/** @brief Fills the polar table in w and keeps w (see scene_draw.h). */
 void scene_draw_init(const scene_work_t *w)
 {
     /* Distance and angle of every pixel centre from the screen centre, once. */
@@ -249,17 +271,19 @@ void scene_draw_init(const scene_work_t *w)
         for (int x = 0; x < SHOW_W; ++x) {
             float dx = (float)x + 0.5f - CX, dy = (float)y + 0.5f - CY;
             float r = sqrtf(dx * dx + dy * dy), a = atan2f(dy, dx);
-            W.radius[y * SHOW_W + x] = (uint8_t)(r > R_MAX ? R_MAX : r);
-            W.angle[y * SHOW_W + x] = (uint16_t)((int)lrintf(a * 1024.0f / 6.2831853f) & 1023);
+            W.polar[y * SHOW_W + x] = (uint32_t)(r > R_MAX ? R_MAX : r) << 16
+                                    | ((uint32_t)lrintf(a * 1024.0f / 6.2831853f) & 1023u);
         }
 }
 
 /** @brief Draws scene s, t_ms after it began (see scene_draw.h). */
-const uint8_t *scene_draw(scene_t s, uint32_t t_ms, const beat_pos_t *p, uint8_t meter)
+const uint8_t *scene_draw(scene_t s, uint32_t t_ms, const beat_pos_t *p, uint8_t meter,
+                          const show_in_t *in)
 {
     static scene_t was = SCENE_DANCE;
     static uint32_t ready_ms; /* how far Ready's sway had come: the Hole swallows that pose */
     static show_t show;
+    static bool open; /* the Dance fills the screen */
     const bool entered = s != was;
     was = s;
 
@@ -275,9 +299,9 @@ const uint8_t *scene_draw(scene_t s, uint32_t t_ms, const beat_pos_t *p, uint8_t
         /* Keep the last Ready frame once, then warp it; afterwards the ring follows the core's
          * arc. The demo has no stream, so its buffer counts as full and time alone fills it. */
         if (entered)
-            draw_ready(*(show_fb_t *)W.still, ready_ms);
+            draw_ready(spare, ready_ms);
         if (t_ms < SCENE_SPIRAL_MS)
-            spiral(canvas, W.still, t_ms);
+            spiral(canvas, &spare[0][0], t_ms);
         else
             loading(canvas, scene_ring_q16(t_ms, 1, 1));
         return &canvas[0][0];
@@ -285,16 +309,19 @@ const uint8_t *scene_draw(scene_t s, uint32_t t_ms, const beat_pos_t *p, uint8_t
         break;
     }
 
-    /* Dance: the core draws it on each Flip; the opening lays the hole's rim over it. */
+    /* Dance: the core draws it on each Flip and each input; the opening adds the hole's rim. */
     if (entered) {
         show = (show_t){0};
-        loading(*(show_fb_t *)W.still, 65535u);
+        open = false;
+        loading(*(show_fb_t *)W.loaded, 65535u);
     }
-    const bool flipped = show_update(&show, canvas, p, meter);
+    const bool changed = show_update_in(&show, canvas, p, meter, in);
     if (t_ms < SCENE_RELEASE_MS) {
-        open_iris(W.mix, &canvas[0][0], W.still, t_ms);
-        show.drawn = false; /* so the first frame after the opening is drawn without its rim */
-        return W.mix;
+        open_iris(spare, canvas, W.loaded, t_ms);
+        return &spare[0][0];
     }
-    return flipped ? &canvas[0][0] : NULL;
+    /* The first frame after the opening goes out even without a Flip, to clear the rim. */
+    const bool first = !open;
+    open = true;
+    return changed || first ? &canvas[0][0] : NULL;
 }

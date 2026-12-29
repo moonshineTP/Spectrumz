@@ -5,6 +5,7 @@
 #include <stdio.h>
 
 #include "demo.h"
+#include "input.h"
 
 static int failed;
 
@@ -43,46 +44,114 @@ static void test_songs(void)
     }
 }
 
+/** @brief Counts the Flips of one song's worth of metronome; index numbers must have no hole. */
+static void count_flips(demo_t *d, uint32_t now_ms, uint32_t *next)
+{
+    beat_pos_t p;
+    const bool on = demo_beat(d, now_ms, &p);
+    check(on == (d->scene == SCENE_DANCE), "metronome on", d->scene, (int)(now_ms - d->song_ms));
+    if (!on)
+        return;
+    const uint32_t index = p.beat * p.flips + p.flip;
+    check(p.bar_beat == p.beat % demo_songs[d->song].meter, "Meter", (int)d->song, p.bar_beat);
+    check(index + 1 == *next || index == *next, "no skipped Flip", (int)index, (int)*next);
+    if (index == *next)
+        ++*next;
+}
+
+/** @brief The Flip rule: ceil(60 f / BPM) per beat, never below 6 a second (N4). */
+static void check_song(uint32_t song, uint32_t flips)
+{
+    const uint32_t bpm = demo_songs[song].bpm, k = (360u + bpm - 1u) / bpm;
+    check(flips == k * DEMO_DANCE_MS / 1000u * bpm / 60u, "Flips per song", (int)song, (int)flips);
+    check(flips * 1000u >= 6u * DEMO_DANCE_MS, "N4", (int)song, (int)flips);
+}
+
 /** @brief Runs the script from start_ms in steps of step_ms and checks scenes, times and Flips. */
 static void test_script(uint32_t start_ms, uint32_t step_ms)
 {
     static const uint32_t STAY[4] = {DEMO_BEGIN_MS, DEMO_READY_MS, SCENE_HOLE_MIN_MS, DEMO_DANCE_MS};
     demo_t d;
     demo_start(&d, start_ms);
-    uint32_t entered = 0, dances = 0, next = 0, flips = 0;
+    uint32_t entered = 0, songs = 0, flips = 0;
     scene_t was = SCENE_BEGIN;
-    /* Four Dances: one full round of songs and the wrap to the first. */
-    for (uint32_t t = 0; dances < 4; t += step_ms) {
+    /* Four songs: one full round and the wrap to the first. */
+    for (uint32_t t = 0; songs < 4; t += step_ms) {
         if (demo_tick(&d, start_ms + t)) {
-            /* A scene lasts its planned time, give or take one step. */
+            /* A scene, or a song of the hold build, lasts its planned time, within one step. */
             check(t - entered + step_ms > STAY[was] && t - entered < STAY[was] + 2 * step_ms,
                   "stay", was, (int)(t - entered));
-            check(d.scene == (was == SCENE_DANCE ? SCENE_READY : (scene_t)(was + 1)), "order", was, d.scene);
+#ifdef DEMO_HOLD_DANCE
+            const scene_t after_dance = SCENE_DANCE;
+#else
+            const scene_t after_dance = SCENE_READY;
+#endif
+            check(d.scene == (was == SCENE_DANCE ? after_dance : (scene_t)(was + 1)), "order", was, d.scene);
             if (was == SCENE_DANCE) {
-                /* The Flip rule: ceil(60 f / BPM) per beat, never below 6 a second (N4). */
-                const uint32_t bpm = demo_songs[dances % DEMO_SONGS].bpm, k = (360u + bpm - 1u) / bpm;
-                check(flips == k * DEMO_DANCE_MS / 1000u * bpm / 60u, "Flips per Dance", (int)dances, (int)flips);
-                check(flips * 1000u >= 6u * DEMO_DANCE_MS, "N4", (int)dances, (int)flips);
-                ++dances;
+                check_song(songs % DEMO_SONGS, flips);
+                ++songs;
+                check(d.song == songs % DEMO_SONGS, "next song", (int)songs, (int)d.song);
             }
             was = d.scene;
             entered = t;
-            next = flips = 0;
+            flips = 0;
         }
-        /* In Dance the metronome always answers, on the right song, and skips no Flip. */
-        beat_pos_t p;
-        const bool on = demo_beat(&d, start_ms + t, &p);
-        check(on == (d.scene == SCENE_DANCE), "metronome on", d.scene, (int)t);
-        if (!on)
-            continue;
-        const uint32_t index = p.beat * p.flips + p.flip;
-        check(p.bar_beat == p.beat % demo_songs[dances % DEMO_SONGS].meter, "Meter", (int)dances, p.bar_beat);
-        check(index + 1 == next || index == next, "no skipped Flip", (int)index, (int)next);
-        if (index == next) {
-            ++next;
-            ++flips;
-        }
+        count_flips(&d, start_ms + t, &flips);
     }
+}
+
+/** @brief A pause of any length changes no Flip and moves the song's end by exactly its length. */
+static void test_pause(void)
+{
+    demo_t d;
+    demo_start(&d, 0);
+    demo_pause(&d, 5);
+    check(!d.paused, "no pause outside the Dance", 0, 0);
+    uint32_t t = 0, flips = 0;
+    while (d.scene != SCENE_DANCE)
+        demo_tick(&d, ++t);
+    const uint32_t begun = t;
+    /* Pause 3,210 ms into the Dance for 7,777 ms. */
+    for (bool more = true; more; ++t) {
+        if (t == begun + 3210u || t == begun + 3210u + 7777u)
+            demo_pause(&d, t);
+        more = !demo_tick(&d, t);
+        if (more)
+            count_flips(&d, t, &flips);
+    }
+    check(t - 1 - begun == DEMO_DANCE_MS + 7777u, "song's end after a pause", (int)(t - 1 - begun), 0);
+    check_song(0, flips);
+}
+
+/** @brief Twenty presses with bouncing contacts: ten pauses, ten resumes, and no Flip lost. */
+static void test_presses(void)
+{
+    demo_t d;
+    button_t b = {0};
+    demo_start(&d, 0);
+    uint32_t t = 0, flips = 0, pauses = 0, resumes = 0, presses = 0;
+    while (d.scene != SCENE_DANCE)
+        demo_tick(&d, ++t);
+    const uint32_t begun = t;
+    for (bool more = true; more; ++t) {
+        /* A press every 311 ms, 90 ms long; the contact chatters for 9 ms at both ends. */
+        const uint32_t s = t - begun, in = s % 311u;
+        const bool pressing = s / 311u >= 1 && s / 311u <= 20;
+        const bool raw = pressing && in < 99u && ((in >= 9u && in < 90u) || in % 3u == 0);
+        if (button_step(&b, raw, 1)) {
+            ++presses;
+            check(demo_pause(&d, t), "press in Dance", (int)presses, 0);
+            if (d.paused)
+                ++pauses;
+            else
+                ++resumes;
+        }
+        more = !demo_tick(&d, t);
+        if (more)
+            count_flips(&d, t, &flips);
+    }
+    check(presses == 20 && pauses == 10 && resumes == 10, "20 presses", (int)pauses, (int)resumes);
+    check_song(0, flips);
 }
 
 /** @brief Runs all checks; the exit code is the number of failures. */
@@ -90,6 +159,8 @@ int main(void)
 {
     test_machine();
     test_songs();
+    test_pause();
+    test_presses();
     test_script(0, 1);
     test_script(0, 33);
     test_script(UINT32_MAX - 20000u, 7); /* across the 49.7-day tick wrap */

@@ -5,8 +5,9 @@
  *
  * The BSP starts SDRAM, the ILI9341 and the LTDC. Scenes are drawn in L8; each new frame is
  * expanded through a 32-entry RGB565 table into one of two SDRAM buffers, which LTDC layer 0
- * scans and swaps at vertical blank. The green LED blinks on every beat of a Dance; the red LED
- * marks a fault. demo_stats counts what really reached the panel, to be read over SWD.
+ * scans and swaps at vertical blank. The kit's button and gyroscope reach the Dance through io.h.
+ * The green LED blinks on every beat of a Dance; the red LED marks a fault. demo_stats counts
+ * what really reached the panel, to be read over SWD.
  */
 #include <stdbool.h>
 #include <stddef.h>
@@ -16,6 +17,8 @@
 #include "stm32f429i_discovery_lcd.h"
 
 #include "demo.h"
+#include "input.h"
+#include "io.h"
 #include "scene_draw.h"
 
 #define PIXELS (SHOW_W * SHOW_H)
@@ -32,13 +35,15 @@ static uint16_t *const fbs[2] = {
 };
 #define WORK_BASE (LCD_FRAME_BUFFER + 2u * FB_BYTES)
 static const scene_work_t WORK = {
-    .radius = (uint8_t *)WORK_BASE,
-    .angle = (uint16_t *)(WORK_BASE + PIXELS),
-    .still = (uint8_t *)(WORK_BASE + 3u * PIXELS),
-    .mix = (uint8_t *)(WORK_BASE + 4u * PIXELS),
+    .polar = (uint32_t *)WORK_BASE,
+    .loaded = (uint8_t *)(WORK_BASE + 4u * PIXELS),
 };
 
 static uint16_t lut565[SHOW_PALETTE_SIZE];
+
+/** The four scene_t, and the Dance's opening on its own: it draws twice as much. */
+#define PART_OPENING 4
+#define PARTS 5
 
 /** What one tempo showed, summed over its finished Dances. */
 typedef struct {
@@ -54,16 +59,31 @@ typedef struct {
 volatile struct {
     uint32_t magic; /* 'UC1D', set once the Board is up */
     tempo_stats_t tempo[DEMO_SONGS];
-    uint32_t frames[4];         /* per scene_t: frames drawn */
-    uint32_t worst_frame_ms[4]; /* per scene_t: slowest drawing, without the wait for vertical blank */
+    uint32_t frames[PARTS];         /* per part: frames drawn */
+    uint32_t worst_frame_ms[PARTS]; /* per part: slowest drawing, without the wait for vertical blank */
+    uint32_t gyro_id;               /* 0xD3, 0xD4 or 0xD5: the sensor; 0: none, no tilt; 0xFF: stub */
+    uint32_t gyro_ready;            /* 1 once the kit has rested for a second and the zero is known */
+    int32_t mdeg;                   /* tilt now, thousandths of a degree, positive clockwise */
+    int32_t max_mdeg;               /* largest tilt either way; write 0 to start a drift test */
+    int32_t lean;                   /* the same tilt in pixels at the neck */
+    uint32_t worst_input_ms;        /* longest time from a change of tilt to the panel, in Dance */
+    uint32_t presses;               /* USER button presses, bounces removed */
+    uint32_t pauses;                /* presses that stopped the metronome */
+    uint32_t resumes;               /* presses that let it go on */
+    uint32_t paused;                /* 1 while it stands still */
+    uint32_t worst_press_ms;        /* longest time from a press's first contact to its effect: the
+                                     * last frame before a pause, or the metronome running again */
+    uint32_t stalled;               /* 1 while the cat glares: paused for longer than STALL_MS */
+    uint32_t gyro_reads;            /* 100 more every second, or the angle is wrong */
 } demo_stats;
 
 static void SystemClock_Config(void);
 
-/** @brief Counts the HAL millisecond tick. */
+/** @brief Counts the HAL millisecond tick and steps the button. */
 void SysTick_Handler(void)
 {
     HAL_IncTick();
+    io_tick_1ms();
 }
 
 /** @brief Lights the red LED and stops; any fault lands here. */
@@ -87,9 +107,11 @@ static void make_lut(void)
 /** @brief Expands an L8 frame into the RGB565 buffer dst through lut565. */
 static void expand(uint16_t *dst, const uint8_t *src)
 {
-    /* One table lookup per pixel, row by row as the LTDC scans it. */
-    for (uint32_t i = 0; i < PIXELS; ++i)
-        dst[i] = lut565[src[i] & (SHOW_PALETTE_SIZE - 1)];
+    /* One table lookup per pixel; two pixels go out in one word, since each access to the SDRAM
+     * costs far more than the lookup. Indices never pass the Palette's size. */
+    uint32_t *out = (uint32_t *)dst;
+    for (uint32_t i = 0; i < PIXELS; i += 2)
+        *out++ = lut565[src[i]] | (uint32_t)lut565[src[i + 1]] << 16;
 }
 
 /** @brief Sets LTDC layer 0 to RGB565 at fb, full screen and opaque. */
@@ -157,7 +179,6 @@ int main(void)
     HAL_Init();
     HAL_DBGMCU_EnableDBGSleepMode();
     SystemClock_Config();
-    BSP_LED_Init(LED3);
     BSP_LED_Init(LED4);
 
     /* SDRAM, ILI9341 and LTDC through the BSP, then our layer; the polar tables need SDRAM. */
@@ -166,6 +187,8 @@ int main(void)
     layer_565((uint32_t)fbs[0]);
     BSP_LCD_DisplayOn();
     scene_draw_init(&WORK);
+    io_init();
+    demo_stats.gyro_id = io_gyro_id();
 
     demo_t demo;
     demo_start(&demo, HAL_GetTick());
@@ -173,6 +196,11 @@ int main(void)
 
     tempo_stats_t run = {0};
     uint32_t drawn = 0, back = 1, next_flip = 0, shown_at = 0;
+    uint32_t presses = 0, waiting_ms = 0;
+    bool waiting = false;        /* an input the panel does not show yet, since waiting_ms */
+    show_in_t in = {0};          /* what the Dance is drawn with */
+    stall_t stall = {0};
+    uint32_t last = HAL_GetTick();
     for (;;) {
         /* The script moves the scene; a Dance that just ended goes into the statistics. */
         const uint32_t now = HAL_GetTick(), song = demo.song;
@@ -184,15 +212,56 @@ int main(void)
             next_flip = 0;
         }
 
+        const io_input_t kit = io_take();
+        for (; presses != kit.presses; ++presses)
+            if (demo_pause(&demo, now)) {
+                /* From here on the old Flip stays, so the press has reached the panel. */
+                if (demo.paused)
+                    demo_stats.pauses += 1;
+                else
+                    demo_stats.resumes += 1;
+                if (now - kit.press_ms > demo_stats.worst_press_ms)
+                    demo_stats.worst_press_ms = now - kit.press_ms;
+            }
+        if (demo.paused) {
+            shown_at = now; /* a Flip held by a pause is not a slow Flip */
+            io_beat(false);
+        }
+        /* A song that stands still for 1.2 s makes the cat go stiff and glare. The real Board
+         * will say the same of an empty Playout buffer (UC3); here only a pause can cause it. */
+        in.stall = stall_step(&stall, demo.scene == SCENE_DANCE && demo.paused, now - last);
+        last = now;
+        demo_stats.paused = demo.paused;
+        demo_stats.stalled = in.stall;
+        /* The tilt moves a hundred times a second; it is taken over at the pace of the frames. */
+        if (now - drawn >= FRAME_MS) {
+            in.lean = kit.lean;
+            in.panic = kit.panic;
+        }
+        if (demo.scene != SCENE_DANCE || in.stall)
+            waiting = false; /* nothing leans here: the tilt is not late, it is not wanted */
+        else if (kit.changed && !waiting) {
+            waiting = true;
+            waiting_ms = kit.change_ms;
+        }
+        demo_stats.gyro_ready = io_gyro_ready();
+        demo_stats.gyro_reads = io_gyro_reads();
+        demo_stats.presses = kit.presses;
+        demo_stats.mdeg = kit.mdeg;
+        demo_stats.lean = kit.lean;
+        const int32_t size = kit.mdeg < 0 ? -kit.mdeg : kit.mdeg;
+        if (size > demo_stats.max_mdeg)
+            demo_stats.max_mdeg = size;
+
         /* Moving scenes run at FRAME_MS. An open Dance is asked every tick, so a Flip is drawn
          * within a millisecond of its time; most answers are "no change". */
-        const uint32_t t = now - demo.since_ms;
+        const uint32_t t = (demo.paused ? demo.pause_ms : now) - demo.since_ms;
         const bool open_dance = demo.scene == SCENE_DANCE && t >= SCENE_RELEASE_MS;
         beat_pos_t p;
         const bool beat = demo_beat(&demo, now, &p);
         const uint8_t *frame = NULL;
         if (open_dance || now - drawn >= FRAME_MS)
-            frame = scene_draw(demo.scene, t, beat ? &p : NULL, demo_songs[demo.song].meter);
+            frame = scene_draw(demo.scene, t, beat ? &p : NULL, demo_songs[demo.song].meter, &in);
         if (frame == NULL) {
             __WFI(); /* nothing new: sleep until the next tick */
             continue;
@@ -206,15 +275,19 @@ int main(void)
         drawn = now;
 
         /* Count what the panel shows now, and blink the green LED on the first Flip of a beat. */
-        demo_stats.frames[demo.scene] += 1;
-        if (cost > demo_stats.worst_frame_ms[demo.scene])
-            demo_stats.worst_frame_ms[demo.scene] = cost;
+        const uint32_t part = demo.scene == SCENE_DANCE && !open_dance ? PART_OPENING : demo.scene;
+        demo_stats.frames[part] += 1;
+        if (cost > demo_stats.worst_frame_ms[part])
+            demo_stats.worst_frame_ms[part] = cost;
+        if (waiting && in.lean == kit.lean && in.panic == kit.panic) {
+            const uint32_t delay = HAL_GetTick() - waiting_ms;
+            if (delay > demo_stats.worst_input_ms)
+                demo_stats.worst_input_ms = delay;
+            waiting = false;
+        }
         if (beat)
             count_flip(&run, &p, &next_flip, &shown_at, HAL_GetTick());
-        if (beat && p.flip == 0)
-            BSP_LED_On(LED3);
-        else
-            BSP_LED_Off(LED3);
+        io_beat(beat && p.flip == 0);
     }
 }
 
