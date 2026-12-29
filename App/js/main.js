@@ -88,6 +88,9 @@ function download(data, name, type) {
 /** @param {string} name file name @returns {string} name without its extension */
 const stem = (name) => name.replace(/\.[^.]+$/, '');
 
+/** @param {string} name Theme colour, e.g. 'sand' @returns {string} its CSS value, so style.css stays the one source */
+const theme = (name) => getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim();
+
 /* ------------------------------------------------------------ capabilities */
 
 /** Lists what this browser offers; Web Serial is the one only Chrome and Edge have. */
@@ -250,18 +253,19 @@ function drawWaveBase() {
   base.height = h;
   const g = base.getContext('2d');
   g.clearRect(0, 0, w, h);
-  // Beat marks first, so the waveform sits on top; Downbeats taller and red
+  // Beat marks first, so the waveform sits on top; Downbeats taller and in Holly
   const total = s.pcm.length;
+  const ash = theme('ash'), holly = theme('holly');
   for (let i = 0; i < s.marks.length; i++) {
     if (s.marks[i] >= total) break;
     const x = Math.round((s.marks[i] / total) * w) + 0.5;
     const down = s.meter && (i - s.firstDownbeat) % s.meter === 0 && i >= s.firstDownbeat;
-    g.fillStyle = down ? 'rgba(255,107,107,0.55)' : 'rgba(74,80,128,0.55)';
+    g.fillStyle = down ? holly : ash;
     g.fillRect(x, down ? 0 : h * 0.15, 1 * dpr, down ? h : h * 0.7);
   }
   // Peaks: min and max of each pixel column
   const step = total / w, mid = h / 2;
-  g.fillStyle = '#9fd3ff';
+  g.fillStyle = theme('sand');
   for (let x = 0; x < w; x++) {
     let lo = 0, hi = 0;
     const a = Math.floor(x * step), b = Math.min(total, Math.floor((x + 1) * step));
@@ -290,13 +294,14 @@ function drawWave(pos, sentSamples) {
   g.drawImage(app.waveBase, 0, 0);
   // The gap between the two lines is the Playout buffer (ADR 0003)
   if (sentSamples > 0) {
-    g.fillStyle = 'rgba(180,155,255,0.16)';
+    g.fillStyle = theme('stone');
+    g.globalAlpha = 0.25;
     g.fillRect(pos == null ? 0 : px(pos), 0, px(sentSamples) - (pos == null ? 0 : px(pos)), h);
-    g.fillStyle = 'rgba(180,155,255,0.8)';
+    g.globalAlpha = 1;
     g.fillRect(px(sentSamples), 0, 1.5, h);
   }
   if (pos != null) {
-    g.fillStyle = '#7ee0a8';
+    g.fillStyle = theme('snow');
     g.fillRect(px(pos) - 1, 0, 2.5, h);
   }
 }
@@ -325,6 +330,7 @@ async function connect(kind) {
     const session = new LinkSession(transport);
     session.onLog = (t) => log(t, 'board');
     session.onClose = () => { if (app.session === session) lostLink('Link đã đóng.'); };
+    session.onLost = () => { if (app.session === session) lostLink('Mất kết nối Board: 3 s không nhận được HELLO_ACK hay STATUS.'); };
     say('linkMsg', `Đang bắt tay với ${transport.label}…`);
     const info = await session.hello();
     app.session = session;
@@ -395,9 +401,12 @@ async function disconnect(quiet = false) {
  * @param {string} why message for the user
  */
 function lostLink(why) {
+  const s = app.session;
   app.session = null;
   app.serialPort = null;
   app.play?.abort();
+  // Release the port too, or the next Connect finds it still open
+  s?.close().catch(() => {});
   $('disconnect').hidden = true;
   $('boardInfo').hidden = true;
   say('linkMsg', why, 'err');

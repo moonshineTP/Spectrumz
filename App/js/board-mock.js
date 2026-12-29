@@ -5,7 +5,9 @@
  * It answers HELLO, takes START, BEATS and PCM, grants Credit and sends STATUS every
  * 20 ms, exactly as the firmware must. Sound comes from a pluggable DAC: WorkletDac plays
  * through the speakers; ManualDac lets Node tests step time by hand. So the App's Link
- * code is tested against the protocol before any Board runs it.
+ * code is tested against the protocol before any Board runs it. Liveness follows
+ * protocol.md §Liveness: HELLO takes the screen from Begin to Ready, and 3 s without a
+ * valid frame sends it back to Begin.
  */
 
 import { FrameParser, encodeFrame, MSG, STATE, helloAckPayload, statusPayload } from './link.js';
@@ -15,6 +17,7 @@ import { SAMPLE_RATE } from './spz.js';
 export const MOCK_CAP = 32768;   // Playout buffer, samples: 1.49 s at 22,050 Hz, a power of two
 export const MOCK_VERSION = 1;   // firmware version the Board ảo reports
 export const STATUS_MS = 20;     // STATUS period (protocol.md)
+export const SILENT_MS = 3000;   // no valid frame for this long: back to Begin
 
 /** DAC in an AudioWorklet: audible, runs on the audio thread. */
 export class WorkletDac {
@@ -89,13 +92,17 @@ export class ManualDac {
 export class MockBoard {
   /**
    * @param {WorkletDac | ManualDac} dac where the PCM goes
-   * @param {{cap?: number, statusMs?: number}} [opt] buffer size and STATUS period
+   * @param {{cap?: number, statusMs?: number, silentMs?: number}} [opt] buffer size, STATUS
+   *        period and the silence that sends the screen back to Begin
    */
-  constructor(dac, { cap = MOCK_CAP, statusMs = STATUS_MS } = {}) {
+  constructor(dac, { cap = MOCK_CAP, statusMs = STATUS_MS, silentMs = SILENT_MS } = {}) {
     this.dac = dac;
     this.cap = cap;
+    this.silentMs = silentMs;
     this.onBytes = null; // Board → App bytes; the transport sets it
     this.parser = new FrameParser((type, p) => this.handle(type, p));
+    this.scene = 'begin'; // screen: 'begin' until a HELLO, then 'ready'
+    this.lastRxAt = performance.now();
     this.state = STATE.IDLE;
     this.total = 0;
     this.received = 0;
@@ -124,9 +131,12 @@ export class MockBoard {
    */
   handle(type, p) {
     const v = new DataView(p.buffer, p.byteOffset, p.byteLength);
+    // Any valid frame proves the App is still there
+    this.lastRxAt = performance.now();
     switch (type) {
-      // Handshake: prove this is a Spectrumz Board
+      // Handshake: prove this is a Spectrumz Board; it only ever moves Begin to Ready
       case MSG.HELLO:
+        if (this.scene === 'begin') { this.scene = 'ready'; this.log('Ready'); }
         this.send(MSG.HELLO_ACK, helloAckPayload({ version: MOCK_VERSION, bufferBytes: this.cap * 2, sampleRate: SAMPLE_RATE }));
         return;
       // A new song: empty the buffer and wait for marks and PCM
@@ -177,6 +187,16 @@ export class MockBoard {
     if (this.state === STATE.PLAYING && r.done) {
       this.state = STATE.DONE;
       if (!this.doneLogged) { this.doneLogged = true; this.log(`done, ${r.underruns} underruns`); }
+    }
+    // A silent App: drop any stream and show Begin, but play out what is buffered first
+    const silent = performance.now() - this.lastRxAt >= this.silentMs;
+    if (silent && this.scene !== 'begin' && (this.state !== STATE.PLAYING || this.received <= r.rd)) {
+      this.dac.arm(0);
+      this.state = STATE.IDLE;
+      this.total = 0;
+      this.received = 0;
+      this.scene = 'begin';
+      this.log('Link silent: Begin');
     }
     // Credit and fill follow the ring; idle grants nothing
     const live = this.state !== STATE.IDLE;

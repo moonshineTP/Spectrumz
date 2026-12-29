@@ -4,7 +4,7 @@
  *
  * The DAC is a ManualDac stepped faster than real time, so a 3 s song plays in well
  * under a second, while every byte still crosses encodeFrame and FrameParser.
- * Run: node --test App/tests/
+ * Run: node --test "App/tests/*.test.mjs"
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -19,18 +19,43 @@ const CAP = 4096;
 /**
  * Builds a Board ảo whose DAC plays `rate` samples per STATUS tick.
  * @param {number} rate samples sounded per 2 ms tick
+ * @param {{helloEveryMs?: number, silentMs?: number}} [live] liveness periods for both sides
  */
-function rig(rate) {
+function rig(rate, live = {}) {
   const dac = new ManualDac(CAP);
-  const board = new MockBoard(dac, { cap: CAP, statusMs: 2 });
+  const board = new MockBoard(dac, { cap: CAP, statusMs: 2, silentMs: live.silentMs });
   // Record what reaches the DAC and step time before each STATUS
   const heard = [];
   const push = dac.push.bind(dac);
   dac.push = (s) => { heard.push(...s); push(s); };
   const tick = board.tick.bind(board);
   board.tick = () => { if (board.state !== STATE.IDLE) dac.advance(rate); tick(); };
-  const session = new LinkSession(new MockTransport(board, 1e9));
+  const session = new LinkSession(new MockTransport(board, 1e9), live);
   return { board, dac, session, heard };
+}
+
+/** Short liveness periods, so a 3 s rule runs in a fraction of a second. */
+const FAST = { helloEveryMs: 40, silentMs: 200 };
+
+/**
+ * Waits until a condition holds.
+ * @param {() => boolean} f condition
+ * @param {number} ms give up after this long
+ * @returns {Promise<boolean>} whether it held in time
+ */
+async function until(f, ms) {
+  const t0 = performance.now();
+  while (!f()) {
+    if (performance.now() - t0 > ms) return false;
+    await new Promise((r) => setTimeout(r, 5));
+  }
+  return true;
+}
+
+/** @param {LinkSession} session session whose App side goes quiet: no HELLO, no frame */
+function silenceApp(session) {
+  session.stopLiveness();
+  session.t.write = async () => {};
 }
 
 /** @returns {object} a 3 s song with a ramp, so any lost or reordered sample shows */
@@ -75,6 +100,88 @@ test('a PCM frame lost on the Link still ends Play, without done', async () => {
   const fin = await session.play(buildSpz(song()), new AbortController().signal);
   assert.notEqual(fin.state, STATE.DONE);
   assert.equal(fin.buffered, 0);
+  await session.close();
+});
+
+test('Stop during the send that uses up the Credit still ends Play', async () => {
+  const { session, board } = rig(0); // the DAC never drains, so the Credit stays at one buffer
+  await session.hello();
+  const ac = new AbortController();
+  // Abort while the last PCM frame the Credit allows is on the wire
+  const write = session.t.write.bind(session.t);
+  let pcmFrames = 0;
+  session.t.write = async (b) => { if (b[1] === 0x04 && ++pcmFrames === (CAP * 2) / 1024) ac.abort(); return write(b); };
+  const run = session.play(buildSpz(song()), ac.signal);
+  // A hang here is the bug: the loop waits on a signal that was aborted before it listened
+  const outcome = await Promise.race([run.then(() => 'done', (e) => e.name), new Promise((r) => setTimeout(() => r('hang'), 1500))]);
+  assert.equal(outcome, 'AbortError');
+  await session.stop();
+  await session.close();
+});
+
+test('liveness: a quiet App sends HELLO and the Board ảo stays in Ready', async () => {
+  const { session, board } = rig(0, FAST);
+  // Count the HELLOs that reach the Board
+  let hellos = 0;
+  const receive = board.receive.bind(board);
+  board.receive = (b) => { if (b[1] === 0x01) hellos++; receive(b); };
+  let lost = false;
+  session.onLost = () => { lost = true; };
+  assert.equal(board.scene, 'begin');
+  await session.hello();
+  assert.equal(board.scene, 'ready');
+  // Twice the silence window with no Play: only the liveness HELLOs keep the Link up
+  await new Promise((r) => setTimeout(r, 2 * FAST.silentMs));
+  assert.ok(hellos >= 4, `only ${hellos} HELLOs`);
+  assert.equal(board.scene, 'ready');
+  assert.equal(lost, false);
+  await session.close();
+});
+
+test('liveness: a silent Board makes the App report the Link lost', async () => {
+  const { session, board } = rig(0, FAST);
+  await session.hello();
+  let lostAt = 0;
+  session.onLost = () => { lostAt = performance.now(); };
+  // The Board stops talking
+  const t0 = performance.now();
+  board.onBytes = null;
+  assert.ok(await until(() => lostAt > 0, 1000), 'onLost never fired');
+  assert.ok(lostAt - t0 >= FAST.silentMs - 20, `fired after only ${Math.round(lostAt - t0)} ms`);
+  await session.close();
+});
+
+test('liveness: a silent App sends a loading Board ảo back to Begin, stream dropped', async () => {
+  const { session, board } = rig(0, FAST); // the DAC never drains, so the Board stays loading
+  await session.hello();
+  const ac = new AbortController();
+  const run = session.play(buildSpz(song()), ac.signal).catch((e) => e.name);
+  assert.ok(await until(() => board.state === STATE.LOADING && board.received > 0, 1000));
+  silenceApp(session);
+  assert.ok(await until(() => board.scene === 'begin', 1000), 'Board never went to Begin');
+  assert.equal(board.state, STATE.IDLE);
+  assert.equal(board.total, 0);
+  ac.abort();
+  assert.equal(await run, 'AbortError');
+  await session.close();
+});
+
+test('liveness: a silent App lets a playing Board ảo play out its buffer, then Begin', async () => {
+  const { session, board, dac } = rig(256, FAST); // a slow DAC: the buffer outlasts the silence window
+  await session.hello();
+  const ac = new AbortController();
+  const run = session.play(buildSpz(song()), ac.signal).catch((e) => e.name);
+  assert.ok(await until(() => board.state === STATE.PLAYING, 1000));
+  silenceApp(session);
+  const received = board.received;
+  // Note the Play position at the moment the Board drops the stream
+  let rdAtDrop = -1;
+  const arm = dac.arm.bind(dac);
+  dac.arm = (t) => { if (t === 0) rdAtDrop = dac.dac.ring.rd; arm(t); };
+  assert.ok(await until(() => board.scene === 'begin', 3000), 'Board never went to Begin');
+  assert.equal(rdAtDrop, received, 'Board dropped samples it still held');
+  ac.abort();
+  await run;
   await session.close();
 });
 

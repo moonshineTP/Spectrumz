@@ -8,7 +8,8 @@
  *   gcc -std=c11 -O2 -ISrc/core App/tests/gen_vectors.c Src/core/beat.c Src/core/show.c -o gen_vectors
  *   ./gen_vectors 4001 > App/tests/vectors.txt
  * The argument is the step between sampled Play positions; smaller is denser.
- * First line: "marks" and the Beat marks. Then one line per case:
+ * First line: "marks" and the Beat marks. Second: "palette" and show_palette[0..31] in hex.
+ * Then one line per case:
  *   meter first_downbeat n valid beat count flip flips bar_beat phase bx by bl hx hy
  *   cx cy rx ry fnv
  * where cx..ry is the shadow ellipse and fnv the FNV-1a hash of the 240 x 320 L8 frame.
@@ -55,6 +56,10 @@ int main(int argc, char **argv)
     /* First line: the Beat marks themselves, so the JS side needs no copy of make_marks */
     printf("marks");
     for (int i = 0; i < N_MARKS; ++i) printf(" %u", marks[i]);
+    printf("\n");
+    /* Second line: the whole Palette in RGB888, so the App's colours are locked too */
+    printf("palette");
+    for (int i = 0; i < SHOW_PALETTE_SIZE; ++i) printf(" %06x", (unsigned)show_palette[i]);
     printf("\n");
     /* Every Meter, two first Downbeats, positions from before the first mark to past the last */
     for (int mi = 0; mi < 4; ++mi) {

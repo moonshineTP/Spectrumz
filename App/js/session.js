@@ -4,30 +4,39 @@
  *
  * Follows "Play, step by step" in docs/protocol.md. The App never sends PCM past the
  * last Credit, so the Board's Playout buffer can never overflow, and a lost STATUS
- * costs nothing because the next one carries a newer Credit.
+ * costs nothing because the next one carries a newer Credit. Liveness follows
+ * protocol.md §Liveness: a HELLO after 1 s without a frame, Link lost after 3 s silence.
  */
 
 import { FrameParser, encodeFrame, parseHelloAck, parseStatus, MSG, STATE, MAX_PAYLOAD } from './link.js';
 import { spzSections } from './spz.js';
 
-export const HELLO_TIMEOUT_MS = 500; // per HELLO try
-export const SILENCE_MS = 2000;      // no STATUS for this long during Play = Link lost
+export const HELLO_TIMEOUT_MS = 500; // per HELLO try at Connect
+export const HELLO_EVERY_MS = 1000;  // a HELLO after this long without sending any frame
+export const SILENT_MS = 3000;       // no HELLO_ACK or STATUS for this long = Link lost
 export const STALL_MS = 1500;        // after the last PCM: empty buffer, still Play position = end
 
 /** One Link to one Board (real or ảo). */
 export class LinkSession {
   /**
    * @param {{write(b: Uint8Array): Promise<void>, onData: any, onClose: any, close(): Promise<void>, label: string}} transport
+   * @param {{helloEveryMs?: number, silentMs?: number}} [opt] liveness periods; tests shorten them
    */
-  constructor(transport) {
+  constructor(transport, { helloEveryMs = HELLO_EVERY_MS, silentMs = SILENT_MS } = {}) {
     this.t = transport;
     this.info = null;            // HELLO_ACK fields
     this.status = null;          // last STATUS
     this.lastStatusAt = 0;
+    this.lastRxAt = 0;           // last HELLO_ACK or STATUS
+    this.lastTxAt = 0;           // last frame sent
+    this.helloEveryMs = helloEveryMs;
+    this.silentMs = silentMs;
+    this.liveTimer = null;
     this.sent = 0;               // PCM bytes sent since START
     this.onStatus = () => {};    // (status, sent) per STATUS
     this.onLog = () => {};       // (text) per LOG
-    this.onClose = () => {};     // Link gone
+    this.onClose = () => {};     // transport closed
+    this.onLost = () => {};      // Board silent for silentMs
     this.waiters = new Set();    // pending waitFrame calls
     this.parser = new FrameParser((type, p) => this.frame(type, p));
     transport.onData = (b) => this.parser.feed(b);
@@ -43,12 +52,14 @@ export class LinkSession {
    * @param {Uint8Array} p payload
    */
   frame(type, p) {
+    // HELLO_ACK and STATUS prove the Board is alive
+    if (type === MSG.HELLO_ACK || type === MSG.STATUS) this.lastRxAt = performance.now();
     // Keep the latest STATUS and tell the UI
     if (type === MSG.STATUS) {
       const s = parseStatus(p);
       if (!s) return;
       this.status = s;
-      this.lastStatusAt = performance.now();
+      this.lastStatusAt = this.lastRxAt;
       this.onStatus(s, this.sent);
     } else if (type === MSG.LOG) {
       this.onLog(new TextDecoder().decode(p));
@@ -67,6 +78,8 @@ export class LinkSession {
    */
   waitFrame(type, pred, timeoutMs, signal) {
     return new Promise((resolve, reject) => {
+      // An 'abort' listener added after the abort never fires, so check first
+      if (signal?.aborted) return reject(new DOMException('stopped', 'AbortError'));
       const w = { type, pred, resolve: (p) => { cleanup(); resolve(p); } };
       // Time out, or abort with the caller
       const timer = setTimeout(() => { cleanup(); reject(new Error('timeout')); }, timeoutMs);
@@ -87,20 +100,45 @@ export class LinkSession {
     // Retry per silence window; a Board that still talks is still there
     for (;;) {
       try {
-        return parseStatus(await this.waitFrame(MSG.STATUS, (p) => pred(parseStatus(p)), SILENCE_MS, signal));
+        return parseStatus(await this.waitFrame(MSG.STATUS, (p) => pred(parseStatus(p)), this.silentMs, signal));
       } catch (e) {
         if (e.message !== 'timeout') throw e;
-        if (performance.now() - this.lastStatusAt >= SILENCE_MS) throw new Error('mất Link: Board ngừng gửi STATUS');
+        if (performance.now() - this.lastStatusAt >= this.silentMs) throw new Error('mất Link: Board ngừng gửi STATUS');
       }
     }
   }
 
   /**
+   * Sends one frame and notes the time, for the liveness HELLO.
    * @param {number} type message type
    * @param {Uint8Array} [payload] payload
    * @returns {Promise<void>}
    */
-  send(type, payload) { return this.t.write(encodeFrame(type, payload)); }
+  send(type, payload) {
+    this.lastTxAt = performance.now();
+    return this.t.write(encodeFrame(type, payload));
+  }
+
+  /** Starts liveness: a HELLO after helloEveryMs of quiet, onLost after silentMs of silence. */
+  startLiveness() {
+    this.stopLiveness();
+    this.lastRxAt = performance.now();
+    // Check a few times per period, so neither deadline slips by much
+    const step = Math.max(10, Math.min(this.helloEveryMs, this.silentMs) / 4);
+    this.liveTimer = setInterval(() => {
+      const now = performance.now();
+      // A silent Board: the Link is gone
+      if (now - this.lastRxAt >= this.silentMs) { this.stopLiveness(); this.onLost(); return; }
+      // A quiet App: one HELLO keeps the Board out of Begin, and its HELLO_ACK proves the Board
+      if (now - this.lastTxAt >= this.helloEveryMs) this.send(MSG.HELLO).catch(() => {});
+    }, step);
+  }
+
+  /** Stops the liveness timer. */
+  stopLiveness() {
+    clearInterval(this.liveTimer);
+    this.liveTimer = null;
+  }
 
   /**
    * Connect: HELLO until HELLO_ACK says "SPZ1".
@@ -115,7 +153,10 @@ export class LinkSession {
       try {
         const info = parseHelloAck(await ack);
         if (!info.ok) throw new Error('thiết bị trả lời nhưng không phải Board Spectrumz');
-        return (this.info = info);
+        // Connected: keep the Link alive from here on
+        this.info = info;
+        this.startLiveness();
+        return info;
       } catch (e) {
         if (e.message !== 'timeout') throw e;
       }
@@ -162,6 +203,9 @@ export class LinkSession {
   /** Stop: tells the Board to go idle. @returns {Promise<void>} */
   stop() { return this.send(MSG.STOP); }
 
-  /** Closes the transport. @returns {Promise<void>} */
-  close() { return this.t.close(); }
+  /** Stops liveness and closes the transport. @returns {Promise<void>} */
+  close() {
+    this.stopLiveness();
+    return this.t.close();
+  }
 }

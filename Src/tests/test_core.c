@@ -206,6 +206,23 @@ static void test_shadow(void)
     CHECK(cx1 == cx + 7 + (-9) / 2);
 }
 
+/** @brief The Theme sits in Palette slots 0..7 by rank, slots 8..15 stay free, cat tones follow. */
+static void test_theme(void)
+{
+    /* Rank 1..8 from CONTEXT.md "Theme": Espresso, Mocha, Snow, Sand, Stone, Ash, Ink, Holly. */
+    static const uint32_t ranked[THEME_COUNT] = {0x2A201B, 0x3D312A, 0xFBF8F1, 0xC9B9A3,
+                                                 0x907E6D, 0x6D5D4F, 0x0F0B09, 0xFF6B6B};
+    for (int i = 0; i < THEME_COUNT; ++i)
+        CHECK(show_palette[i] == ranked[i]);
+    CHECK(THEME_ESPRESSO == 0 && THEME_HOLLY == 7 && THEME_COUNT == 8);
+    /* Free slots stay zero; the cat's tones follow from SHOW_ART_BASE in art order. */
+    for (int i = THEME_COUNT; i < SHOW_ART_BASE; ++i)
+        CHECK(show_palette[i] == 0);
+    static const uint32_t art[] = {ART_PALETTE_LIST};
+    for (size_t i = 0; i < sizeof art / sizeof art[0]; ++i)
+        CHECK(show_palette[SHOW_ART_BASE + i] == art[i]);
+}
+
 /** @brief Dumps every Flip of two bars at 120 BPM for Meter 2, 3 and 4 as ARGB8888 strips. */
 static void dump_dances(const char *prefix)
 {
@@ -251,6 +268,7 @@ int main(int argc, char **argv)
     test_dances();
     test_place();
     test_shadow();
+    test_theme();
     /* Dumps are for eyes, not checks. */
     if (argc > 1)
         dump_dances(argv[1]);

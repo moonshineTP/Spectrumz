@@ -4,14 +4,26 @@
 
 #include "../art/damdam.h"
 
-/* UI slots of the Palette; the cat tones start at SHOW_ART_BASE. */
-enum { BG, FLOOR, DOT_OFF, DOT_ON, DOT_DOWN, SHADOW };
+/* Roles on screen, as aliases of Theme slots (CONTEXT.md "Theme"). */
+enum {
+    BG = THEME_ESPRESSO,
+    FLOOR = THEME_MOCHA,
+    SHADOW = THEME_INK,
+    DOT_ON = THEME_SNOW,
+    DOT_OFF = THEME_STONE,
+    DOT_DOWN = THEME_HOLLY,
+    SEG_ON = THEME_SAND,
+    SEG_OFF = THEME_ASH,
+};
 
+/* Slots 0..7 are the Theme by rank; the App's style.css mirrors them. 8..15 stay free. */
 const uint32_t show_palette[SHOW_PALETTE_SIZE] = {
-    [BG] = 0x1B1F3B,      [FLOOR] = 0x2E345C,  [DOT_OFF] = 0x4A5080,
-    [DOT_ON] = 0x9FD3FF,  [DOT_DOWN] = 0xFF6B6B, [SHADOW] = 0x12152A,
+    [THEME_ESPRESSO] = 0x2A201B, [THEME_MOCHA] = 0x3D312A, [THEME_SNOW] = 0xFBF8F1,
+    [THEME_SAND] = 0xC9B9A3,     [THEME_STONE] = 0x907E6D, [THEME_ASH] = 0x6D5D4F,
+    [THEME_INK] = 0x0F0B09,      [THEME_HOLLY] = 0xFF6B6B,
     [SHOW_ART_BASE] = ART_PALETTE_LIST,
 };
+_Static_assert(THEME_COUNT <= SHOW_ART_BASE, "Theme overflows the UI slots");
 _Static_assert(SHOW_ART_BASE + ART_COLORS <= SHOW_PALETTE_SIZE, "cat tones overflow the Palette");
 
 /* Screen layout: a compact footer (half the screen wide, 34 px tall) sits at the bottom
@@ -293,7 +305,7 @@ static void draw_flips(show_fb_t fb, uint32_t j, uint32_t k)
     int w = (SEG_W_TOTAL - (n - 1) * SEG_GAP) / n;
     int x0 = (SHOW_W - (n * w + (n - 1) * SEG_GAP)) / 2;
     for (int s = 0; s < n; ++s)
-        fill_rect(fb, x0 + s * (w + SEG_GAP), SEG_Y, w, SEG_H, (uint32_t)s <= j ? DOT_ON : DOT_OFF);
+        fill_rect(fb, x0 + s * (w + SEG_GAP), SEG_Y, w, SEG_H, (uint32_t)s <= j ? SEG_ON : SEG_OFF);
 }
 
 /** @brief Redraws fb on a Flip; returns true when fb changed (see show.h). */

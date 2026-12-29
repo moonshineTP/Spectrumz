@@ -1,7 +1,7 @@
 /**
  * @file core.test.mjs
  * @brief Unit tests of the App's pure modules: Link frames, Spectrumz file, ring, grid, check.
- * Run: node --test App/tests/
+ * Run: node --test "App/tests/*.test.mjs"
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

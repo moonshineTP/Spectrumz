@@ -30,7 +30,24 @@
 #define SHOW_PALETTE_SIZE 32
 #define SHOW_ART_BASE 16 /* Palette index of the first cat tone; 0..15 hold UI colors */
 
-/** The Palette, RGB888. Index 0 is the background. */
+/**
+ * The Theme (CONTEXT.md "Theme"): the eight UI colours ranked by screen share, in Palette
+ * slots 0..7 (slot = rank - 1). The App's style.css mirrors these slots as CSS variables,
+ * so change both together. Slots 8..15 are free; the cat's tones sit at 16 and up.
+ */
+typedef enum {
+    THEME_ESPRESSO, /* background */
+    THEME_MOCHA,    /* raised surfaces: footer */
+    THEME_SNOW,     /* primary text, lit beat dot */
+    THEME_SAND,     /* secondary text, lit Flip segment */
+    THEME_STONE,    /* hints, unlit beat dots */
+    THEME_ASH,      /* dividers, unlit Flip segment */
+    THEME_INK,      /* the black hole, the cat's shadow */
+    THEME_HOLLY,    /* Downbeat dot, accents */
+    THEME_COUNT
+} show_theme_t;
+
+/** The Palette, RGB888. Slot 0 (Espresso) is the background. */
 extern const uint32_t show_palette[SHOW_PALETTE_SIZE];
 
 typedef uint8_t show_fb_t[SHOW_H][SHOW_W];

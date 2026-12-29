@@ -165,10 +165,16 @@ export async function loadArt(urls = ART_URLS) {
 
 /* ---------------------------------------------------------------- layout */
 
-/* Palette slots of the UI (enum in show.c); the cat tones start at ART_BASE. */
-const BG = 0, FLOOR = 1, DOT_OFF = 2, DOT_ON = 3, DOT_DOWN = 4, SHADOW = 5, ART_BASE = 16;
-const PALETTE_SIZE = 32;
-const UI_RGB = [0x1b1f3b, 0x2e345c, 0x4a5080, 0x9fd3ff, 0xff6b6b, 0x12152a];
+/* The Theme in Palette slots 0..7, slot = rank - 1 (show_theme_t in show.h); style.css
+ * carries the same eight colours as CSS variables. The cat tones start at ART_BASE. */
+export const THEME = Object.freeze({ ESPRESSO: 0, MOCHA: 1, SNOW: 2, SAND: 3, STONE: 4, ASH: 5, INK: 6, HOLLY: 7 });
+export const THEME_RGB = [0x2a201b, 0x3d312a, 0xfbf8f1, 0xc9b9a3, 0x907e6d, 0x6d5d4f, 0x0f0b09, 0xff6b6b];
+const ART_BASE = 16, PALETTE_SIZE = 32;
+
+/* Roles on screen, as aliases of Theme slots (the enum at the top of show.c). */
+const BG = THEME.ESPRESSO, FLOOR = THEME.MOCHA, SHADOW = THEME.INK;
+const DOT_ON = THEME.SNOW, DOT_OFF = THEME.STONE, DOT_DOWN = THEME.HOLLY;
+const SEG_ON = THEME.SAND, SEG_OFF = THEME.ASH;
 
 /* Screen layout from show.c: a footer stage at the bottom, the 3x cat standing CAT_LIFT px
  * above it, with its shadow on the ground line in between. */
@@ -324,7 +330,7 @@ export function rasterize(fb, art, p, meter) {
     const n = Math.min(p.flips, SEG_MAX);
     const w = Math.trunc((SEG_W_TOTAL - (n - 1) * SEG_GAP) / n);
     const x0 = Math.trunc((SHOW_W - (n * w + (n - 1) * SEG_GAP)) / 2);
-    for (let i = 0; i < n; i++) fillRect(fb, x0 + i * (w + SEG_GAP), SEG_Y, w, SEG_H, i <= p.flip ? DOT_ON : DOT_OFF);
+    for (let i = 0; i < n; i++) fillRect(fb, x0 + i * (w + SEG_GAP), SEG_Y, w, SEG_H, i <= p.flip ? SEG_ON : SEG_OFF);
   }
 }
 
@@ -335,7 +341,7 @@ export function rasterize(fb, art, p, meter) {
  */
 export function paletteOf(art) {
   const pal = new Uint32Array(PALETTE_SIZE);
-  pal.set(UI_RGB, 0);
+  pal.set(THEME_RGB, 0);
   pal.set(art.palette, ART_BASE);
   return pal;
 }
