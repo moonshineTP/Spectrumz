@@ -117,7 +117,7 @@ def duration(path):
 
 
 def convert(start, seconds, redo=None):
-    for name in ("L2-instrumental", "L3-vpop", "L4-jpop"):
+    for name in ("L2-instrumental", "L3-vietsong", "L4-worldsong"):
         level_dir = ROOT / name
         (level_dir / "source").mkdir(parents=True, exist_ok=True)
         sources = sorted(p for p in (level_dir / "source").iterdir() if p.suffix.lower() in SOURCE_TYPES)
