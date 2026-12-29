@@ -214,21 +214,36 @@ EYE_PANIC = [  # same 10 x 10 ring as EYE: all white, the pupil shrunk to a dot
 ]
 
 
-def build_head(panic=False):
+EYE_SULK = [  # left eye, 10 x 7: a heavy lid that drops towards the nose, a slit of eye below
+    "kk........",
+    ".kkkk.....",
+    ".kiikkkk..",
+    ".kieLiikkk",
+    ".kieeeiik.",
+    "..kkiiik..",
+    "....kkk...",
+]
+
+
+def build_head(face="calm"):
     """Head layer: ears, tabby head, white muzzle, face, and the fur ruff below the chin.
 
     Args:
-        panic: True draws the startled face for a kit tilted past 20 degrees. Only pixels
-            inside the head change, so its silhouette, and with it the neck, stays the same.
+        face: "calm"; "panic", startled, for a kit tilted past 20 degrees; or "sulk",
+            glaring from under half-closed lids, for a stalled song. The ruff and the head
+            below row 24 keep one silhouette in all three, so the neck stays closed.
     Returns:
         dict (x, y) -> palette name on the full canvas.
     """
     head = {}
+    sulk = face == "sulk"
 
-    # Ears: tabby triangles with a pink inside, mirrored
-    paint(head, mirror(triangle((13, 1), (10, 19), (27, 11))), "g")
-    paint(head, mirror(triangle((14, 5), (13, 16), (23, 12))), "p")
-    paint(head, mirror(triangle((14, 9), (13, 16), (17, 15))), "P")
+    # Ears: tabby triangles with a pink inside, mirrored; a sulking cat folds them out and down
+    outer, inner, deep = (((10, 5), (12, 24), (28, 11)), ((12, 8), (14, 20), (24, 12)), ((12, 10), (14, 20), (18, 16))) \
+        if sulk else (((13, 1), (10, 19), (27, 11)), ((14, 5), (13, 16), (23, 12)), ((14, 9), (13, 16), (17, 15)))
+    paint(head, mirror(triangle(*outer)), "g")
+    paint(head, mirror(triangle(*inner)), "p")
+    paint(head, mirror(triangle(*deep)), "P")
 
     # Head: one chubby superellipse, so the silhouette stays clean
     skull = smooth(superellipse(CX, 26, 21.5, 16.5, p=2.4))
@@ -256,13 +271,23 @@ def build_head(panic=False):
     recolor(head, {(x, y) for x, y in ruff if (x, y + 1) not in ruff}, "c", "w")
     recolor(head, {(x, y + 1) for x, y in edge_of(skull) if y >= 38}, "c", "w")
 
-    # Eyes (same stamp twice, so the light comes from one side) and nose
-    stamp(head, 18, 21, EYE_PANIC if panic else EYE)
-    stamp(head, 36, 21, EYE_PANIC if panic else EYE)
-    paint(head, {(31, 31), (32, 31)}, "p")
-    paint(head, {(30, 31), (33, 31), (31, 32), (32, 32)}, "P")
+    # Eyes: the same stamp twice, so the light comes from one side; the glare is mirrored
+    if sulk:
+        stamp(head, 18, 25, EYE_SULK)
+        stamp(head, 36, 25, [row[::-1] for row in EYE_SULK])
+    else:
+        stamp(head, 18, 21, EYE_PANIC if face == "panic" else EYE)
+        stamp(head, 36, 21, EYE_PANIC if face == "panic" else EYE)
 
-    if panic:
+    # Nose; the bowed face carries it two rows lower
+    drop = 2 if sulk else 0
+    paint(head, {(31, 31 + drop), (32, 31 + drop)}, "p")
+    paint(head, {(30, 31 + drop), (33, 31 + drop), (31, 32 + drop), (32, 32 + drop)}, "P")
+
+    if sulk:
+        # Corners of the mouth pulled down
+        paint(head, mirror({(31, 36), (30, 36), (29, 37), (28, 38)}), "k")
+    elif face == "panic":
         # Mouth open in an "o", brows pushed up in the middle, one drop of sweat
         paint(head, mirror({(31, 34), (30, 35), (30, 36), (30, 37), (31, 38)}), "k")
         paint(head, mirror({(31, 35), (31, 36), (31, 37)}), "P")
@@ -419,14 +444,14 @@ def rows_of(layer, y0, height):
             for y in range(y0, y0 + height)]
 
 
-def write_header(path, head, body, head_back, body_back, head_panic):
+def write_header(path, head, body, head_back, body_back, head_panic, head_sulk):
     """Writes damdam.h: sizes, slack, palette, and the four layers as char grids.
 
     Args:
         path: output file.
         head, body: front layers from build_head and build_body.
         head_back, body_back: back-view layers; same rows and slack as the front ones.
-        head_panic: the front head with the startled face; same silhouette.
+        head_panic, head_sulk: the front head with the startled and the glaring face.
     """
     pal = ", ".join(f"0x{rgb:06X}" for _, rgb, _ in PALETTE)
     legend = "\n".join(f" *   {i:x} {desc}" for i, (_, _, desc) in enumerate(PALETTE))
@@ -478,6 +503,11 @@ def write_header(path, head, body, head_back, body_back, head_panic):
         "/* The front head, startled: drawn when the kit is tilted past 20 degrees (input.h). */",
         "static const char ART_HEAD_PANIC[ART_HEAD_H][ART_W + 1] = {",
         *[f'    "{r}",' for r in rows_of(head_panic, 0, HEAD_H)],
+        "};",
+        "",
+        "/* The front head, glaring with folded ears: drawn while the song is stalled or paused. */",
+        "static const char ART_HEAD_SULK[ART_HEAD_H][ART_W + 1] = {",
+        *[f'    "{r}",' for r in rows_of(head_sulk, 0, HEAD_H)],
         "};",
         "",
         "#endif",
@@ -555,7 +585,7 @@ def write_layer_pngs(folder, layers, zooms=(3, 2)):
 
     Args:
         folder: output folder; gets damdam_{head,body}[_back][_x2].png.
-        layers: dict of the five layers; keys starting with head use the head's rows.
+        layers: dict of the layers; keys starting with head use the head's rows.
         zooms: screen pixels per art pixel; 3 is the Dance layout (no suffix), 2 the
             Begin/Ready layout (suffix _x2).
     """
@@ -586,15 +616,16 @@ def main():
 
     layers = {"head": build_head(), "body": build_body(),
               "head_back": build_head_back(), "body_back": build_body_back(),
-              "head_panic": build_head(panic=True)}
+              "head_panic": build_head("panic"), "head_sulk": build_head("sulk")}
     out = pathlib.Path(__file__).with_name("damdam.h")
     write_header(out, **layers)
-    # Preview rows: front, back (Begin), front head on back body (Ready), startled
+    # Preview rows: front, back (Begin), front head on back body (Ready), startled, glaring
     if args.preview:
         write_preview(args.preview, [(layers["head"], layers["body"]),
                                      (layers["head_back"], layers["body_back"]),
                                      (layers["head"], layers["body_back"]),
-                                     (layers["head_panic"], layers["body"])])
+                                     (layers["head_panic"], layers["body"]),
+                                     (layers["head_sulk"], layers["body"])])
     if args.tilt:
         write_tilt_preview(args.tilt, layers)
     if args.png:
