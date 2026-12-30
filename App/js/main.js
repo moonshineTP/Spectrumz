@@ -7,7 +7,7 @@
  */
 
 import { decodeMono, toS16, detectTempo, beatGrid, bassAccents, tempoOfMarks } from './convert.js';
-import { refuseReference, truthUrls } from './check.js';
+import { refuseReference, truthUrls, parseBeats, fMeasure, F_TARGET, TOLERANCE_S } from './check.js';
 import { estimateMeter } from './meter.js';
 import { SAMPLE_RATE, buildSpz, parseSpz, toWav, beatsText } from './spz.js';
 import { STATE, songStill } from './link.js';
@@ -21,7 +21,6 @@ import { BUILT_IN, metronomeSong } from './metronome.js';
 import { SCENE, sceneRingQ16 } from './scene.js';
 import { LcdMirror, SceneClock } from './lcd.js';
 import { songTag } from './songtag.js';
-import { parseBeats, fMeasure, F_TARGET, TOLERANCE_S } from './check.js';
 
 const $ = (id) => document.getElementById(id);
 const STATE_VI = ['chờ', 'nạp đệm', 'đang phát', 'xong', 'tạm dừng'];
