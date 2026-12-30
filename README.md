@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/spectrumz-hero.svg" alt="Spectrumz: Máy phát nhạc nhúng có chú mèo Dam Dam nhảy theo nhịp" width="100%"/>
+  <img src="Docs/assets/spectrumz-hero.svg" alt="Spectrumz: Máy phát nhạc nhúng có chú mèo Dam Dam nhảy theo nhịp" width="100%"/>
 </p>
 
 <p align="center">
@@ -48,7 +48,7 @@ Minh họa một ô nhịp **Hào Hứng** với `M = 4`, 3 Flip mỗi nhịp v�
 App và Board đi qua năm Scene theo một bài nhạc: số `1` đến `5` là đường chính, chữ `A` đến `G` là các nhánh rẽ.
 
 <p align="center">
-  <img src="docs/assets/spectrumz-scene-flow.svg" alt="Sơ đồ kịch bản: App và Board chuyển qua các Scene Begin, Ready, Loading, Dance, Outro và trao đổi bản tin qua cáp USB" width="100%"/>
+  <img src="Docs/assets/spectrumz-scene-flow.svg" alt="Sơ đồ kịch bản: App và Board chuyển qua các Scene Begin, Ready, Loading, Dance, Outro và trao đổi bản tin qua cáp USB" width="100%"/>
 </p>
 
 Hình này vẽ trước khi kit có Scene Outro. Từ PR #3, kit cũng đi qua đoạn mèo ngủ và màn Loading cuối bài, giống App.
@@ -105,7 +105,7 @@ bash Report/build.sh
 ## SƠ ĐỒ SCHEMATIC
 
 <p align="left">
-  <img src="docs/assets/spectrumz-schematic.svg" alt="Sơ đồ đấu nối kit STM32F429I-DISC1, mạch khuếch đại và loa thụ động" width="838"/>
+  <img src="Docs/assets/spectrumz-schematic.svg" alt="Sơ đồ đấu nối kit STM32F429I-DISC1, mạch khuếch đại và loa thụ động" width="838"/>
 </p>
 
 Tín hiệu âm thanh lấy ở chân `P2-21` (`PA5`). Chân `P2-22` ngay cạnh là `PA4`, đường VSYNC của LCD, nên phải đếm chân trước khi cắm. Nguồn `5 V` ở `P1-1` và `P1-2`; mass ở `P1-63`, `P1-64`, `P2-11`, `P2-29` và `P2-63` theo UM1670 Rev 6, Bảng 7; thêm `P2-64` theo sơ đồ MB1075 Rev E-01, trang 2.
@@ -157,13 +157,13 @@ flowchart LR
   | **App** | Chrome, GitHub Pages | Giải mã, tìm nhịp, tạo `.spz`, truyền theo Credit, Board ảo và chấm F-measure | `App/` |
   | **Lõi C11 dùng chung** | Board, Host SDL2, bộ test | Năm mô-đun `link`, `player`, `beat`, `show`, `scene` viết bằng C11 thuần không gọi HAL | `Src/core/` |
   | **Tài nguyên pixel** | Sinh khi biên dịch | `make_damdam.py` sinh tệp `damdam.h` cùng ảnh PNG đầu và thân cho TouchGFX | `Src/art/` |
-  | **Firmware Board** | STM32F429I-DISC1 | Mẫu TouchGFX Rev E bổ sung ngoại vi CubeMX gồm USART1/DAC DMA, TIM6/7 và FreeRTOS | `Src/port/board/` |
+  | **Firmware Board** | STM32F429I-DISC1 | Project CubeMX, dựng và nạp bằng STM32CubeIDE: HAL cho USART1, DAC, DMA, TIM3/7 và nút `USER`; BSP của ST cho LCD và Gyro. TouchGFX và FreeRTOS chưa ghép ([hướng dẫn](Src/port/board/README.md)) | `Src/port/board/` |
   | **Xem trước và mô phỏng** | Host SDL2 và Renode | Kiểm thử hiển thị và mô phỏng tệp ELF độc lập với phần cứng | `Src/port/pc/`, `Sim/` |
 
 - **Ngân sách tài nguyên trên STM32F429I-DISC1:**
   - **Băng thông Link:** Thông lượng hữu ích `91.6 KB/s` so với dòng PCM `44.1 KB/s` tạo hệ số dư **2.08×**; đệm `64 KB` nạp đầy sau `0.72 s` và chịu gián đoạn tạm thời từ trình duyệt tới `1.49 s`.
   - **Bộ nhớ RAM:** Playout buffer `64 KB` nằm trọn trong vùng **CCM** địa chỉ `0x10000000` do chỉ CPU truy cập; đệm DMA và ngăn xếp FreeRTOS nằm trong `192 KB` SRAM chính và đo từ tệp `.map` khi dựng firmware; TouchGFX dùng `300 KB` đệm đôi RGB565 chiếm dưới `4%` dung lượng `8 MB` SDRAM.
-  - **Giao thức khung:** Mỗi khung gồm byte mở `0xA5`, `TYPE`, `LEN ≤ 1024`, dữ liệu tải và `CRC-16/CCITT-FALSE`. Chiều đi gồm `HELLO 0x01`, `START 0x02`, `BEATS 0x03`, `PCM 0x04` và `STOP 0x05`; chiều về gồm `HELLO_ACK 0x81`, `STATUS 0x82` mỗi `20 ms` và `LOG 0x83`. Chi tiết đặc tả tại [docs/protocol.md](docs/protocol.md), bảng thuật ngữ tại [CONTEXT.md](CONTEXT.md) và các quyết định kiến trúc tại [docs/adr/](docs/adr/).
+  - **Giao thức khung:** Mỗi khung gồm byte mở `0xA5`, `TYPE`, `LEN ≤ 1024`, dữ liệu tải và `CRC-16/CCITT-FALSE`. Chiều đi gồm `HELLO 0x01`, `START 0x02`, `BEATS 0x03`, `PCM 0x04` và `STOP 0x05`; chiều về gồm `HELLO_ACK 0x81`, `STATUS 0x82` mỗi `20 ms` và `LOG 0x83`. Chi tiết đặc tả tại [Docs/protocol.md](Docs/protocol.md), bảng thuật ngữ tại [CONTEXT.md](CONTEXT.md) và các quyết định kiến trúc tại [Docs/adr/](Docs/adr/).
 
 ---
 
@@ -242,4 +242,4 @@ void show_shadow(const show_rig_t *rig, int16_t *cx, int16_t *cy, int16_t *rx, i
 
 | Begin: chờ kết nối | Ready: đã kết nối | Hole: nạp đệm 3 s | Dance: nhảy theo nhịp |
 |:---:|:---:|:---:|:---:|
-| ![Begin](docs/scenes/s1_begin_first_z.png) | ![Ready](docs/scenes/s3_ready.png) | ![Hole](docs/scenes/s5_hole_loading.png) | ![Dance](docs/scenes/s7_dance.png) |
+| ![Begin](Docs/scenes/s1_begin_first_z.png) | ![Ready](Docs/scenes/s3_ready.png) | ![Hole](Docs/scenes/s5_hole_loading.png) | ![Dance](Docs/scenes/s7_dance.png) |

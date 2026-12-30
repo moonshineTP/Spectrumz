@@ -39,7 +39,7 @@ python scripts/make_samples.py convert
 | 5/4 | 108 (3+2) | 5 | 108 | 0.994 |
 | 7/8 | 168 (2+2+3) | 7 | 168 | 0.992 |
 
-Since 30-12-2026 Dam Dam has a Dance for every Meter from 2 to 7 (`docs/scenes.md`, "Dance path"): five Nodes for 5/4, seven for 7/8.
+Since 30-12-2026 Dam Dam has a Dance for every Meter from 2 to 7 (`Docs/scenes.md`, "Dance path"): five Nodes for 5/4, seven for 7/8.
 Odd meters are rare but above the 1% bar for 5/4: the Echo Nest `time_signature = 5` value
 covers 1,826 of 114,000 tracks (1.60%) in the [Spotify Tracks dataset](https://huggingface.co/datasets/maharshipandya/spotify-tracks-dataset)
 and 594 of 41,099 tracks (1.45%) in the [2010s Spotify set](https://fxjollois.github.io/donnees/spotify_dataset.csv).

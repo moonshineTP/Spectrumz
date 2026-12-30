@@ -27,7 +27,7 @@ Hai nửa chia việc theo một luật dễ nhớ: **việc nào phải xong đ
 
 | Tài liệu | Dài | Khi nào đọc |
 |---|---|---|
-| [`ledger/ledger.md`](ledger/ledger.md) (bản PDF: `ledger/ledger.pdf`) | 1 trang | **Đọc đầu tiên** nếu sắp vấn đáp: đường dẫn, số liệu, câu hỏi khó kèm trả lời |
+| [`ledger/ledger.md`](ledger/ledger.md) (bản PDF: `ledger/ledger.pdf`) | 2 trang | **Đọc đầu tiên** nếu sắp vấn đáp: đường dẫn, số liệu, câu hỏi khó kèm trả lời |
 | [`work-package/work-package.pdf`](work-package/work-package.pdf) | 2 trang | Phân rã 4 Use Case thành 16 gói công việc, trần ngân sách tối giản và phân vai trả lời vấn đáp |
 | [`report/report.pdf`](report/report.pdf) | 4 trang | Muốn hiểu cả hệ thống trong 10 phút; trang cuối chính là sổ tra cứu |
 | [`spec/spec.pdf`](spec/spec.pdf) | 12 trang | Cần lý do và công thức đầy đủ, đi theo đúng thứ tự lý thuyết, phân tích, thiết kế, hiện thực, kiểm thử, triển khai |
@@ -40,7 +40,7 @@ Hai nửa chia việc theo một luật dễ nhớ: **việc nào phải xong đ
 4. **Pha nhịp và Flip.** Board biết mẫu nào đang ra loa, so với Beat map để biết mình đang ở đâu trong nhịp (từ 0 tới 1), rồi đổi khung hình mèo ít nhất 6 lần mỗi giây, lần đầu đúng đầu nhịp. Mọi phép tính dùng số nguyên, nên Board, bản giả lập trên máy tính và App vẽ ra đúng cùng một khung.
 5. **Một lõi, ba nơi chạy.** Logic nằm trong `Src/core/` bằng C thuần. Board, bản xem trước trên máy tính và bộ test cùng dùng lõi này. App có bản JavaScript sao chép lõi, và một bài test buộc hai bản ra cùng kết quả.
 
-Mỗi thuật ngữ viết hoa ở trên (App, Board, Link, Beat map, Credit, Flip...) có định nghĩa chính thức trong [`CONTEXT.md`](../CONTEXT.md) ở gốc repo. Lý do của từng lựa chọn lớn nằm trong [`docs/adr/`](../docs/adr/).
+Mỗi thuật ngữ viết hoa ở trên (App, Board, Link, Beat map, Credit, Flip...) có định nghĩa chính thức trong [`CONTEXT.md`](../CONTEXT.md) ở gốc repo. Lý do của từng lựa chọn lớn nằm trong [`Docs/adr/`](../Docs/adr/).
 
 ## Muốn xem tận mắt
 
@@ -64,12 +64,13 @@ Mỗi tài liệu là LaTeX, dùng chung kiểu trình bày trong `common/`:
 | File | Vai trò |
 |---|---|
 | `common/style.tex` | màu, bảng, hộp, nhãn `[chưa kiểm chứng]` |
-| `common/team.tex` | tên nhóm, thành viên, giảng viên: **điền một lần, cả ba tài liệu đổi theo** |
+| `common/team.tex` | tên nhóm, thành viên, giảng viên: **điền một lần, mọi tài liệu đổi theo** |
 | `common/refs.tex` | danh mục nguồn chung; mỗi tài liệu chỉ in nguồn nó trích |
 | `common/fig-arch.tex` | hình kiến trúc, dùng ở đặc tả và báo cáo |
-| `ledger/ledger-body.tex` | nội dung sổ tra cứu, dùng ở `ledger.tex` và trang cuối báo cáo |
+| `ledger/ledger-body.tex` | trang 1 của sổ tra cứu, dùng ở `ledger.tex` và trang cuối báo cáo |
+| `ledger/ledger-ide.tex` | trang 2: mở, dựng và nạp bằng CubeMX, CubeIDE, TouchGFX; chỉ có trong sổ |
 
-Dựng cả ba PDF và kiểm giới hạn trang (12, 4, 1) bằng một lệnh, từ gốc repo:
+Dựng cả năm PDF và kiểm giới hạn trang (tiền khả thi 6, đặc tả 12, báo cáo 4, sổ tra cứu 2, gói công việc 2) bằng một lệnh, từ gốc repo:
 
 ```powershell
 bash Report/build.sh

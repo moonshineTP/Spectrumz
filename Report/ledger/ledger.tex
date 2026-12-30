@@ -1,5 +1,6 @@
-% Spectrumz: sổ tra cứu vấn đáp, một trang. Dựng từ thư mục này: latexmk -pdf -outdir=build ledger.tex
-% Nội dung nằm ở ledger-body.tex, dùng chung với trang cuối của báo cáo; bản Markdown là ledger.md.
+% Spectrumz: sổ tra cứu vấn đáp, hai trang. Dựng từ thư mục này: latexmk -pdf -outdir=build ledger.tex
+% Trang 1 là ledger-body.tex, dùng chung với trang cuối của báo cáo; trang 2 là ledger-ide.tex, chỉ có ở đây.
+% Bản Markdown của cả hai là ledger.md.
 \documentclass[a4paper,10pt]{article}
 \input{../common/style}
 \input{../common/team}
@@ -8,4 +9,6 @@
 \pagestyle{empty}
 \begin{document}
 \input{ledger-body}
+\newpage
+\input{ledger-ide}
 \end{document}
