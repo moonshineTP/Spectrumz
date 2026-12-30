@@ -279,7 +279,6 @@ export function roundDiv(n, d) {
 const COL_X = Array.from({ length: ART_W + 1 }, (_, c) => SHOW_W / 2 + roundDiv((c - ART_W / 2) * CAT_NUM, CAT_DEN));
 /** Screen y where canvas row r of the cat begins at rest (cat_y), r = 0..ART_H; the feet end on the ground. */
 const ROW_Y = Array.from({ length: ART_H + 1 }, (_, r) => GROUND_Y + roundDiv((r - ART_H) * CAT_NUM, CAT_DEN));
-export const CAT_GRID = Object.freeze({ COL_X, ROW_Y });
 
 /**
  * A rig in screen pixels of the drawn cat, from pixels at ZOOM (on_screen): the body rounds to

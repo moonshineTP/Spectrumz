@@ -11,7 +11,6 @@ import { showRig, ZOOM, THEME } from './show.js';
 
 /** scene_t */
 export const SCENE = Object.freeze({ BEGIN: 0, READY: 1, HOLE: 2, DANCE: 3, OUTRO: 4 });
-export const SCENE_NAME = ['Begin', 'Ready', 'Hole', 'Dance', 'Outro'];
 
 /** The SCENE_* constants of scene.h, without the prefix; the "consts" vector line locks them. */
 export const SCENE_K = Object.freeze({

@@ -12,7 +12,6 @@ export const SYNC = 0xa5;          // first byte of every frame
 export const MAX_PAYLOAD = 1024;   // largest payload a frame may carry
 export const OVERHEAD = 6;         // SYNC + TYPE + LEN(2) + CRC(2)
 export const BAUD = 921600;        // ST-LINK virtual COM port, 8N1 (ADR 0004)
-export const BEATS_PER_FRAME = 256; // Beat marks per BEATS frame
 export const START_BYTES = 20;     // START without a Song tag: file bytes 4..23
 export const ST_VENDOR_ID = 0x0483; // STMicroelectronics USB vendor ID, for Connect
 
