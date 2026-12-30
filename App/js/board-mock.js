@@ -207,12 +207,19 @@ export class MockBoard {
     this.log(paused ? 'USER: paused' : 'USER: resumed');
   }
 
-  /** Forgets everything a restarted firmware forgets, and shows Begin. */
-  restart() {
+  /** Silences the DAC and clears the stream counters. */
+  stopStream() {
     this.dac.arm(0);
     this.state = STATE.IDLE;
+    this.total = 0;
+    this.received = 0;
+  }
+
+  /** Forgets everything a restarted firmware forgets, and shows Begin. */
+  restart() {
+    this.stopStream();
     this.scene = 'begin';
-    this.total = this.received = this.turned = 0;
+    this.turned = 0;
     this.tag = '';
     this.marks = [];
     this.doneLogged = false;
@@ -283,10 +290,7 @@ export class MockBoard {
       }
       // Stop: silence and go idle
       case MSG.STOP:
-        this.dac.arm(0);
-        this.state = STATE.IDLE;
-        this.total = 0;
-        this.received = 0;
+        this.stopStream();
         this.tag = '';
         this.log('STOP');
         return;
@@ -313,10 +317,7 @@ export class MockBoard {
     // A silent App: drop any stream and show Begin, but play out what is buffered first
     const silent = performance.now() - this.lastRxAt >= this.silentMs;
     if (silent && this.scene !== 'begin' && (this.state !== STATE.PLAYING || this.received <= r.rd)) {
-      this.dac.arm(0);
-      this.state = STATE.IDLE;
-      this.total = 0;
-      this.received = 0;
+      this.stopStream();
       this.scene = 'begin';
       this.log('Link silent: Begin');
     }
