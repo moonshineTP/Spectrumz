@@ -141,7 +141,7 @@ test('the Outro: its ring at every ms, and the stage after the music pixel for p
     assert.equal(frameHash(fb), fnv, `M=${meter} t=${t}`);
     frames.add(fnv);
   }
-  // Front, and three heights of the nod, for no dots and for 2 to 7 dots
+  // Front, and three heights of the nod, for 2 to 7 dots (an unknown Meter keeps two, as 2/4 does)
   assert.ok(tagged.after.length === 64 && frames.size >= 7 * 4, `${frames.size} different frames`);
 });
 

@@ -198,7 +198,7 @@ static void test_path(void)
     }
 }
 
-/** @brief A Meter without a Dance of its own is an unknown one, in every frame: no dots, no Downbeat. */
+/** @brief A Meter without a Dance of its own is an unknown one, in every frame: two dots, no Downbeat. */
 static void test_unknown_meters(void)
 {
     static show_fb_t want, fb;
@@ -218,26 +218,45 @@ static void test_unknown_meters(void)
             }
 }
 
-/** @brief One dot per beat, all inside the footer box, for every Meter. */
+/**
+ * @brief One dot per Node, all inside the footer box, for every Meter and beat: M dots, or two for
+ *        an unknown Meter. The one lit dot is the Node the cat stands on at that beat, red only on
+ *        a known Downbeat (user, 30-12-2026).
+ */
 static void test_dots(void)
 {
     static show_fb_t fb;
-    for (int m = 0; m <= 8; ++m) {
-        beat_pos_t p = in_bar(1, 0, 3, m);
-        show_t s = {0};
-        show_update(&s, fb, &p, (uint8_t)m);
-        /* Runs of dot colour along the dots' middle row, y 298. */
-        int dots = 0, lit = 0;
-        for (int x = 0; x < SHOW_W; ++x) {
-            const uint8_t c = fb[298][x], was = x ? fb[298][x - 1] : THEME_MOCHA;
-            const bool dot = c == THEME_STONE || c == THEME_SNOW || c == THEME_HOLLY;
-            dots += dot && c != was && !(was == THEME_STONE || was == THEME_SNOW || was == THEME_HOLLY);
-            lit += c == THEME_SNOW && was != THEME_SNOW;
-            CHECK(!dot || (x >= 62 && x < 178));
+    for (int m = 0; m <= 8; ++m)
+        for (int32_t count = -2; count < 9; ++count) {
+            const bool known = m >= 2 && m <= 7;
+            const int nodes = known ? m : 2, node = known ? (count % m + m) % m : (count % 2 + 2) % 2;
+            beat_pos_t p = in_bar(count, 0, 3, m);
+            show_t s = {0};
+            show_update(&s, fb, &p, (uint8_t)m);
+            /* Runs of dot colour along the dots' middle row, y 298: count them and note the lit one. */
+            int dots = 0, lit = 0, at = -1;
+            uint8_t colour = 0;
+            for (int x = 0; x < SHOW_W; ++x) {
+                const uint8_t c = fb[298][x], was = x ? fb[298][x - 1] : THEME_MOCHA;
+                const bool dot = c == THEME_STONE || c == THEME_SNOW || c == THEME_HOLLY;
+                const bool was_dot = was == THEME_STONE || was == THEME_SNOW || was == THEME_HOLLY;
+                CHECK(!dot || (x >= 62 && x < 178));
+                if (!dot || was_dot)
+                    continue;
+                /* The first column of a dot: count it, and note it when it is lit. */
+                if (c != THEME_STONE) {
+                    ++lit;
+                    at = dots;
+                    colour = c;
+                }
+                ++dots;
+            }
+            CHECK(dots == nodes && lit == 1 && at == node);
+            CHECK(colour == (known && node == 0 ? THEME_HOLLY : THEME_SNOW));
+            /* At Flip 0 the cat stands on that same Node: the dots and the pose agree. */
+            const show_rig_t r = show_rig(&p, (uint8_t)m);
+            CHECK(is_node(&r, known ? m : 0, node));
         }
-        const bool known = m >= 2 && m <= 7;
-        CHECK(dots == (known ? m : 0) && lit == known);
-    }
 }
 
 /** @brief Screen edge of canvas column c, or of canvas row r, of the resting cat at 2.7 px per art px. */

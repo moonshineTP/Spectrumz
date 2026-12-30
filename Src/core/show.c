@@ -156,6 +156,18 @@ static uint8_t known_meter(uint8_t meter)
     return meter >= METER_MIN && meter <= METER_MAX ? meter : 0;
 }
 
+/** @brief How many Nodes the Dance of a known Meter (or 0) has: one per beat, or the two an unknown Meter takes in turn. */
+static uint32_t node_count(uint8_t meter)
+{
+    return meter ? meter : 2u;
+}
+
+/** @brief The Node this beat dances to: its place in the bar, or without a Meter the parity of its count. */
+static uint32_t node_of(const beat_pos_t *p, uint8_t meter)
+{
+    return meter ? p->bar_beat % meter : (uint32_t)p->count & 1u;
+}
+
 /**
  * @brief One coordinate on the way from Node value b to c, t / 1024 of the beat later.
  *
@@ -180,7 +192,7 @@ show_rig_t show_rig(const beat_pos_t *p, uint8_t meter)
         return r;
     /* The Nodes around this beat, in the closed bar. Without a Meter two Nodes take turns. */
     meter = known_meter(meter);
-    const uint32_t m = meter ? meter : 2, b = meter ? p->bar_beat % m : (uint32_t)p->count & 1u;
+    const uint32_t m = node_count(meter), b = node_of(p, meter);
     const node_t *n = NODES[meter];
     const node_t *n0 = &n[(b + m - 1) % m], *n1 = &n[b], *n2 = &n[(b + 1) % m], *n3 = &n[(b + 2) % m];
     /* Sample at the Flip's own phase j/k, so every target draws the same frame. */
@@ -429,14 +441,17 @@ static void draw_notes(show_fb_t fb, const show_note_t notes[SHOW_NOTES])
                     fill_rect(fb, notes[i].x + c * SHOW_NOTE_ZOOM, notes[i].y + r, SHOW_NOTE_ZOOM, 1, notes[i].slot);
 }
 
-/** @brief Draws one dot per beat of the bar; the lit dot is the current beat, red on the Downbeat. */
+/**
+ * @brief Draws one dot per Node of the Dance (meter is known or 0); the lit dot is lit's Node, red
+ *        only on a known Downbeat.
+ */
 static void draw_bar(show_fb_t fb, int lit, uint8_t meter)
 {
     /* Dots centred in the footer; a long bar draws them closer together. */
-    const int pitch = meter > 5 ? DOT_PITCH_LONG : DOT_PITCH;
-    for (int b = 0; b < meter; ++b) {
-        int cx = SHOW_W / 2 + (2 * b - (meter - 1)) * pitch / 2;
-        disc(fb, cx, DOTS_Y, DOT_R, b != lit ? DOT_OFF : b == 0 ? DOT_DOWN : DOT_ON);
+    const int n = (int)node_count(meter), pitch = n > 5 ? DOT_PITCH_LONG : DOT_PITCH;
+    for (int b = 0; b < n; ++b) {
+        int cx = SHOW_W / 2 + (2 * b - (n - 1)) * pitch / 2;
+        disc(fb, cx, DOTS_Y, DOT_R, b != lit ? DOT_OFF : b == 0 && meter ? DOT_DOWN : DOT_ON);
     }
 }
 
@@ -496,7 +511,7 @@ bool show_update_in(show_t *s, show_fb_t fb, const beat_pos_t *p, uint8_t meter,
     }
 
     /* Background, the glow line on the footer, the shadow, the notes over it, the dancing cat
-     * in front of them, then the bar dots (only with a known Meter) and the Flips. */
+     * in front of them, then one dot per Node (two for an unknown Meter) and the Flips. */
     show_rig_t rig = show_rig(p, meter);
     if (now.stall)
         fall_rig(&rig, now.stall);
@@ -521,8 +536,8 @@ bool show_update_in(show_t *s, show_fb_t fb, const beat_pos_t *p, uint8_t meter,
     if (!glare)
         draw_notes(fb, notes);
     draw_cat(fb, &px, ART_BODY, glare ? ART_HEAD_SULK : now.panic ? ART_HEAD_PANIC : ART_HEAD);
-    if (meter)
-        draw_bar(fb, valid ? p->bar_beat : -1, meter);
+    /* The lit dot is the Node the cat dances to, so the dots and the pose cannot disagree. */
+    draw_bar(fb, valid ? (int)node_of(p, meter) : -1, meter);
     draw_flips(fb, valid ? p->flip : 0, valid ? p->flips : 0);
     return true;
 }

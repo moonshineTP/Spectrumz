@@ -54,6 +54,27 @@ export function knownMeter(meter) {
 }
 
 /**
+ * How many Nodes the Dance of a known Meter (or 0) has (node_count): one per beat, or the two an
+ * unknown Meter takes in turn.
+ * @param {number} meter M or 0, already through knownMeter
+ * @returns {number} Nodes, also the footer's dots
+ */
+export function nodeCount(meter) {
+  return meter || 2;
+}
+
+/**
+ * The Node this beat dances to (node_of): its place in the bar, or without a Meter the parity of
+ * its count. The rig and the lit dot both take it, so they cannot disagree.
+ * @param {{barBeat: number, count: number}} p Beat position
+ * @param {number} meter M or 0, already through knownMeter
+ * @returns {number} Node index
+ */
+export function nodeOf(p, meter) {
+  return meter ? p.barBeat % meter : p.count & 1;
+}
+
+/**
  * The Dance's name for a Meter, as the page shows it.
  * @param {number} meter M or 0
  * @returns {string} name
@@ -120,7 +141,7 @@ export function showRig(p, meter) {
   // Outside the Beat map the cat stands still
   if (!p) return r;
   // The Nodes around this beat; without a Meter two Nodes take turns by the beat count's parity
-  const k = knownMeter(meter), m = k || 2, b = k ? p.barBeat % m : p.count & 1;
+  const k = knownMeter(meter), m = nodeCount(k), b = nodeOf(p, k);
   const n = NODES[k], n0 = n[(b + m - 1) % m], n1 = n[b], n2 = n[(b + 1) % m], n3 = n[(b + 2) % m];
   // Sample at the Flip's own phase j/k, in 1/1024 of the beat, so every target draws the same frame
   const phi = p.flips ? Math.floor((p.flip * 65536) / p.flips) : 0, t = phi >> 6;
@@ -564,8 +585,8 @@ export function rasterize(fb, art, p, meter, input = null) {
   // The glaring face of a stall, else the startled one, replaces the calm one in the same rows;
   // an older header without them keeps the calm one
   drawCat(fb, a, px, sulk && a.headSulk ? a.headSulk : now.panic && a.headPanic ? a.headPanic : a.head);
-  // Bar dots (only with a known Meter): the lit dot is this beat, red on the Downbeat
-  barDots(fb, meter, p ? p.barBeat : -1);
+  // One dot per Node: the lit dot is the Node the cat dances to, red only on a known Downbeat
+  barDots(fb, meter, p ? nodeOf(p, meter) : -1);
   // Flip segments: k of them, 0..j lit
   if (p && p.flips) {
     const n = Math.min(p.flips, SEG_MAX);
@@ -576,16 +597,16 @@ export function rasterize(fb, art, p, meter, input = null) {
 }
 
 /**
- * One dot per beat of the bar, in the footer.
+ * One dot per Node of the Dance, in the footer (draw_bar): M dots, or two for an unknown Meter.
  * @param {Uint8Array} fb framebuffer
- * @param {number} meter M or 0
- * @param {number} lit beat of the bar that is lit, -1 for none
+ * @param {number} meter M or 0, already through knownMeter
+ * @param {number} lit Node that is lit (nodeOf), -1 for none; red only on a known Downbeat
  */
 function barDots(fb, meter, lit) {
-  const pitch = meter > 5 ? DOT_PITCH_LONG : DOT_PITCH; // a long bar draws its dots closer
-  for (let b = 0; b < meter; b++) {
-    const cx = SHOW_W / 2 + Math.trunc(((2 * b - (meter - 1)) * pitch) / 2);
-    disc(fb, cx, DOTS_Y, DOT_R, b !== lit ? DOT_OFF : b === 0 ? DOT_DOWN : DOT_ON);
+  const n = nodeCount(meter), pitch = n > 5 ? DOT_PITCH_LONG : DOT_PITCH; // a long bar draws its dots closer
+  for (let b = 0; b < n; b++) {
+    const cx = SHOW_W / 2 + Math.trunc(((2 * b - (n - 1)) * pitch) / 2);
+    disc(fb, cx, DOTS_Y, DOT_R, b !== lit ? DOT_OFF : b === 0 && meter ? DOT_DOWN : DOT_ON);
   }
 }
 
