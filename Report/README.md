@@ -64,13 +64,13 @@ Mỗi tài liệu là LaTeX, dùng chung kiểu trình bày trong `common/`:
 | File | Vai trò |
 |---|---|
 | `common/style.tex` | màu, bảng, hộp, nhãn `[chưa kiểm chứng]` |
-| `common/team.tex` | tên nhóm, thành viên, giảng viên: **điền một lần, cả ba tài liệu đổi theo** |
+| `common/team.tex` | tên nhóm, thành viên, giảng viên: **điền một lần, mọi tài liệu đổi theo** |
 | `common/refs.tex` | danh mục nguồn chung; mỗi tài liệu chỉ in nguồn nó trích |
 | `common/fig-arch.tex` | hình kiến trúc, dùng ở đặc tả và báo cáo |
 | `ledger/ledger-body.tex` | trang 1 của sổ tra cứu, dùng ở `ledger.tex` và trang cuối báo cáo |
 | `ledger/ledger-ide.tex` | trang 2: mở, dựng và nạp bằng CubeMX, CubeIDE, TouchGFX; chỉ có trong sổ |
 
-Dựng cả ba PDF và kiểm giới hạn trang (12, 4, 1) bằng một lệnh, từ gốc repo:
+Dựng cả năm PDF và kiểm giới hạn trang (tiền khả thi 6, đặc tả 12, báo cáo 4, sổ tra cứu 2, gói công việc 2) bằng một lệnh, từ gốc repo:
 
 ```powershell
 bash Report/build.sh

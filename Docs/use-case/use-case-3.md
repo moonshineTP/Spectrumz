@@ -31,15 +31,15 @@ flowchart LR
 | WP | Scope | Ready Artifacts | Pending Implementation & Hard Gates |
 |---|---|---|---|
 | `WP3.1` | Analog output & Speaker chain | Final no-RTC wiring diagram: `Docs/assets/spectrumz-schematic.svg` (`.drawio` source) | **Amplifier and speaker not fixed yet** (`PAM8403` candidate; direct vs. RC filter open). Hard pinout: **`PA5` = `P2-21`** (adjacent `P2-22` is LCD `PA4/VSYNC` — do not bridge). **Power gate (UM1670 Rev 6 §7.4):** total external load on kit `5 V` (`P1-1`/`P1-2`) must stay **`< 100 mA`** at max volume; otherwise cap gain or supply external 5 V and amend `N5`. |
-| `WP3.2` | `USART1` DMA RX/TX + `Playout buffer` + Credit | `Src/core/link.{h,c}` (3 C unit tests pass, compiles cleanly with `arm-none-eabi-gcc -Werror`) | `Src/port/board/` is in PR #7, not yet on `main`. Must implement circular RX DMA feeding `link_feed()`, `64 KB` (`32,768`-sample) CCM ring (`wr - rd <= cap`), `20 ms` `STATUS` frames, and `3 s` liveness fallback (`[[protocol]]`). |
-| `WP3.3` | `TIM7` + `DAC_OUT2` circular DMA (`2H = 512`) + `3 s` startup hold | Reference hold logic verified in `App/js/ring.js` (`66,150` silent samples) | Implement half/full DMA callbacks (`s16 → (s + 0x8000) >> 4`), exact `Play position` formula `n = r - 2H + d` with `d = (2H - NDTR) mod H` read as one consistent pair (retry if a refill came in between), and measure ISR duration via DWT (`< 11.6 ms` half-buffer deadline). |
-| `WP3.4` | LCD, USER button and Gyro in the CubeMX project (`PA0`, `SPI5`) | UC1 BSP reference (`Src/port/metronome/`) | Reuse `scene_machine.c`, `io.c` and `Src/core/`; report `STATUS` state `4` (`paused`) on USER pause; replace the `io.c` stubs (`io_beat` LED and scripted Link). TouchGFX ([[0006-touchgfx-draws-dam-dam]]) comes later, with the Tilt shear still open. |
+| `WP3.2` | `USART1` DMA RX/TX + `Playout buffer` + Credit | `Src/core/link.{h,c}` (3 C unit tests pass, compiles cleanly with `arm-none-eabi-gcc -Werror`); `link_uart.c` in `Src/port/board/`: circular RX DMA feeding `link_feed()`, `LOG` frames out | Follows in PR #8: `64 KB` (`32,768`-sample) CCM ring (`wr - rd <= cap`), `20 ms` `STATUS` frames, and `3 s` liveness fallback (`[[protocol]]`). |
+| `WP3.3` | `TIM7` + `DAC_OUT2` circular DMA (`2H = 512`) + `3 s` startup hold | Reference hold logic verified in `App/js/ring.js` (`66,150` silent samples); `DAC_OUT2`, `TIM7` and their DMA set up in `board.ioc` | Implement half/full DMA callbacks (`s16 → (s + 0x8000) >> 4`), exact `Play position` formula `n = r - 2H + d` with `d = (2H - NDTR) mod H` read as one consistent pair (retry if a refill came in between), and measure ISR duration via DWT (`< 11.6 ms` half-buffer deadline). |
+| `WP3.4` | LCD, USER button and Gyro in the CubeMX project (`PA0`, `SPI5`) | All three run in the CubeMX project: `uc1.c`, `io.c` and `scene_draw.c` of `Src/port/metronome/` are linked into it | Reuse `scene_machine.c`, `io.c` and `Src/core/`; report `STATUS` state `4` (`paused`) on USER pause; replace the `io.c` stubs (`io_beat` LED and scripted Link). TouchGFX ([[0006-touchgfx-draws-dam-dam]]) comes later, with the Tilt shear still open. |
 
 ## Handoff Stubs Exposed by UC1 (`Src/port/metronome/io.c`)
 
 UC1 deliberately isolated two UC3 replacement points in `Src/port/metronome/io.{h,c}`:
 1. **Speaker stub (`io_beat`):** currently blinks green `LED3` on Flip `0` of each beat; UC3 replaces the silent metronome with real `TIM7`/`DAC` DMA `Play position`.
-2. **Link stub (`demo.c` script):** currently advances scenes on fixed timers (`6 s / 4 s / 3 s / 12 s`); UC3 replaces it with live `HELLO`, `START`, `BEATS`, `PCM`, `STOP`, and `STATUS` over `USART1` DMA.
+2. **Link stub (`demo.c` script):** currently advances scenes on fixed timers (`6 s / 4 s / 3 s / 12 s / 3.6 s`); UC3 replaces it with live `HELLO`, `START`, `BEATS`, `PCM`, `STOP`, and `STATUS` over `USART1` DMA.
 
 ## Related Docs
 
