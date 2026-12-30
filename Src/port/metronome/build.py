@@ -1,10 +1,12 @@
-"""Build the UC1 metronome demo, or test its logic on the PC.
+"""Build the kit's firmware, or test the logic of its demo on the PC.
 
 Usage:
-    python build.py --ide <STM32CubeIDE folder>
+    python build.py --ide <STM32CubeIDE folder>          the demo, which runs without an App
+    python build.py --ide <STM32CubeIDE folder> --live   the product, directed by the App
     python build.py --test
 
 Options for the firmware; each adds its name to metronome:
+    --live        the App directs the stage over the Link, as in the CubeIDE project
     --measure     the 60, 120 and 180 BPM songs of the Flip measurement (criterion N4)
     --hold-dance  stay in the Dance, one song after the other, for measuring the inputs
     --stub-gyro   take the turn rate from io_stub_rate_mdps in RAM instead of the sensor
@@ -26,11 +28,12 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 SRC = HERE.parents[1]  # Src/
 OUT = HERE / "build"
+DEMO = "STAGE_DEMO"  # every build but --live: the script of demo.c directs the stage
 OPTIONS = {"measure": "DEMO_MEASURE", "hold_dance": "DEMO_HOLD_DANCE", "stub_gyro": "IO_STUB_GYRO_RATE"}
 CPU = ["-mcpu=cortex-m4", "-mthumb", "-mfpu=fpv4-sp-d16", "-mfloat-abi=hard"]
 WARN = ["-Wall", "-Wextra"]
 BOARD = HERE.parent / "board"  # the CubeMX project
-EDITED = {"main.c", "stm32f4xx_it.c", "link_uart.c"}  # files in Core/Src with code of ours
+EDITED = {"main.c", "stm32f4xx_it.c", "link_uart.c", "audio_out.c", "board_port.c"}  # files in Core/Src with code of ours
 
 
 def run(cmd: list) -> subprocess.CompletedProcess:
@@ -66,7 +69,7 @@ def find_gcc(ide: Path) -> Path:
     return found[-1]
 
 
-def firmware(ide: Path, options: list) -> int:
+def firmware(ide: Path, options: list, live: bool) -> int:
     """Compiles, links and converts the firmware; prints its size and where demo_stats lies."""
     hal, bsp = BOARD / "Drivers/STM32F4xx_HAL_Driver", BOARD / "Drivers/BSP"
     bindir = find_gcc(ide)
@@ -74,8 +77,9 @@ def firmware(ide: Path, options: list) -> int:
 
     core = sorted((BOARD / "Core/Src").glob("*.c"))
     ours = [f for f in core if f.name in EDITED]
-    ours += [HERE / f for f in ("uc1.c", "demo.c", "scene_machine.c", "scene_draw.c", "io.c")]
-    ours += [SRC / "core" / f for f in ("beat.c", "show.c", "scene.c", "input.c", "link.c")]
+    ours += [HERE / f for f in ("uc1.c", "stage_live.c", "stage_demo.c", "demo.c", "scene_machine.c",
+                              "scene_draw.c", "io.c")]
+    ours += [SRC / "core" / f for f in ("beat.c", "show.c", "scene.c", "input.c", "link.c", "board.c")]
     theirs = [f for f in core if f.name not in EDITED]
     theirs += [BOARD / "Core/Startup/startup_stm32f429zitx.s", *sorted((hal / "Src").glob("*.c")), *sorted(bsp.rglob("*.c"))]
     include = [HERE, SRC, SRC / "core", BOARD / "Core/Inc", hal / "Inc",
@@ -85,8 +89,8 @@ def firmware(ide: Path, options: list) -> int:
                    "-DUSE_HAL_DRIVER", "-DSTM32F429xx",
                    # REVD: the BSP then looks for both gyroscopes, L3GD20 and I3G4250D.
                    "-DUSE_STM32F429I_DISCOVERY_REVD"]
-    own_flags = [f"-D{OPTIONS[o]}" for o in options]
-    name = "_".join(["metronome", *options])
+    own_flags = [f"-D{OPTIONS[o]}" for o in options] + ([] if live else [f"-D{DEMO}"])
+    name = "_".join(["metronome", *(["live"] if live else []), *options])
     # ST's folders as system headers, so -Werror judges only our own code.
     flags += [f"-I{p}" for p in include[:4]] + [a for p in include[4:] for a in ("-isystem", str(p))]
     # ST's objects are kept between builds; the stamp drops them when the compiler, the flags or
@@ -139,6 +143,7 @@ def main() -> int:
     """Reads the arguments and picks the PC test or the firmware."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--test", action="store_true", help="test the logic on the PC instead")
+    ap.add_argument("--live", action="store_true", help="the App directs the stage")
     ap.add_argument("--measure", action="store_true", help="60, 120 and 180 BPM songs")
     ap.add_argument("--hold-dance", action="store_true", help="never leave the Dance")
     ap.add_argument("--stub-gyro", action="store_true", help="turn rate from RAM")
@@ -148,7 +153,9 @@ def main() -> int:
         return test()
     if not a.ide:
         ap.error("give --ide, or set CUBEIDE_DIR")
-    return firmware(Path(a.ide).resolve(), [o for o in OPTIONS if getattr(a, o)])
+    if a.live and (a.measure or a.hold_dance):
+        ap.error("--measure and --hold-dance change the demo's script, which --live leaves out")
+    return firmware(Path(a.ide).resolve(), [o for o in OPTIONS if getattr(a, o)], a.live)
 
 
 if __name__ == "__main__":
