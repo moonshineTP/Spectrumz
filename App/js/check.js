@@ -47,3 +47,36 @@ export function fMeasure(est, ref, tol = TOLERANCE_S) {
   const f = hits ? (2 * precision * recall) / (precision + recall) : 0;
   return { f, precision, recall, hits };
 }
+
+/**
+ * Says why a file cannot serve as the reference of a Beat map.
+ * @param {string} text file contents
+ * @param {Uint32Array} marks the song's Beat marks, sample indices, closing mark included
+ * @param {number} fs sample rate
+ * @returns {string | null} the reason to show, or null when the file can be scored
+ */
+export function refuseReference(text, marks, fs) {
+  const { times, unit } = parseBeats(text, fs);
+  // A lone number is not a beat file
+  if (times.length < 2) return 'Không đọc được mốc phách nào trong file này. Mỗi dòng cần một con số.';
+  // The App's own export holds these marks to the sample, so scoring it proves nothing
+  const own = unit === 'mẫu' && times.length >= marks.length - 1
+    && times.every((t, i) => Math.abs(t * fs - marks[i]) <= 1);
+  return own ? 'Đây là Beat map do chính App xuất ra, không dùng làm đáp án được. Cần mốc phách do người đánh dấu.' : null;
+}
+
+/** Truth of the level 1 samples: in a repo checkout, else on GitHub (Pages ships App/ only). */
+export const TRUTH_DIRS = [
+  '../Samples/L1-metronome/truth/',
+  'https://raw.githubusercontent.com/moonshineTP/Spectrumz/main/Samples/L1-metronome/truth/',
+];
+
+/**
+ * Where the reference of a song may be found, from its file name.
+ * @param {string} name file name of the song
+ * @returns {string[]} URLs to try in order; empty unless the name is a level 1 sample's
+ */
+export function truthUrls(name) {
+  const m = /^(metro-\d-\d-\d+bpm)\.\w+$/.exec(name);
+  return m ? TRUTH_DIRS.map((dir) => `${dir}${m[1]}.beats`) : [];
+}
