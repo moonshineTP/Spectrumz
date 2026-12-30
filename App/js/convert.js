@@ -62,11 +62,12 @@ function asBuffer(mono, rate = SAMPLE_RATE) {
 /**
  * Tempo and first beat from web-audio-beat-detector's guess(), corrected by tempo.js.
  * @param {Float32Array} mono 22,050 Hz samples
+ * @param {(buf: AudioBuffer) => Promise<object>} [guess] stands in for the library in tests
  * @returns {Promise<{bpm: number, tempo: number, offset: number}>} bpm rounded, tempo exact, offset in s
  */
-export async function detectTempo(mono) {
+export async function detectTempo(mono, guess) {
   // Loaded on first use, so the rest of the App works offline
-  const { guess } = await import(DETECTOR_URL);
+  guess ??= (await import(DETECTOR_URL)).guess;
   // The library skips sampleRate/4 - 1 samples after each peak; at 22,050 Hz that is not an
   // integer, so every later read lands between samples and it finds a single peak. Analyse a
   // 44,100 Hz copy instead (each sample twice; its 240 Hz low-pass removes the images), scaled

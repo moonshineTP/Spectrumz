@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { bassOnsets, correctTempo } from '../js/tempo.js';
-import { beatGrid } from '../js/convert.js';
+import { beatGrid, detectTempo } from '../js/convert.js';
 import { fMeasure, parseBeats } from '../js/check.js';
 
 const FS = 22050;
@@ -66,6 +66,32 @@ for (const [stem, tempo, offset] of RIGHT) {
 
 test('a 3 min 3/4 song read at 4/3 of its tempo is corrected too', () => {
   const r = correctTempo({ bpm: 128, tempo: 128, offset: 0.03 }, drum(96, 3, 180), FS);
+  assert.ok(Math.abs(r.tempo - 96) < 0.01, `tempo ${r.tempo}`);
+});
+
+test('detectTempo hands the library answer to the correction', async () => {
+  // Node has no Web Audio, and the stand-in library never reads the buffer
+  globalThis.AudioBuffer = class { copyToChannel() {} };
+  const r = await detectTempo(sample('metro-3-8-150bpm').mono, async () => ({ bpm: 100, tempo: 100, offset: 0.503 }));
+  assert.ok(Math.abs(r.tempo - 150) < 0.01, `tempo ${r.tempo}`);
+});
+
+test('the range ends, 90 and 180 BPM, are still tried', () => {
+  // [true BPM, the library's kind of wrong answer, beats per bar]
+  for (const [bpm, tempo, meter] of [[90, 144, 5], [180, 120, 3]]) {
+    const r = correctTempo({ bpm: tempo, tempo, offset: 0.1 }, drum(bpm, meter, 45), FS);
+    assert.ok(Math.abs(r.tempo - bpm) < 0.01, `true ${bpm}: tempo ${r.tempo}`);
+  }
+});
+
+test('loud ticks between the beats do not count: only the bass does', () => {
+  const song = drum(96, 3, 45);
+  // A 1,500 Hz tick halfway between each two beats
+  for (let k = 0; 0.5 + ((k + 0.5) * 60) / 96 < 44; k++) {
+    const at = Math.round((0.5 + ((k + 0.5) * 60) / 96) * FS);
+    for (let i = 0; i < 0.05 * FS; i++) song[at + i] += 0.6 * Math.exp(-i / (0.01 * FS)) * Math.sin((2 * Math.PI * 1500 * i) / FS);
+  }
+  const r = correctTempo({ bpm: 128, tempo: 128, offset: 0.03 }, song, FS);
   assert.ok(Math.abs(r.tempo - 96) < 0.01, `tempo ${r.tempo}`);
 });
 
