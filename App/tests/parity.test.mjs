@@ -12,9 +12,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { BeatLocator } from '../js/beat.js';
-import { showRig, showShadow, knownMeter, NODES, showGlow, showNotes, showIn, showUpdateIn, createShow, parseArt, rasterize, frameHash, paletteOf, THEME, SHOW_K, NOTE_ART, SHOW_W, SHOW_H, ART_W, ART_HEAD_H } from '../js/show.js';
+import { showRig, showShadow, knownMeter, NODES, showGlow, showNotes, showIn, showUpdateIn, createShow, parseArt, rasterize, rasterizeAfter, frameHash, paletteOf, THEME, SHOW_K, NOTE_ART, SHOW_W, SHOW_H, ART_W, ART_HEAD_H } from '../js/show.js';
 import * as input from '../js/input.js';
-import { scenePose, sceneRingQ16, SCENE_K } from '../js/scene.js';
+import { scenePose, sceneRingQ16, sceneOutroRingQ16, SCENE, SCENE_K } from '../js/scene.js';
 import { HOLD_SAMPLES } from '../js/ring.js';
 import { SAMPLE_RATE } from '../js/spz.js';
 
@@ -129,6 +129,20 @@ test('scene_ring_q16 matches at the edges and over a dense grid', () => {
   let h = 0x811c9dc5;
   for (const cap of [65536, 40000, 1]) for (let t = 0; t < 3100; t += 13) for (let b = 0; b < 70000; b += 997) h = fnvI32(h, sceneRingQ16(t, b, cap));
   assert.equal(h, Number(tagged.ringsum[0][0]));
+});
+
+test('the Outro: its ring at every ms, and the stage after the music pixel for pixel', () => {
+  let h = 0x811c9dc5;
+  for (let t = 0; t <= 4000; t++) h = fnvI32(h, sceneOutroRingQ16(t));
+  assert.equal(fnvI32(h, sceneOutroRingQ16(4294967295)), Number(tagged.outroring[0][0]));
+  const fb = new Uint8Array(SHOW_W * SHOW_H), frames = new Set();
+  for (const [meter, back, t, fnv] of tagged.after.map((f) => f.map(Number))) {
+    rasterizeAfter(fb, art, scenePose(SCENE.OUTRO, t).rig, meter, !!back);
+    assert.equal(frameHash(fb), fnv, `M=${meter} t=${t}`);
+    frames.add(fnv);
+  }
+  // Front, and three heights of the nod, for no dots and for 2 to 7 dots
+  assert.ok(tagged.after.length === 64 && frames.size >= 7 * 4, `${frames.size} different frames`);
 });
 
 test('SHOW_K, the note art and the glow line match show.h and show.c', () => {

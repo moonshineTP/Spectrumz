@@ -6,6 +6,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { SONG_WORDS, TAG_MAX, songTag, sanitizeTag } from '../js/songtag.js';
 import { START_BYTES, startPayload, startTag } from '../js/link.js';
 import { BUILT_IN } from '../js/metronome.js';
@@ -56,6 +57,14 @@ test('songTag: every song we show has a word of its own', () => {
   for (const [name, word] of Object.entries(OUR_SONGS)) assert.equal(songTag(name), word, name);
   assert.equal(new Set(Object.values(OUR_SONGS)).size, 36);
   for (const b of BUILT_IN) assert.ok(OUR_SONGS[b.name], `${b.name} is not in the list`);
+});
+
+test('songTag: the kit demo shows the words the App gives its built-in songs', () => {
+  // demo.c: {meter, bpm, "TAG"} for each song, in two builds with the same words
+  const demo = readFileSync(new URL('../../Src/port/metronome/demo.c', import.meta.url), 'utf8');
+  const songs = [...demo.matchAll(/\{(\d), \d+, "([A-Z]+)"\}/g)].map((m) => [Number(m[1]), m[2]]);
+  assert.equal(songs.length, 2 * BUILT_IN.length);
+  for (const [meter, tag] of songs) assert.equal(tag, songTag(BUILT_IN.find((b) => b.meter === meter).name), `Meter ${meter}`);
 });
 
 test('songTag: every word is in use and none is common', () => {

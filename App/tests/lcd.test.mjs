@@ -1,6 +1,6 @@
 /**
  * @file lcd.test.mjs
- * @brief The LCD mirror's scene clock and the four Scenes' drawing (js/lcd.js): the rules of
+ * @brief The LCD mirror's scene clock and the five Scenes' drawing (js/lcd.js): the rules of
  *        docs/scenes.md that a frame can show, checked on the L8 frame itself.
  *
  * Run: node --test "App/tests/*.test.mjs"
@@ -8,7 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { SceneClock, SceneDrawer, OUTRO_TURN_MS, OUTRO_SLEEP_MS, OUTRO_HOLE_MS, OUTRO_TOTAL_MS } from '../js/lcd.js';
+import { SceneClock, SceneDrawer } from '../js/lcd.js';
 import { SCENE, SCENE_K } from '../js/scene.js';
 import { parseArt, rasterize, THEME, SHOW_W, SHOW_H } from '../js/show.js';
 
@@ -121,22 +121,30 @@ test('Loading ring renders <=4-letter song tag in Snow above the Hole disc', () 
 test('Outro: nap, loading ring, Ready; go() cuts it short', () => {
   const c = new SceneClock(0);
   c.go(SCENE.DANCE, 1000);
-  c.finish(5000);
-  assert.equal(c.inOutro, true);
-  assert.equal(c.outroPhase(5000), 'sleep');
-  assert.equal(c.outroPhase(5000 + OUTRO_SLEEP_MS), 'hole');
-  c.tick(5000 + OUTRO_TOTAL_MS - 1);
-  assert.equal(c.inOutro, true);
-  c.tick(5000 + OUTRO_TOTAL_MS);
-  assert.equal(c.inOutro, false);
+  c.go(SCENE.OUTRO, 5000);
+  c.tick(5000 + SCENE_K.OUTRO_MS - 1);
+  assert.equal(c.scene, SCENE.OUTRO);
+  c.tick(5000 + SCENE_K.OUTRO_MS);
   assert.equal(c.scene, SCENE.READY);
+  assert.equal(c.since, 5000 + SCENE_K.OUTRO_MS);
 
-  // Play again, or a lost Link, in the middle of it
-  c.finish(10000);
-  assert.equal(c.inOutro, true);
-  c.go(SCENE.HOLE, 10500);
-  assert.equal(c.inOutro, false);
-  assert.equal(c.scene, SCENE.HOLE);
+  // Play again, or a lost Link, in the middle of it; the clock then leaves the new scene alone
+  for (const s of [SCENE.HOLE, SCENE.BEGIN]) {
+    c.go(SCENE.OUTRO, 10000);
+    c.go(s, 10500);
+    c.tick(10500 + 2 * SCENE_K.OUTRO_MS);
+    assert.equal(c.scene, s);
+    assert.equal(c.since, 10500);
+  }
+});
+
+test('step: the nap counts as Dance and the end of the Outro as Loading, never as Begin', () => {
+  const c = new SceneClock(0), at = (s) => { c.go(s, 1000); return c.step(1000); };
+  assert.deepEqual([SCENE.READY, SCENE.HOLE, SCENE.DANCE, SCENE.BEGIN].map(at), ['ready', 'hole', 'dance', 'begin']);
+  c.go(SCENE.OUTRO, 2000);
+  assert.equal(c.step(2000), 'dance');
+  assert.equal(c.step(2000 + SCENE_K.OUTRO_SLEEP_MS - 1), 'dance');
+  assert.equal(c.step(2000 + SCENE_K.OUTRO_SLEEP_MS), 'hole');
 });
 
 test('Outro: the nap is on the Dance stage, never on the title screen', () => {
@@ -148,23 +156,23 @@ test('Outro: the nap is on the Dance stage, never on the title screen', () => {
   const cat = (f) => { const b = [SHOW_W, SHOW_H, 0, 0]; f.forEach((v, i) => { if (v < 16) return; const x = i % SHOW_W, y = (i / SHOW_W) | 0; b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); }); return b; };
   const danceCat = cat(stage);
   // Through the nap and the spiral: no wordmark (Snow), no status or footer text (Sand)
-  for (let t = 0; t < OUTRO_SLEEP_MS + SCENE_K.SPIRAL_MS; t += 50) {
+  for (let t = 0; t < SCENE_K.OUTRO_SLEEP_MS + SCENE_K.SPIRAL_MS; t += 50) {
     drawer.outro(fb, t, 4, 'JAZZ');
     assert.equal(count(fb, THEME.SNOW) + count(fb, THEME.SAND), 0, `text on screen at ${t} ms`);
-    if (t >= OUTRO_SLEEP_MS) continue;
+    if (t >= SCENE_K.OUTRO_SLEEP_MS) continue;
     same(rows(fb, floor, SHOW_H), rows(stage, floor, SHOW_H), `the floor at ${t} ms`);
-    // Same feet and same size as in the Dance; only the nod moves the head
+    // Same feet and same size as in the Dance; only the nod moves the head, 2 px up to 5 px down
     const c = cat(fb);
     assert.equal(c[3], danceCat[3], `feet at ${t} ms`);
-    assert.ok(Math.abs(c[1] - danceCat[1]) <= 4, `top of the head at ${t} ms: ${c[1]}, ${danceCat[1]} in the Dance`);
+    assert.ok(c[1] >= danceCat[1] - 2 && c[1] <= danceCat[1] + 5, `top of the head at ${t} ms: ${c[1]}, ${danceCat[1]} in the Dance`);
   }
 });
 
 test('Outro: the cat faces us, then turns its back and lets z out', () => {
   const front = frame(), back = frame(), rest = frame();
   rasterize(rest, art, null, 4);
-  drawer.outro(front, OUTRO_TURN_MS - 1, 4);
-  drawer.outro(back, OUTRO_TURN_MS + 1500, 4);
+  drawer.outro(front, SCENE_K.OUTRO_TURN_MS - 1, 4);
+  drawer.outro(back, SCENE_K.OUTRO_TURN_MS + 1500, 4);
   // The calm front cat at rest, as show.js draws it; the glow is out
   const catOnly = (f) => f.map((v) => (v >= 16 ? v : 0));
   same(catOnly(front), catOnly(rest), 'the calm cat at rest');
@@ -182,12 +190,12 @@ test('Outro: the cat faces us, then turns its back and lets z out', () => {
 
 test('Outro: the ring carries the Song tag and is full before Ready', () => {
   const fb = frame(), full = frame();
-  const ring = OUTRO_SLEEP_MS + SCENE_K.SPIRAL_MS;
+  const ring = SCENE_K.OUTRO_SLEEP_MS + SCENE_K.SPIRAL_MS;
   drawer.outro(fb, ring + 300, 4, 'JAZZ');
   assert.ok(count(fb, THEME.HOLLY) > 0, 'an arc');
   assert.ok(count(fb, THEME.STONE) > 0, 'not full yet');
   assert.ok(count(fb, THEME.SNOW, [0, 56, SHOW_W, 100]) > 30, 'the tag');
-  drawer.outro(fb, OUTRO_TOTAL_MS - 100, 4, 'JAZZ');
+  drawer.outro(fb, SCENE_K.OUTRO_MS - 100, 4, 'JAZZ');
   drawer.loading(full, 65535, 'JAZZ');
   same(fb, full, 'the full ring');
 });

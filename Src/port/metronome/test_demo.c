@@ -21,15 +21,17 @@ static void check(bool ok, const char *what, int a, int b)
 /** @brief Every (scene, event) pair against the diagram in docs/scenes.md. */
 static void test_machine(void)
 {
-    /* Rows: scene now. Columns: HELLO, START, PLAYING, STOP, DONE, SILENT. Letters: next scene. */
-    static const char NAMES[] = "BRHD";
-    static const char *const WANT[4] = {
-        "RBBBBB", /* Begin: only HELLO wakes it */
-        "RHRRRB", /* Ready: START, or a lost Link */
-        "HHDRHB", /* Hole: sound, Dừng, or a lost Link */
-        "DDDRRB", /* Dance: Dừng, the end of the song, or a lost Link */
+    /* Rows: scene now. Columns: HELLO, START, PLAYING, STOP, DONE, SILENT, OUTRO_DONE. Letters: next
+     * scene. */
+    static const char NAMES[] = "BRHDO";
+    static const char *const WANT[5] = {
+        "RBBBBBB", /* Begin: only HELLO wakes it */
+        "RHRRRBR", /* Ready: START, or a lost Link */
+        "HHDRHBH", /* Hole: sound, Dừng, or a lost Link */
+        "DDDROBD", /* Dance: Dừng, the end of the song, or a lost Link */
+        "OHOOOBR", /* Outro: its time, the next song, or a lost Link */
     };
-    for (int s = 0; s < 4; ++s)
+    for (int s = 0; s < 5; ++s)
         for (int e = 0; e < EV_COUNT; ++e)
             check(NAMES[scene_next((scene_t)s, (scene_event_t)e)] == WANT[s][e], "scene_next", s, e);
 }
@@ -70,7 +72,7 @@ static void check_song(uint32_t song, uint32_t flips)
 /** @brief Runs the script from start_ms in steps of step_ms and checks scenes, times and Flips. */
 static void test_script(uint32_t start_ms, uint32_t step_ms)
 {
-    static const uint32_t STAY[4] = {DEMO_BEGIN_MS, DEMO_READY_MS, SCENE_HOLE_MIN_MS, DEMO_DANCE_MS};
+    static const uint32_t STAY[5] = {DEMO_BEGIN_MS, DEMO_READY_MS, SCENE_HOLE_MIN_MS, DEMO_DANCE_MS, SCENE_OUTRO_MS};
     demo_t d;
     demo_start(&d, start_ms);
     uint32_t entered = 0, songs = 0, flips = 0;
@@ -82,16 +84,17 @@ static void test_script(uint32_t start_ms, uint32_t step_ms)
             check(t - entered + step_ms > STAY[was] && t - entered < STAY[was] + 2 * step_ms,
                   "stay", was, (int)(t - entered));
 #ifdef DEMO_HOLD_DANCE
-            const scene_t after_dance = SCENE_DANCE;
+            const scene_t after_dance = SCENE_DANCE, last = SCENE_DANCE;
 #else
-            const scene_t after_dance = SCENE_READY;
+            const scene_t after_dance = SCENE_OUTRO, last = SCENE_OUTRO;
 #endif
-            check(d.scene == (was == SCENE_DANCE ? after_dance : (scene_t)(was + 1)), "order", was, d.scene);
-            if (was == SCENE_DANCE) {
+            const scene_t want = was == SCENE_DANCE ? after_dance : was == SCENE_OUTRO ? SCENE_READY : (scene_t)(was + 1);
+            check(d.scene == want, "order", was, d.scene);
+            if (was == SCENE_DANCE)
                 check_song(songs % DEMO_SONGS, flips);
-                ++songs;
-                check(d.song == songs % DEMO_SONGS, "next song", (int)songs, (int)d.song);
-            }
+            /* The song stays the same through the Outro, for its bar dots and its tag. */
+            songs += was == last;
+            check(d.song == songs % DEMO_SONGS, "song", (int)songs, (int)d.song);
             was = d.scene;
             entered = t;
             flips = 0;

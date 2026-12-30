@@ -389,16 +389,17 @@ static int lean_at(int lean, int dist, int span)
  * @brief Draws the rig as two overlapping layers: the body first, sheared about the feet,
  *        then the head as one block hung on the body's ruff row plus its own offset.
  * @param px the pose in screen pixels (on_screen)
- * @param head the head art to draw: the calm, the startled or the sulking face
+ * @param body the body art to draw: the front or the back
+ * @param head the head art to draw: the calm, the startled or the sulking face, or the back
  */
-static void draw_cat(show_fb_t fb, const show_rig_t *px, const char (*head)[ART_W + 1])
+static void draw_cat(show_fb_t fb, const show_rig_t *px, const char (*body)[ART_W + 1], const char (*head)[ART_W + 1])
 {
     /* Unlike the rigid images of show_place, the raster shears row by row, so the feet stay. */
     const int span = ART_H - 1 - HEAD_LAST;
     /* Body rows below the ruff shear about the feet; rows behind the head move with the ruff. */
     for (int r = 0; r < ART_BODY_H; ++r) {
         int row = ART_BODY_Y + r, dist = ART_H - 1 - (row < HEAD_LAST ? HEAD_LAST : row);
-        draw_art_row(fb, ART_BODY[r], row, px->body.x + lean_at(px->body.lean, dist, span), px->body.y);
+        draw_art_row(fb, body[r], row, px->body.x + lean_at(px->body.lean, dist, span), px->body.y);
     }
     /* Head on top, carried by the ruff row's full lean. */
     for (int r = 0; r < ART_HEAD_H; ++r)
@@ -519,9 +520,24 @@ bool show_update_in(show_t *s, show_fb_t fb, const beat_pos_t *p, uint8_t meter,
     ellipse(fb, sx, sy, srx, sry, SHADOW);
     if (!glare)
         draw_notes(fb, notes);
-    draw_cat(fb, &px, glare ? ART_HEAD_SULK : now.panic ? ART_HEAD_PANIC : ART_HEAD);
+    draw_cat(fb, &px, ART_BODY, glare ? ART_HEAD_SULK : now.panic ? ART_HEAD_PANIC : ART_HEAD);
     if (meter)
         draw_bar(fb, valid ? p->bar_beat : -1, meter);
     draw_flips(fb, valid ? p->flip : 0, valid ? p->flips : 0);
     return true;
+}
+
+/** @brief Draws the Dance stage once the music is over (see show.h). */
+void show_after(show_fb_t fb, const show_rig_t *rig, uint8_t meter, bool back)
+{
+    /* The stage of show_update_in without what the music brings: glow, notes and Flips. */
+    fill_rect(fb, 0, 0, SHOW_W, SHOW_H, BG);
+    fill_rect(fb, FOOT_X, FOOT_Y, FOOT_W, FOOT_H, FLOOR);
+    int16_t sx, sy, srx, sry;
+    show_shadow(rig, &sx, &sy, &srx, &sry);
+    ellipse(fb, sx, sy, srx, sry, SHADOW);
+    const show_rig_t px = on_screen(rig);
+    draw_cat(fb, &px, back ? ART_BODY_BACK : ART_BODY, back ? ART_HEAD_BACK : ART_HEAD);
+    /* The bar's dots stay, all of them out. */
+    draw_bar(fb, -1, known_meter(meter));
 }

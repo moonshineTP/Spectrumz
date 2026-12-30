@@ -1,4 +1,4 @@
-"""Grade the UC1 scenarios K1-K7 on the kit demo firmware in Renode, without a window.
+"""Grade the UC1 scenarios K1-K8 on the kit demo firmware in Renode, without a window.
 
 Usage:
     python Sim/tools/run_uc1.py [--demo Src/port/metronome] [--only K1,K7] [--out DIR]
@@ -26,12 +26,14 @@ PLATFORM = ROOT / "Sim/renode/uc1.resc"
 W, H = 240, 320
 L1CFBAR = 0x400168AC        # the frame on the panel: LTDC layer 1 buffer address
 CLOCKWISE = 1               # RateZ sign for a turn clockwise as the viewer sees it (l3gd20.cs)
-ROUND_MS, DANCE_MS = 19000, 12000  # one song's Ready, Hole and Dance; the Dance alone (demo.h)
+ROUND_MS, DANCE_MS = 22600, 12000  # one song from Ready to the end of its Outro; the Dance alone (demo.h)
+OUTRO_MS = 3600             # SCENE_OUTRO_MS (scene.h)
+SNOW, HOLLY = 0xFBF8F1, 0xFF6B6B  # show_palette (show.c), RGB888
 
 # demo_stats (main.c), 32-bit words in declaration order: magic, one TEMPO block per song,
 # the two PART arrays, then INPUT. The number of songs follows from the symbol's size.
 TEMPO = ("bpm", "dances", "ms", "flips", "missed", "worst_gap_ms")
-PART = ("begin", "ready", "hole", "dance", "opening")
+PART = ("begin", "ready", "hole", "dance", "outro", "opening")
 INPUT = ("gyro_id", "gyro_ready", "mdeg", "max_mdeg", "lean", "worst_input_ms", "presses",
          "pauses", "resumes", "paused", "worst_press_ms", "stalled", "gyro_reads")
 
@@ -206,6 +208,13 @@ def edges(raw: Path) -> list:
     return [data[2 * W * y:2 * W * y + 8] + data[2 * W * (y + 1) - 8:2 * W * (y + 1)] for y in range(H)]
 
 
+def count(raw: Path, rgb: int, top: int, bottom: int) -> int:
+    """How many pixels of a dump's rows top..bottom - 1 have this colour."""
+    want = struct.pack("<H", (rgb >> 8 & 0xF800) | (rgb >> 5 & 0x07E0) | (rgb >> 3 & 0x001F))
+    data = raw.read_bytes()[2 * W * top:2 * W * bottom]
+    return sum(data[i:i + 2] == want for i in range(0, len(data), 2))
+
+
 def songs_clean(stats: dict) -> tuple:
     """(ok, detail): every finished song showed all its Flips."""
     done = [t for t in stats["tempo"] if t["dances"]]
@@ -377,10 +386,37 @@ def k7(s: Script, renode: str) -> list:
             ("from the same beat", *songs_clean(got["end"]))]
 
 
+def k8(s: Script, renode: str) -> list:
+    """The end of the first song: the nap on the Dance stage, a ring with the Song tag, then Ready."""
+    s.at(24000)
+    times = range(24000, 31000, 100)
+    for ms in times:
+        s.at(ms)
+        s.sample(f"t{ms}")
+        if ms >= 25000:
+            s.shot(f"{ms}")
+    got = s.run(renode)
+    frames = lambda part, ms: got[f"t{ms}"]["frames"][part]
+    # The Outro and the second Ready begin at the first sample that counts a new frame of theirs
+    outro = next((ms for ms in times if frames("outro", ms)), 0)
+    ready = next((ms for ms in times if frames("ready", ms) > frames("ready", 24000)), 0)
+    if not outro or not ready:
+        return [("the Outro came and went", False, f"Outro at {outro} ms, Ready at {ready} ms")]
+    shot = lambda ms: s.out / f"K8_{ms}.bin"
+    # 1.5 s in: asleep under Holly z's; 3.3 s in: the ring, the tag in Snow above it
+    nap, ring = shot(outro + 1500), shot(outro + 3300)
+    # The head is white too, so the title is looked for in its rows above the head: 46 to 61
+    z, title, tag = count(nap, HOLLY, 0, 80), count(nap, SNOW, 0, 62), count(ring, SNOW, 56, 100)
+    return [("Outro lasts 3.6 s", abs(ready - outro - OUTRO_MS) <= 100, f"Ready {ready - outro} ms after it began"),
+            ("asleep, no title on the stage", z > 0 and title == 0, f"{z} px of z's, {title} px of a title"),
+            ("the ring carries the Song tag", tag > 30, f"{tag} px of Snow above the ring"),
+            ("no Flip missed", *songs_clean(got[f"t{times[-1]}"]))]
+
+
 # The build each scenario runs on: build.py options
 SCENARIOS = {"K1": (k1, ()), "K2": (k2, ("hold_dance",)), "K3": (k3, ("hold_dance",)),
              "K4": (k4, ("hold_dance",)), "K5": (k5, ("hold_dance",)),
-             "K6": (k6, ("measure", "hold_dance")), "K7": (k7, ("hold_dance",))}
+             "K6": (k6, ("measure", "hold_dance")), "K7": (k7, ("hold_dance",)), "K8": (k8, ())}
 
 
 def elf_for(demo: Path, options: tuple) -> Path:

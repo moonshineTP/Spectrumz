@@ -190,4 +190,13 @@ bool show_update(show_t *s, show_fb_t fb, const beat_pos_t *p, uint8_t meter);
  */
 bool show_update_in(show_t *s, show_fb_t fb, const beat_pos_t *p, uint8_t meter, const show_in_t *in);
 
+/**
+ * @brief Draws the Dance stage once the music is over: no glow, no notes, no Flips, every bar dot
+ *        out, and the cat on its usual spot at its usual size.
+ * @param rig the pose in pixels at SHOW_ZOOM, with body.lean 0 (scene_pose of SCENE_OUTRO).
+ * @param meter Meter of the song that ended; an unknown one has no dots.
+ * @param back the cat has turned its back.
+ */
+void show_after(show_fb_t fb, const show_rig_t *rig, uint8_t meter, bool back);
+
 #endif

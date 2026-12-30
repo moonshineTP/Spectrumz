@@ -6,31 +6,34 @@ tags: [spectrumz, board, demo, uc1]
 
 # UC1 metronome demo
 
-Firmware for the STM32F429I-DISC1 that shows UC1, Hưng's part, on the Board alone: the four Scenes and Dam Dam's Dances for the Meters 2 to 7. A script stands in for the App and a silent metronome stands in for the music, so it needs no Link and no speaker. The kit's USER button and gyroscope work on it.
+Firmware for the STM32F429I-DISC1 that shows UC1, Hưng's part, on the Board alone: the five Scenes and Dam Dam's Dances for the Meters 2 to 7. A script stands in for the App and a silent metronome stands in for the music, so it needs no Link and no speaker. The kit's USER button and gyroscope work on it.
 
 This is a demo. The final Board firmware is the TouchGFX project of [ADR 0006](../../../docs/adr/0006-touchgfx-draws-dam-dam.md); it shares `Src/core/` and can take over `scene_machine.c` as it is. The Link, sound and Playout buffer belong to UC3 and are not here.
 
 ## What it plays
 
-Begin once, then rounds of 114 s, one song of each Meter:
+Begin once, then rounds of 135.6 s, one song of each Meter:
 
 | Scene | Time | Event the script raises at its end |
 |---|---|---|
 | Begin | 6 s | `EV_HELLO` |
 | Ready | 4 s | `EV_START` |
 | Hole | 3 s (`SCENE_HOLE_MIN_MS`) | `EV_PLAYING` |
-| Dance | 12 s | `EV_DONE`, back to Ready with the next song |
+| Dance | 12 s | `EV_DONE` |
+| Outro | 3.6 s (`SCENE_OUTRO_MS`) | `EV_OUTRO_DONE`, back to Ready with the next song |
 
-| Song | Meter | Tempo | Nodes in a bar |
-|---|---|---|---|
-| 1 | 2/4 | 100 BPM (120) | 2, Vô Tư |
-| 2 | 3/4 | 90 BPM (60) | 3, Du Dương |
-| 3 | 4/4 | 120 BPM (180) | 4, Hào Hứng |
-| 4 | 5/4 | 100 BPM (100) | 5 = 3 + 2 |
-| 5 | 6/8 | 150 BPM (120) | 6 = 3 + 3 |
-| 6 | 7/8 | 140 BPM (105) | 7 = 2 + 2 + 3 |
+| Song | Meter | Tempo | Nodes in a bar | Song tag |
+|---|---|---|---|---|
+| 1 | 2/4 | 100 BPM (120) | 2, Vô Tư | FUNK |
+| 2 | 3/4 | 90 BPM (60) | 3, Du Dương | RAY |
+| 3 | 4/4 | 120 BPM (180) | 4, Hào Hứng | PURR |
+| 4 | 5/4 | 100 BPM (100) | 5 = 3 + 2 | LILY |
+| 5 | 6/8 | 150 BPM (120) | 6 = 3 + 3 | SEA |
+| 6 | 7/8 | 140 BPM (105) | 7 = 2 + 2 + 3 | ROSE |
 
 The cat reaches one Node on every beat and follows a smooth curve to the next ([docs/scenes.md](../../../docs/scenes.md), "Dance path"). No button changes the Dance: the Meter alone fixes it. Tempos count beats, so 6/8 and 7/8 count eighth notes.
+
+The Song tag shows above the loading ring, before the Dance and at the end of the Outro. It is the word the App gives its own built-in song of the same Meter, and an App test keeps the two alike.
 
 The tempos in brackets are those of `build.py --measure`. For songs 1, 2, 3 and 5 the Flip rule then gives exactly its floor of 6 per second, so a single missed Flip shows.
 
@@ -101,10 +104,10 @@ In Renode, 30-12-2026 02:39 +07: a press in Begin does nothing; in Dance 20 pres
 `demo_stats` in `main.c` holds these numbers; `build.py` prints its address. Read it while the demo runs:
 
 ```
-STM32_Programmer_CLI -c port=SWD mode=HOTPLUG -r32 <address> 240
+STM32_Programmer_CLI -c port=SWD mode=HOTPLUG -r32 <address> 248
 ```
 
-The words are, in order: `magic`; for each song `bpm, dances, ms, flips, missed, worst_gap_ms`; then frames and slowest drawing time for Begin, Ready, Hole, Dance and the opening; then the inputs, each named in `main.c`. Flips per second is `flips * 1000 / ms`.
+The words are, in order: `magic`; for each song `bpm, dances, ms, flips, missed, worst_gap_ms`; then frames, and then slowest drawing times, for Begin, Ready, Hole, Dance, Outro and the opening; then the inputs, each named in `main.c`. Flips per second is `flips * 1000 / ms`.
 
 ## Files
 
@@ -113,7 +116,7 @@ The words are, in order: `magic`; for each song `bpm, dances, ms, flips, missed,
 | `scene_machine.{h,c}` | which Scene follows which event ([docs/scenes.md](../../../docs/scenes.md)) |
 | `demo.{h,c}` | the script, the metronome and its pause |
 | `io.{h,c}` | USER button, gyroscope, and the stubs for the speaker and the Link |
-| `scene_draw.{h,c}` | the L8 drawing of the four Scenes |
+| `scene_draw.{h,c}` | the L8 drawing of the five Scenes |
 | `main.c` | Board bring-up, main loop, `demo_stats` |
 | `gen_text.py`, `text_vi.h` | the Vietnamese lines as bitmaps, since BSP fonts are ASCII only |
 | `test_demo.c` | the PC test |

@@ -591,10 +591,10 @@ function barDots(fb, meter, lit) {
 
 /**
  * The Dance stage once the music is over: no glow, no notes, every dot out, and the cat on its
- * usual spot at its usual size. Only the App draws this frame; show.c has none like it.
+ * usual spot at its usual size (show_after).
  * @param {Uint8Array} fb 240 x 320 Palette indices
  * @param {{head: string[], body: string[]}} art parsed damdam.h
- * @param {ReturnType<typeof showRig>} rig pose at ZOOM
+ * @param {ReturnType<typeof showRig>} rig pose in ZOOM pixels with body.lean 0 (scenePose of SCENE.OUTRO)
  * @param {number} meter M or 0
  * @param {boolean} back the cat has turned its back
  */

@@ -54,7 +54,7 @@ A receiver that sees a bad CRC drops the frame and scans for the next `SYNC`.
 | `0x82` | STATUS | Board → App | `u8` state, `u8` reserved, `u16` Underruns, `u32` Play position, `u32` Credit, `u32` bytes buffered |
 | `0x83` | LOG | Board → App | ASCII text |
 
-The Song tag is a word of at most 4 ASCII letters or digits for the loading screen, padded with zeros. A Board takes START with or without it, so it checks for at least 20 bytes and never for exactly 20.
+The Song tag is a word of at most 4 ASCII letters or digits for the loading screen, padded with zeros. A Board takes START with or without it, so it checks for at least 20 bytes and never for exactly 20. The kit's `scene_draw()` takes the tag as a string.
 
 Board states: `0` idle, `1` loading, `2` playing, `3` done, `4` paused.
 

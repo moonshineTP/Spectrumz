@@ -431,7 +431,7 @@ function showLink(kind) {
     ? 'Đang phản chiếu LCD Board cứng qua Link; nút USER và nghiêng thao tác trực tiếp trên kit.'
     : kind === 'mock'
       ? 'Board ảo chạy đúng giao thức Link & Playout buffer: kéo bo để nghiêng, bấm USER/RESET/USB ngay trên hình.'
-      : 'Bản sao LCD 240 × 320, đi qua bốn cảnh như Board, cùng phép tính số nguyên với Src/core/scene.c và show.c.';
+      : 'Bản sao LCD 240 × 320, đi qua năm cảnh như Board, cùng phép tính số nguyên với Src/core/scene.c và show.c.';
   // A live Link is Ready (HELLO_ACK); none is Begin
   app.scene.go(kind ? SCENE.READY : SCENE.BEGIN, performance.now());
 }
@@ -580,8 +580,8 @@ async function play() {
     app.play = null;
     resetStall();
     // Done: walk through Outro (sleep -> loading -> Ready); STOP: straight back to Ready
-    if (finishedNormally && app.session && !app.rebooting) app.scene.finish(performance.now());
-    else app.scene.go(app.session && !app.rebooting ? SCENE.READY : SCENE.BEGIN, performance.now());
+    const linked = app.session && !app.rebooting;
+    app.scene.go(!linked ? SCENE.BEGIN : finishedNormally ? SCENE.OUTRO : SCENE.READY, performance.now());
     updatePlayButtons();
   }
 }
@@ -622,12 +622,7 @@ function trackStall(st) {
 
 /** Updates the 4-Scene stepper in the LCD card. */
 function updateSceneStepper(now) {
-  const outro = app.scene.outroPhase(now);
-  // The nap is on the Dance stage; Begin would say the Link is gone
-  const key = outro === 'sleep' ? 'dance' : outro === 'hole' ? 'hole'
-    : app.scene.scene === SCENE.BEGIN ? 'begin'
-      : app.scene.scene === SCENE.READY ? 'ready'
-        : app.scene.scene === SCENE.HOLE ? 'hole' : 'dance';
+  const key = app.scene.step(now);
   for (const li of $('sceneSteps').children) li.classList.toggle('on', li.dataset.s === key);
 }
 
@@ -661,7 +656,7 @@ function frame(now) {
   app.scene.release(live, now);
   const arcQ16 = sceneRingQ16(Math.floor(now - app.scene.since), st?.buffered ?? 0, session?.info?.bufferBytes ?? 0);
   // app.map, not app.song: the user may pick another song while the outro still runs
-  const meter = app.play || app.scene.inOutro ? app.map.meter : app.song?.meter ?? 4;
+  const meter = app.play || app.scene.scene === SCENE.OUTRO ? app.map.meter : app.song?.meter ?? 4;
   // Tilt exists only on the Board ảo (null outside Dance); the stall comes from STATUS, so a
   // real Board's mirror glares too
   const tilt = app.board?.showIn?.() ?? null;

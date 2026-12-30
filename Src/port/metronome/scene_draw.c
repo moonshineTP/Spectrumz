@@ -1,10 +1,11 @@
 /**
  * @file scene_draw.c
- * @brief The four Scenes in L8 with the Theme (see scene_draw.h).
+ * @brief The five Scenes in L8 with the Theme (see scene_draw.h).
  *
  * Begin draws ART_HEAD_BACK over ART_BODY_BACK; Ready turns only the head, drawing ART_HEAD over
  * ART_BODY_BACK. The Hole swallows the Ready frame in a polar warp and holds the loading ring;
- * the Dance shows through the hole as its rim widens.
+ * the Dance shows through the hole as its rim widens. The Outro is the core's show_after with the
+ * z's over it, then the same warp and ring.
  */
 #include "scene_draw.h"
 
@@ -27,6 +28,7 @@
 #define CX (SHOW_W / 2)
 #define CY (SHOW_H / 2)
 #define R_MAX 200 /* half-diagonal of 240 x 320 */
+#define TAG_Y (CY - SCENE_INK_R - 36) /* the Song tag, 24 px tall, 12 px above the Ink disc */
 #define PIXELS (SHOW_W * SHOW_H)
 
 static scene_work_t W;
@@ -77,6 +79,24 @@ static void text(show_fb_t fb, const text_bmp_t *t, int x, int y, uint8_t ink)
         for (int c = 0; c < t->w; ++c)
             if (t->bits[r * stride + c / 8] & (0x80u >> (c % 8)))
                 fill(fb, x + c, y + r, 1, 1, ink);
+}
+
+/** @brief Draws s centred in Snow at twice Font12's size, its top at y. */
+static void big_text(show_fb_t fb, const char *s, int y)
+{
+    /* 14 px a letter. */
+    const int n = (int)strlen(s);
+    for (int k = 0; k < n; ++k)
+        glyph_q8(fb, s[k], CX - n * 7 + k * 14, y, 512, THEME_SNOW);
+}
+
+/** @brief Draws the flying z's of a pose. */
+static void draw_z(show_fb_t fb, const scene_pose_t *p)
+{
+    /* The caller draws them last: they pass in front of everything on their way up. */
+    for (int i = 0; i < SCENE_Z_COUNT; ++i)
+        if (p->z[i].on)
+            glyph_q8(fb, 'z', p->z[i].x, p->z[i].y, p->z[i].zoom_q6 * 4, (uint8_t)p->z[i].slot);
 }
 
 /** @brief Draws rows of one art layer at zoom z, top-left at (x, y); '.' is transparent. */
@@ -147,10 +167,7 @@ static void draw_begin(show_fb_t fb, uint32_t t_ms)
     small_cat(fb, &p.rig, true);
     wordmark(fb, p.word_z);
     status(fb, &TXT_BEGIN_STATUS, THEME_STONE, true);
-    /* The z's go last: they pass in front of everything on their way up. */
-    for (int i = 0; i < SCENE_Z_COUNT; ++i)
-        if (p.z[i].on)
-            glyph_q8(fb, 'z', p.z[i].x, p.z[i].y, p.z[i].zoom_q6 * 4, (uint8_t)p.z[i].slot);
+    draw_z(fb, &p);
 }
 
 /** @brief Ready, awake: same layout; the head has turned to the front and the cat warms up. */
@@ -162,6 +179,15 @@ static void draw_ready(show_fb_t fb, uint32_t t_ms)
     small_cat(fb, &p.rig, false);
     wordmark(fb, p.word_z);
     status(fb, &TXT_READY_CHIP, THEME_HOLLY, false);
+}
+
+/** @brief The nap that ends a song: the cat on the Dance stage, then from behind, asleep. There is
+ *         no title here, so the z's leave at the top of the screen. */
+static void draw_nap(show_fb_t fb, uint32_t t_ms, uint8_t meter)
+{
+    const scene_pose_t p = scene_pose(SCENE_OUTRO, t_ms);
+    show_after(fb, &p.rig, meter, t_ms >= SCENE_OUTRO_TURN_MS);
+    draw_z(fb, &p);
 }
 
 /** @brief Swallows src into the hole, t_ms into the spiral, writing dst. */
@@ -206,8 +232,9 @@ static int half_width(int r, int y)
     return n < 0 ? 0 : n > CX ? CX : n;
 }
 
-/** @brief The loading hole: Ink disc, ring with a Holly arc of arc_q16 / 65536, percent, caption. */
-static void loading(show_fb_t fb, uint16_t arc_q16)
+/** @brief The loading hole: Ink disc, ring with a Holly arc of arc_q16 / 65536, the Song tag,
+ *         percent, caption. */
+static void loading(show_fb_t fb, uint16_t arc_q16, const char *tag)
 {
     /* The disc row by row; then the ring, whose angle only its own pixels need. */
     const bool full = arc_q16 == 65535u;
@@ -226,7 +253,8 @@ static void loading(show_fb_t fb, uint16_t arc_q16)
             fb[y][x] = full || from_top < arc ? THEME_HOLLY : THEME_STONE;
         }
     }
-    /* Percent in Snow at 2x in the middle, the caption in Sand under the disc. */
+    /* The tag above the disc, the percent in the middle, the caption in Sand under the disc. */
+    big_text(fb, tag, TAG_Y);
     char pct[5];
     int v = full ? 100 : (int)((uint32_t)arc_q16 * 100u >> 16), n = 0;
     if (v >= 100)
@@ -235,8 +263,8 @@ static void loading(show_fb_t fb, uint16_t arc_q16)
         pct[n++] = (char)('0' + v / 10 % 10);
     pct[n++] = (char)('0' + v % 10);
     pct[n++] = '%';
-    for (int k = 0; k < n; ++k)
-        glyph_q8(fb, pct[k], CX - n * 7 + k * 14, CY - 12, 512, THEME_SNOW);
+    pct[n] = '\0';
+    big_text(fb, pct, CY - 12);
     text(fb, &TXT_HOLE, (SHOW_W - TXT_HOLE.w) / 2, CY + SCENE_INK_R + 10, THEME_SAND);
 }
 
@@ -278,12 +306,13 @@ void scene_draw_init(const scene_work_t *w)
 
 /** @brief Draws scene s, t_ms after it began (see scene_draw.h). */
 const uint8_t *scene_draw(scene_t s, uint32_t t_ms, const beat_pos_t *p, uint8_t meter,
-                          const show_in_t *in)
+                          const show_in_t *in, const char *tag)
 {
     static scene_t was = SCENE_DANCE;
     static uint32_t ready_ms; /* how far Ready's warm-up had come: the Hole swallows that pose */
     static show_t show;
     static bool open; /* the Dance fills the screen */
+    static bool swallowed; /* spare holds the last frame of the nap */
     const bool entered = s != was;
     was = s;
 
@@ -303,9 +332,24 @@ const uint8_t *scene_draw(scene_t s, uint32_t t_ms, const beat_pos_t *p, uint8_t
         if (t_ms < SCENE_SPIRAL_MS)
             spiral(canvas, &spare[0][0], t_ms);
         else
-            loading(canvas, scene_ring_q16(t_ms, 1, 1));
+            loading(canvas, scene_ring_q16(t_ms, 1, 1), tag);
         return &canvas[0][0];
-    default:
+    case SCENE_OUTRO:
+        /* The nap; its last frame, kept once, goes down the spiral; then a short ring. */
+        if (entered)
+            swallowed = false;
+        if (t_ms < SCENE_OUTRO_SLEEP_MS) {
+            draw_nap(canvas, t_ms, meter);
+        } else if (t_ms < SCENE_OUTRO_SLEEP_MS + SCENE_SPIRAL_MS) {
+            if (!swallowed)
+                draw_nap(spare, SCENE_OUTRO_SLEEP_MS, meter);
+            swallowed = true;
+            spiral(canvas, &spare[0][0], t_ms - SCENE_OUTRO_SLEEP_MS);
+        } else {
+            loading(canvas, scene_outro_ring_q16(t_ms), tag);
+        }
+        return &canvas[0][0];
+    case SCENE_DANCE:
         break;
     }
 
@@ -313,7 +357,7 @@ const uint8_t *scene_draw(scene_t s, uint32_t t_ms, const beat_pos_t *p, uint8_t
     if (entered) {
         show = (show_t){0};
         open = false;
-        loading(*(show_fb_t *)W.loaded, 65535u);
+        loading(*(show_fb_t *)W.loaded, 65535u, tag);
     }
     const bool changed = show_update_in(&show, canvas, p, meter, in);
     if (t_ms < SCENE_RELEASE_MS) {

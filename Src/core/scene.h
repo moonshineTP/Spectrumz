@@ -1,6 +1,7 @@
 /**
  * @file scene.h
- * @brief The four Scenes (docs/scenes.md): shared constants and the pure pose of Begin and Ready.
+ * @brief The five Scenes (docs/scenes.md): shared constants and the pure pose of Begin, Ready and
+ *        the Outro.
  *
  * Every port draws the Scenes from these numbers: the Board (TouchGFX, and the L8 preview), the
  * PC, and the App, which scales the 240 x 320 layout and the ring ratios by its stage width.
@@ -9,7 +10,8 @@
  *
  * Begin is asleep, Ready is awake (user, 29-12-2026). In Begin the body is still, only the head
  * nods, and a stream of z's rises from it into the title. In Ready the cat looks over its
- * shoulder and warms up in a light Hào Hứng. Both share one layout.
+ * shoulder and warms up in a light Hào Hứng. Both share one layout. The Outro ends a song on the
+ * Dance stage: the cat stands, turns its back and sleeps, then the Hole takes the screen to Ready.
  *
  * Time: t_ms is milliseconds since the scene began. scene_pose() reduces it modulo a period
  * before any multiply, so every uint32_t is safe.
@@ -22,12 +24,20 @@
 
 #include "show.h"
 
-typedef enum { SCENE_BEGIN, SCENE_READY, SCENE_HOLE, SCENE_DANCE } scene_t;
+typedef enum { SCENE_BEGIN, SCENE_READY, SCENE_HOLE, SCENE_DANCE, SCENE_OUTRO } scene_t;
 
 /* Times in ms (docs/scenes.md "Hole timing", "Board LCD layout"). */
 #define SCENE_HOLE_MIN_MS 3000u  /* the Hole lasts at least this long (user, 29-12-2026) */
 #define SCENE_SPIRAL_MS 600u     /* Ready frame spirals into the hole */
 #define SCENE_RELEASE_MS 400u    /* the iris opens onto Dance */
+
+/* The Outro, after the last sample: the nap on the Dance stage, then a short Hole back to Ready. */
+#define SCENE_OUTRO_TURN_MS 300u   /* the cat still faces us; then it turns its back and sleeps */
+#define SCENE_OUTRO_SLEEP_MS 2200u /* the nap ends here, the turn included */
+#define SCENE_OUTRO_HOLE_MS 1400u  /* the spiral (SCENE_SPIRAL_MS), then the ring */
+#define SCENE_OUTRO_FULL_MS 150u   /* the ring stays full this long before Ready */
+#define SCENE_OUTRO_MS (SCENE_OUTRO_SLEEP_MS + SCENE_OUTRO_HOLE_MS)
+#define SCENE_OUTRO_Z_DY (-57)     /* Begin's z path, lifted to the head of the Dance's bigger cat */
 
 /* Begin, asleep: the z's and the nod. */
 #define SCENE_Z_PERIOD_MS 1000u  /* a new z leaves the head every second */
@@ -82,10 +92,11 @@ typedef struct {
     bool on;            /* in flight: aged 0..SCENE_Z_FLIGHT_MS, Begin only */
 } scene_z_t;
 
-/** Where the Begin and Ready elements are at one moment. Hole and Dance have no idle cat:
+/** Where the Begin, Ready and Outro elements are at one moment. Hole and Dance have no idle cat:
  *  their pose is the rest rig with no z and no wordmark. */
 typedef struct {
-    show_rig_t rig;  /* zoom-2 pixels, head inside slack 8 / 8 / 4. Begin: the nod; Ready: the warm-up */
+    show_rig_t rig;  /* zoom-2 pixels, head inside slack 8 / 8 / 4. Begin: the nod; Ready: the warm-up.
+                      * Outro: the nod in SHOW_ZOOM (3) pixels, for show_after; at rest before the turn */
     scene_z_t z[SCENE_Z_COUNT]; /* the k-th z since Begin sits in z[k % SCENE_Z_COUNT] */
     bool word_z;     /* the wordmark's own z: Ready always, Begin from t_ms >= SCENE_Z_FLIGHT_MS */
 } scene_pose_t;
@@ -105,5 +116,12 @@ scene_pose_t scene_pose(scene_t s, uint32_t t_ms);
  * @return 0..65535, monotone in t_ms and in buffered; 65535 once both terms are full.
  */
 uint16_t scene_ring_q16(uint32_t t_ms, uint32_t buffered, uint32_t cap);
+
+/**
+ * @brief The ring arc of the Outro's Hole, in Q0.16: time alone fills it.
+ * @param t_ms milliseconds since the Outro began.
+ * @return 0 until the spiral is over, 65535 for the last SCENE_OUTRO_FULL_MS and after them.
+ */
+uint16_t scene_outro_ring_q16(uint32_t t_ms);
 
 #endif

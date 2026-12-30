@@ -7,7 +7,7 @@ tags: [spectrumz, ui, ux, theme, scenes]
 
 # Scenes and Theme
 
-The Board's LCD and the App walk the same four **Scenes**. Each of the first three waits for one App task, and the last one is the dance:
+The Board's LCD and the App walk the same five **Scenes**. Each of the first three waits for one App task, the fourth is the dance, and the last one leads back:
 
 | # | Scene | VN | Board LCD shows | App task that leaves it |
 |---|---|---|---|---|
@@ -15,6 +15,7 @@ The Board's LCD and the App walk the same four **Scenes**. Each of the first thr
 | 2 | **Ready** | Sẵn sàng | same layout; only the face and neck turn to the front, so the cat looks over its shoulder; "● Đã kết nối" | **Chọn bài** (Convert), then **Nạp Spectrumz** (Play) |
 | 3 | **Hole** | Hố | the screen spirals into a black hole that becomes a loading ring; it lasts at least 3 s, longer if the Playout buffer needs it | none: the Board leaves it at max(START + 3 s, buffer full or stream ended) |
 | 4 | **Dance** | Nhảy | the hole opens like an iris onto Dam Dam dancing; notes rise from a glow line on the footer and fade | **Dừng** (Stop), or the song ends |
+| 5 | **Outro** | Hết bài | Dam Dam turns its back and sleeps on the stage, then a short Hole leads back to Ready | none: it lasts 3.6 s |
 
 User decisions of 29-12-2026 (verbatim, relayed by the Frontend session): "cho nó quay ngược người ngả lưng lên screen, nhảy kiểu du dương ấy, cho nó bí hiểm"; "kích thước nhỏ lại xíu, để title nằm xuống dưới tầm tỉ lệ vàng 1:1.61"; "cứ để chữ z to dần lên đến chữ z ở Spectrumz"; on Ready "chỉ quay mặt và cổ lại nhé, xong đến cảnh vòng xoáy và cho chờ nạp tầm 3 giây bắt buộc và đệm thêm nếu cần".
 
@@ -22,16 +23,16 @@ Second round, the same day (verbatim, relayed by the simulator session), which r
 
 ### End of a song
 
-When a song plays to its end, the App's LCD copy walks back to Ready in 3.6 s (user, 30-12-2026: "hết nhạc mèo quay lưng đi ngủ → loading screen → quay lại trang ready"). **Dừng** skips this and goes straight to Ready.
+When a song plays to its end, the Outro walks back to Ready in 3.6 s (user, 30-12-2026: "hết nhạc mèo quay lưng đi ngủ → loading screen → quay lại trang ready"). **Dừng** skips this and goes straight to Ready.
 
-| Time | LCD copy shows |
+| Time | LCD shows |
 |---|---|
 | 0 to 0.3 s | Dance stage without glow or notes, every bar dot out; the cat stands still, facing us |
-| 0.3 to 2.2 s | the cat has turned its back on the same spot, at the same size; it nods off and "z"s rise from its head. No wordmark, status line or footer hint |
+| 0.3 to 2.2 s | the cat has turned its back on the same spot, at the same size; it nods as in Begin, 3/2 as far, and "z"s rise from its head. No wordmark, status line or footer hint |
 | 2.2 to 2.8 s | the spiral swallows that stage |
 | 2.8 to 3.6 s | the loading ring with the Song tag; it is full for the last 0.15 s |
 
-Pressing **Phát** at any moment of this starts the next song's Hole at once. The core (`Src/core/scene.c`) has no such step, so a Board running it goes from Dance to Ready directly.
+Pressing **Phát** at any moment of this starts the next song's Hole at once, and a lost Link leads to Begin. The times and the pose are in `Src/core/scene.{h,c}` and the stage is `show_after` in `show.c`, so the kit, Renode and the App draw the same frames.
 
 ## Renders
 
@@ -116,7 +117,7 @@ sequenceDiagram
   B-->>A: STATUS (state 2 playing)
   Note over A,B: Hole releases, iris opens, 400 ms, then Dance
   B-->>A: STATUS (state 3 done)
-  Note over A,B: back to Ready
+  Note over A,B: Outro: nap, spiral, ring, 3.6 s, then Ready
 ```
 
 ## Board scene machine
@@ -128,10 +129,14 @@ stateDiagram-v2
   Ready --> Hole: START
   Hole --> Dance: state playing (3 s passed, and buffer full or stream ended)
   Hole --> Ready: STOP
-  Dance --> Ready: STOP or state done
+  Dance --> Ready: STOP
+  Dance --> Outro: state done
+  Outro --> Ready: 3.6 s have passed
+  Outro --> Hole: START
   Ready --> Begin: link silent 3 s
   Hole --> Begin: link silent 3 s (stream dropped)
   Dance --> Begin: link silent 3 s, after the buffer plays out
+  Outro --> Begin: link silent 3 s
 ```
 
 Liveness (docs/protocol.md, 10ff629): the App sends HELLO after 1 s without any frame, so the Link never goes quiet, even during the 2 s drain after the last PCM. HELLO moves the Board only from Begin to Ready. The App falls back to Begin, with "mất kết nối Board", after 3 s without HELLO_ACK or STATUS.
@@ -152,7 +157,7 @@ Liveness (docs/protocol.md, 10ff629): the App sends HELLO after 1 s without any 
 | Glow line | Dance | x 60–179, y 276–285, exactly as long as the footer box and resting on it; brightest at the centre, 3 steps dimmer at both ends, fading upward | Holly and its fade ramp |
 | Notes | Dance | one per beat, out of the glow near one end, alternating left and right, over the shadow and behind the cat. Each hops during its first beat, leaps outward beside the cat, then slows; it lives 3 beats and starts fading halfway | a beamed pair in Holly on a Downbeat, an eighth note in Snow on other beats, all Snow when the Meter is unknown |
 
-The footer changes width on purpose. Begin and Ready need the full 240 px for a hint line (192 px at most). Dance needs only the beat dots and Flips, and a half-width stage under the cat frames the dance. The jump is never seen: the Hole covers the whole screen between Ready and Dance, and STOP or done goes back through the Ready scene, which redraws everything. Text uses Snow or Sand only. Stone appears as dots and tracks, never as text below 18 px.
+The footer changes width on purpose. Begin and Ready need the full 240 px for a hint line (192 px at most). Dance needs only the beat dots and Flips, and a half-width stage under the cat frames the dance. The jump is never seen: the Hole covers the whole screen between Ready and Dance, STOP goes back to the Ready scene, which redraws everything, and the Outro has a Hole of its own. Text uses Snow or Sand only. Stone appears as dots and tracks, never as text below 18 px.
 
 ## Dance path
 
@@ -230,7 +235,7 @@ The kit has no gravity sensor, so a kit held tilted lets Dam Dam stand up again.
 | Phase | Time | Motion |
 |---|---|---|
 | Spiral in | 0–600 ms after START | the Ready frame at START turns and shrinks towards the centre, twisting harder near the middle; an Ink disc grows to radius 56 |
-| Loading | until max(START + HOLE_MIN_MS, state playing) | Ink disc, ring arc = min(t / HOLE_MIN_MS, buffered / buffer bytes); the Song tag in Snow at 2x, 12 px above the disc, when START carries one. Only the App's LCD copy draws it so far |
+| Loading | until max(START + HOLE_MIN_MS, state playing) | Ink disc, ring arc = min(t / HOLE_MIN_MS, buffered / buffer bytes); the Song tag in Snow at 2x, 12 px above the disc, when START carries one |
 | Release | 400 ms, ease-out | Dance shows through the hole: the hole's Ink rim, 24 px wide with a 2 px Holly edge, widens from the centre past the corners; outside the rim the finished loading frame stays until the rim passes |
 
 HOLE_MIN_MS = 3000 (user: "chờ nạp tầm 3 giây bắt buộc và đệm thêm nếu cần"). Two rules bind both sides:
