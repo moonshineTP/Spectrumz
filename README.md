@@ -101,6 +101,7 @@ Minh họa một ô nhịp **Hào Hứng** với `M = 4`, ba Flip mỗi nhịp v
 
 ## Tài liệu
 
+- [Thuật ngữ](GLOSSARY.md): nhạc lý, bố cục file `.spz`, cách tính Meter và Credit, kèm hình
 - [Báo cáo đặc tả](Report/spec/spec.pdf)
 - [Báo cáo kỹ thuật](Report/report/report.pdf)
 - [Báo cáo tiền khả thi](Report/prefeasibility/prefeasibility.pdf)
