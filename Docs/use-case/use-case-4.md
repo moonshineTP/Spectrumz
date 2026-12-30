@@ -16,21 +16,22 @@ UC4 owns automated regression gates (C unit tests, Cortex-M4F cross-compilation,
 
 | Gate / Job | Runner / Tool | Scope | Observed Result |
 |---|---|---|---|
-| `windows-msys2` | GitHub Actions `windows-latest` | `mingw32-make -C Src test all` + `make_damdam.py` freshness + PC artifact upload | **PASS** on `main` (`a955c5f`), `44` C cases |
-| `arm-core` | GitHub Actions `ubuntu-latest` | `arm-none-eabi-gcc -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -Wall -Wextra -Werror` over `Src/core/*.c` | **PASS** on `main`, 6 core `.c` files |
-| `app` | GitHub Actions `ubuntu-latest` | `gen_vectors 4001` diff vs `App/tests/vectors.txt`, `metronome/build.py --test`, `node --test --test-timeout=60000 --test-force-exit` | **PASS** on `main`: `131` Node tests and `5` demo cases |
+| `windows-msys2` | GitHub Actions `windows-latest` | `mingw32-make -C Src test all` + `make_damdam.py` freshness + PC artifact upload | **PASS** |
+| `arm-core` | GitHub Actions `ubuntu-latest` | `arm-none-eabi-gcc -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -Wall -Wextra -Werror` over `Src/core/*.c` | **PASS** |
+| `app` | GitHub Actions `ubuntu-latest` | `gen_vectors 4001` diff vs `App/tests/vectors.txt`, `metronome/build.py --test`, `node --test --test-timeout=60000 --test-force-exit` | **PASS** |
 
-### Exact Test Counts (`main`, `a955c5f`)
+### Test Suites
 
-| Suite | File | Cases |
-|---|---|---:|
-| C core | `Src/tests/test_link.c` | 3 |
-| C core | `Src/tests/test_core.c` | 14 |
-| C core | `Src/tests/test_scene.c` | 8 |
-| C core | `Src/tests/test_input.c` | 19 |
-| **C core subtotal** | `Src/tests/` | **44** |
-| Kit demo (PC host) | `Src/port/metronome/test_demo.c` | 5 |
-| App and parity | `App/tests/*.test.mjs` (11 files) | 131 |
+| Suite | File | Covers |
+|---|---|---|
+| C core | `Src/tests/test_link.c` | frames, CRC-16 and the Playout buffer |
+| C core | `Src/tests/test_core.c` | Flip rule, Beat phase, the Dances' Nodes and paths |
+| C core | `Src/tests/test_scene.c` | the poses of Begin, Ready and the Outro, the ring arcs |
+| C core | `Src/tests/test_input.c` | tilt, startled face, button, stall |
+| C core | `Src/tests/test_board.c` | the Board against a simulated App and a simulated DAC |
+| Board stage (PC host) | `Src/tests/test_stage.c` | the Scenes as the App directs them |
+| Kit demo (PC host) | `Src/port/metronome/test_demo.c` | the transitions of the Scenes, the script and its pause |
+| App and parity | `App/tests/*.test.mjs` | the App, and its JavaScript against the C core |
 
 ## Parity Coverage
 
@@ -48,7 +49,7 @@ UC4 owns automated regression gates (C unit tests, Cortex-M4F cross-compilation,
 | `N2` 10-min continuous play | Read `STATUS.underruns` after `10 min` stream | `0` Underruns | UC3 | Open |
 | `N6` startup wait | Measure `Play` click to first speaker output | `3.0–3.5 s` | UC3 | Open |
 | `N3` audio–visual lock | 240 fps camera capturing speaker click + LCD Flip `j = 0` | `±40 ms` | UC3 | Open |
-| `N4` + `F7` + `F8` on final image | SWD `screen_stats` + hand test on the final board binary | `≥ 6 Flip/s`, `20/20` presses `≤ 100 ms`, `> 1.2 s` glare, `0` drift `60 s` | UC1 / UC3 | Partial (`1bc9a72` N4 & rest drift done; final image re-test open) |
+| `N4` + `F7` + `F8` on final image | SWD `screen_stats` + hand test on the final board binary | `≥ 6 Flip/s`, `20/20` presses `≤ 100 ms`, `> 1.2 s` glare, `0` drift `60 s` | UC1 / UC3 | Partial (`N4` and rest drift done; final image re-test open) |
 
 ## Related Docs
 

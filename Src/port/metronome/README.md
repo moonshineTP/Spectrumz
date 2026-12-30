@@ -92,7 +92,7 @@ All on one kit, ST-LINK serial `0670FF53…1519`, gyroscope I3G4250D (`0xD3`). L
 | Slowest drawing: the Dance's opening | | 23 ms |
 | Slowest drawing: the Hole's spiral | | 34 ms |
 
-With the Outro and the LED sign, 30-12-2026 17:34 +07, plain demo build of `08d6edf`, one song of each Meter: 0 Flips missed; slowest drawing 13 ms for an open Dance, 27 ms for its opening, 34 ms for the spirals of the Hole and of the Outro.
+With the Outro and the LED sign, 30-12-2026 17:34 +07, plain demo build, one song of each Meter: 0 Flips missed; slowest drawing 13 ms for an open Dance, 27 ms for its opening, 34 ms for the spirals of the Hole and of the Outro.
 
 Earlier runs on the same kit still stand for what has not changed since:
 
@@ -101,7 +101,7 @@ Earlier runs on the same kit still stand for what has not changed since:
 | Tilt after 69 s at rest (F8), 29-12-2026 21:37 | no drift | 0.000° at most |
 | Tilt to both sides, by hand, 30-12-2026 01:45 to 01:50 | | from 30° right to 16° left; the user saw nothing wrong |
 | Tilt to the panel (F8) | 100 ms | 56 ms at worst when nudged; 168 ms once while turning to 30°. So the limit is not shown to hold; the user saw the delay and accepted it. The clock may have run on after the lean had come back before a frame took it, and it now stops there |
-| N4 in use, 30-12-2026 01:55, commit `f7e77b9`: 48 songs in a row, 576 s, with tilts of up to 30° and two pauses | at least 6 | 6.000 at 90 and 120 BPM, 6.667 at 100; 0 of 3,584 Flips missed |
+| N4 in use, 30-12-2026 01:55: 48 songs in a row, 576 s, with tilts of up to 30° and two pauses | at least 6 | 6.000 at 90 and 120 BPM, 6.667 at 100; 0 of 3,584 Flips missed |
 | USER button, by hand, same run | 100 ms | 4 presses, 2 pauses, 2 resumes; 21 ms at worst |
 
 In Renode, 30-12-2026 02:39 +07: a press in Begin does nothing; in Dance 20 presses with bouncing edges made 10 pauses and 10 resumes, each within 21 ms of the first contact, and holding the button changed nothing. The cat glared between 1.20 s and 1.24 s after the press. Still to do by hand on the kit: 20 presses of USER on this image.
