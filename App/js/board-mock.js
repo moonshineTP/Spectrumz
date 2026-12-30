@@ -132,7 +132,6 @@ export class MockBoard {
     this.received = 0;
     this.marks = [];
     this.doneLogged = false;
-    this.meter = 0;
     this.tag = '';         // Song tag of the last START, '' for none
     this.plugged = true;   // the USB cable: power and Link
     this.bootUntil = 0;    // the firmware runs from this time on
@@ -213,7 +212,7 @@ export class MockBoard {
     this.dac.arm(0);
     this.state = STATE.IDLE;
     this.scene = 'begin';
-    this.total = this.received = this.meter = this.turned = 0;
+    this.total = this.received = this.turned = 0;
     this.tag = '';
     this.marks = [];
     this.doneLogged = false;
@@ -258,14 +257,13 @@ export class MockBoard {
       case MSG.START: {
         if (p.length < START_BYTES) return this.log('START too short');
         this.total = v.getUint32(8, true);
-        this.meter = p[5];
         this.tag = startTag(p);
         this.marks = [];
         this.received = 0;
         this.doneLogged = false;
         this.dac.arm(this.total);
         this.state = STATE.LOADING;
-        this.log(`START${this.tag ? ` [${this.tag}]` : ''} ${v.getUint32(0, true)} Hz, ${this.total} samples, ${v.getUint32(12, true)} beats, M=${this.meter}`);
+        this.log(`START${this.tag ? ` [${this.tag}]` : ''} ${v.getUint32(0, true)} Hz, ${this.total} samples, ${v.getUint32(12, true)} beats, M=${p[5]}`);
         return;
       }
       // Beat marks, appended in order
