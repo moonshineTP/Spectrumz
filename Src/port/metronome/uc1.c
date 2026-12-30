@@ -1,7 +1,8 @@
 /**
  * @file uc1.c
- * @brief UC1 demo for the STM32F429I-DISC1: the five Scenes and the Dances, alone on the
- *        Board, driven by a script and a silent metronome (demo.h) instead of the App.
+ * @brief The screen of the STM32F429I-DISC1: draws the Scene and the Dance that stage.h asks
+ *        for, and hands the USER button to it. The App directs the stage over the Link; built
+ *        with STAGE_DEMO, a script and a silent metronome (demo.h) do.
  *
  * main.c of the CubeMX project (Src/port/board/) calls uc1_init() once and uc1_step() for ever.
  * The BSP starts SDRAM, the ILI9341 and the LTDC. Scenes are drawn in L8; each new frame is
@@ -15,15 +16,13 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <stdio.h>
 
 #include "stm32f429i_discovery_lcd.h"
 
-#include "demo.h"
 #include "input.h"
 #include "io.h"
-#include "link_uart.h"
 #include "scene_draw.h"
+#include "stage.h"
 
 #define PIXELS (SHOW_W * SHOW_H)
 #define FB_BYTES (PIXELS * 2u) /* one RGB565 frame: 153,600 B */
@@ -45,6 +44,8 @@ static const scene_work_t WORK = {
 
 static uint16_t lut565[SHOW_PALETTE_SIZE];
 
+#define TEMPOS 6 /* songs the statistics keep apart; the seventh adds to the first */
+
 /** The five scene_t, and the Dance's opening on its own: it draws twice as much. */
 #define PART_OPENING 5
 #define PARTS 6
@@ -55,14 +56,14 @@ typedef struct {
     uint32_t dances;       /* finished Dances */
     uint32_t ms;           /* their length together */
     uint32_t flips;        /* Flips that reached the panel */
-    uint32_t missed;       /* Flips the metronome scheduled but no frame showed */
+    uint32_t missed;       /* Flips the beat called for but no frame showed */
     uint32_t worst_gap_ms; /* longest time one Flip stayed up; 167 is ideal at 6 per second */
 } tempo_stats_t;
 
 /** Read over SWD: build.py prints the address. Flips per second = flips * 1000 / ms. */
 volatile struct {
     uint32_t magic; /* 'UC1D', set once the Board is up */
-    tempo_stats_t tempo[DEMO_SONGS];
+    tempo_stats_t tempo[TEMPOS];
     uint32_t frames[PARTS];         /* per part: frames drawn */
     uint32_t worst_frame_ms[PARTS]; /* per part: slowest drawing, without the wait for vertical blank */
     uint32_t gyro_id;               /* 0xD3, 0xD4 or 0xD5: the sensor; 0: none, no tilt; 0xFF: stub */
@@ -72,12 +73,12 @@ volatile struct {
     int32_t lean;                   /* the same tilt in pixels at the neck */
     uint32_t worst_input_ms;        /* longest time from a change of tilt to the panel, in Dance */
     uint32_t presses;               /* USER button presses, bounces removed */
-    uint32_t pauses;                /* presses that stopped the metronome */
+    uint32_t pauses;                /* presses that stopped the song */
     uint32_t resumes;               /* presses that let it go on */
     uint32_t paused;                /* 1 while it stands still */
     uint32_t worst_press_ms;        /* longest time from a press's first contact to its effect: the
-                                     * last frame before a pause, or the metronome running again */
-    uint32_t stalled;               /* 1 while the cat glares: paused for longer than STALL_MS */
+                                     * last frame before a pause, or the song running again */
+    uint32_t stalled;               /* 1 while the cat glares: no sound for longer than STALL_MS */
     uint32_t gyro_reads;            /* 100 more every second, or the angle is wrong */
 } demo_stats;
 
@@ -146,34 +147,21 @@ static void count_flip(tempo_stats_t *run, const beat_pos_t *p, uint32_t *next, 
 }
 
 /** @brief Adds a finished Dance to the statistics of its tempo. */
-static void add_dance(uint32_t song, const tempo_stats_t *run)
+static void add_dance(const stage_t *dance, uint32_t ms, const tempo_stats_t *run)
 {
-    volatile tempo_stats_t *s = &demo_stats.tempo[song];
-    s->bpm = demo_songs[song].bpm;
+    volatile tempo_stats_t *s = &demo_stats.tempo[dance->song % TEMPOS];
+    s->bpm = dance->bpm;
     s->dances += 1;
-    s->ms += DEMO_DANCE_MS;
+    s->ms += ms;
     s->flips += run->flips;
     s->missed += run->missed;
     if (run->worst_gap_ms > s->worst_gap_ms)
         s->worst_gap_ms = run->worst_gap_ms;
 }
 
-static demo_t demo;
 static uint32_t last; /* tick of the last step */
 
-/** @brief Tells the App's log, or any serial terminal, which Scene has just begun. */
-static void log_scene(void)
-{
-    static const char *const names[] = {"Begin", "Ready", "Hole", "Dance", "Outro"};
-    _Static_assert(sizeof names / sizeof names[0] == SCENE_OUTRO + 1, "every Scene has a name");
-    const demo_song_t *song = &demo_songs[demo.song];
-    char text[LINK_UART_LOG_BYTES];
-    snprintf(text, sizeof text, "%s: song %lu, Meter %u, %u BPM\r\n", names[demo.scene],
-             (unsigned long)demo.song + 1, (unsigned)song->meter, (unsigned)song->bpm);
-    link_uart_log(text);
-}
-
-/** @brief Starts the display, the inputs and the script (see uc1.h). */
+/** @brief Starts the display, the inputs and the stage (see uc1.h). */
 void uc1_init(void)
 {
     /* The main loop sleeps between frames; without the debug bit, SWD could then read demo_stats
@@ -190,9 +178,8 @@ void uc1_init(void)
     demo_stats.gyro_id = io_gyro_id();
 
     last = HAL_GetTick();
-    demo_start(&demo, last);
+    stage_init(last);
     demo_stats.magic = 0x44314355u; /* "UC1D" in memory order */
-    log_scene();
 }
 
 /** @brief One turn of the main loop (see uc1.h). */
@@ -206,37 +193,40 @@ void uc1_step(void)
     static show_in_t shown; /* what it was drawn with last */
     static stall_t stall;
 
-    /* The script moves the scene; a Dance that just ended goes into the statistics. */
-    const uint32_t now = HAL_GetTick(), song = demo.song;
-    const scene_t was = demo.scene;
-    if (demo_tick(&demo, now)) {
-        if (was == SCENE_DANCE)
-            add_dance(song, &run);
-        run = (tempo_stats_t){0};
-        next_flip = 0;
-        log_scene();
-    }
+    static stage_t stage;   /* what to show; before each look, what was shown */
 
+    const uint32_t now = HAL_GetTick();
     const io_input_t kit = io_take();
     for (; presses != kit.presses; ++presses)
-        if (demo_pause(&demo, now)) {
+        if (stage_press(now)) {
             /* From here on the old Flip stays, so the press has reached the panel. */
-            if (demo.paused)
-                demo_stats.pauses += 1;
-            else
+            if (stage.paused)
                 demo_stats.resumes += 1;
+            else
+                demo_stats.pauses += 1;
+            stage.paused = !stage.paused;
             if (now - kit.press_ms > demo_stats.worst_press_ms)
                 demo_stats.worst_press_ms = now - kit.press_ms;
         }
-    if (demo.paused) {
+
+    /* A Dance that just ended goes into the statistics, under the song it belonged to. */
+    const stage_t before = stage;
+    stage_look(now, &stage);
+    if (stage.began) {
+        if (before.scene == SCENE_DANCE)
+            add_dance(&before, stage.dance_ms, &run);
+        run = (tempo_stats_t){0};
+        next_flip = 0;
+    }
+    if (stage.paused) {
         shown_at = now; /* a Flip held by a pause is not a slow Flip */
         io_beat(false);
     }
-    /* A song that stands still brings the cat down after 1.0 s and makes it glare at 1.2 s. The
-     * real Board will say the same of an empty Playout buffer (UC3); here only a pause can. */
-    const uint8_t fall = stall_step(&stall, demo.scene == SCENE_DANCE && demo.paused, now - last);
+    /* A song that stands still, paused or with an empty Playout buffer, brings the cat down
+     * after 1.0 s and makes it glare at 1.2 s. */
+    const uint8_t fall = stall_step(&stall, stage.scene == SCENE_DANCE && stage.still, now - last);
     last = now;
-    demo_stats.paused = demo.paused;
+    demo_stats.paused = stage.paused;
     /* Tilt and fall move a hundred times a second and more; they are taken over at the pace of
      * the frames. */
     if (now - drawn >= FRAME_MS) {
@@ -245,7 +235,7 @@ void uc1_step(void)
         in.panic = kit.panic;
     }
     demo_stats.stalled = in.stall == STALL_DONE;
-    if (demo.scene != SCENE_DANCE || in.stall)
+    if (stage.scene != SCENE_DANCE || in.stall)
         waiting = false; /* nothing leans here: the tilt is not late, it is not wanted */
     else if (kit.changed && !waiting) {
         waiting = true;
@@ -265,16 +255,11 @@ void uc1_step(void)
 
     /* Moving scenes run at FRAME_MS. An open Dance is asked every tick, so a Flip is drawn
      * within a millisecond of its time; most answers are "no change". */
-    const uint32_t t = (demo.paused ? demo.pause_ms : now) - demo.since_ms;
-    const bool open_dance = demo.scene == SCENE_DANCE && t >= SCENE_RELEASE_MS;
-    beat_pos_t p;
-    const bool beat = demo_beat(&demo, now, &p);
+    const bool open_dance = stage.scene == SCENE_DANCE && stage.t_ms >= SCENE_RELEASE_MS;
     const uint8_t *frame = NULL;
-    const demo_song_t *playing = &demo_songs[demo.song];
     if (open_dance || now - drawn >= FRAME_MS)
-        /* The demo has no stream: its buffer counts as full, and time alone fills the ring. */
-        frame = scene_draw(demo.scene, t, beat ? &p : NULL, playing->meter, &in, playing->tag,
-                           scene_ring_q16(t, 1, 1));
+        frame = scene_draw(stage.scene, stage.t_ms, stage.beat ? &stage.at : NULL, stage.meter, &in,
+                           stage.tag, stage.arc_q16);
     if (frame == NULL) {
         __WFI(); /* nothing new: sleep until the next tick */
         return;
@@ -289,7 +274,7 @@ void uc1_step(void)
     shown = in;
 
     /* Count what the panel shows now, and blink the green LED on the first Flip of a beat. */
-    const uint32_t part = demo.scene == SCENE_DANCE && !open_dance ? PART_OPENING : demo.scene;
+    const uint32_t part = stage.scene == SCENE_DANCE && !open_dance ? PART_OPENING : stage.scene;
     demo_stats.frames[part] += 1;
     if (cost > demo_stats.worst_frame_ms[part])
         demo_stats.worst_frame_ms[part] = cost;
@@ -299,7 +284,7 @@ void uc1_step(void)
             demo_stats.worst_input_ms = delay;
         waiting = false;
     }
-    if (beat)
-        count_flip(&run, &p, &next_flip, &shown_at, HAL_GetTick());
-    io_beat(beat && p.flip == 0);
+    if (stage.beat)
+        count_flip(&run, &stage.at, &next_flip, &shown_at, HAL_GetTick());
+    io_beat(stage.beat && stage.at.flip == 0);
 }

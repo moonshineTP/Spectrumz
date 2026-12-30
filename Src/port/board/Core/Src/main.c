@@ -26,7 +26,7 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-#include "link_uart.h"
+#include "board_port.h"
 #include "uc1.h"
 
 /* USER CODE END Includes */
@@ -98,8 +98,8 @@ int main(void)
   MX_DAC_Init();
   MX_TIM7_Init();
   /* USER CODE BEGIN 2 */
-  link_uart_start(); /* USART1: the Link, over the ST-LINK cable */
-  uc1_init();        /* LCD, button, gyroscope and the Scenes */
+  board_port_start(); /* the Link over the ST-LINK cable, and the sound on PA5 */
+  uc1_init();         /* LCD, button, gyroscope and the Scenes */
 
   /* USER CODE END 2 */
 

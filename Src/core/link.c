@@ -19,6 +19,7 @@ uint16_t link_crc16(uint16_t crc, const uint8_t *p, size_t n) {
 void link_init(link_t *l, int16_t *ring, uint32_t cap) {
   l->state = S_SYNC;
   l->crc_errors = 0;
+  l->fed = 0;
   l->ring = ring;
   l->cap = cap;
   link_stream_start(l, 0);
@@ -35,6 +36,7 @@ static uint16_t frame_crc(const link_t *l) {
 }
 
 int link_feed(link_t *l, uint8_t b) {
+  l->fed++;
   switch (l->state) {
   /* Header: wait for SYNC, then TYPE and a little-endian LEN */
   case S_SYNC: if (b == LINK_SYNC) l->state = S_TYPE; return 0;
@@ -65,6 +67,13 @@ int link_feed(link_t *l, uint8_t b) {
   }
   l->state = S_SYNC;
   return 0;
+}
+
+int link_cut(link_t *l) {
+  if (l->state == S_SYNC) return 0;
+  l->state = S_SYNC;
+  l->crc_errors++;
+  return 1;
 }
 
 size_t link_encode(uint8_t *out, uint8_t type, const uint8_t *payload, uint16_t len) {
