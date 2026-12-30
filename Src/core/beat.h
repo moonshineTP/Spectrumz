@@ -19,7 +19,7 @@ typedef struct {
     const uint32_t *marks;   /* Beat marks: PCM sample index of each beat start, ascending */
     uint32_t count;
     uint32_t sample_rate;    /* fs in Hz */
-    uint8_t meter;           /* M: beats per bar, 2, 3 or 4; 0 = unknown (Tier 1 START has none) */
+    uint8_t meter;           /* M: beats per bar, 2 to 7; 0 = unknown (Tier 1 START has none) */
     uint32_t first_downbeat; /* index into marks of the first Downbeat; 0 when unknown */
 } beat_map_t;
 

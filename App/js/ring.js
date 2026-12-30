@@ -8,7 +8,7 @@
 
 /** Silent DAC samples after START before sound may start: 3 s at 22,050 Hz, so the Hole
  *  always lasts at least 3 s (protocol.md "When sound starts", HOLE_MIN_MS). */
-export const HOLD_SAMPLES = 66150;
+export const HOLD_SAMPLES = (3000 * 22050) / 1000; // SCENE_HOLE_MIN_MS x 22,050 Hz = 66,150; parity.test.mjs locks it to scene.h
 
 /**
  * Credit: total PCM bytes, counted from START, the Board can hold right now.

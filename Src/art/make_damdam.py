@@ -200,18 +200,50 @@ EYE = [  # 10 x 10, catchlights upper-left and lower-right on both eyes
 ]
 
 
-def build_head():
+EYE_PANIC = [  # same 10 x 10 ring as EYE: all white, the pupil shrunk to a dot
+    "..kkkkkk..",
+    ".kLLLLLLk.",
+    "kLLLLLLLLk",
+    "kLLLLLLLLk",
+    "kLLLeeLLLk",
+    "kLLLeeLLLk",
+    "kLLLLLLLLk",
+    "kLLLLLLLLk",
+    ".kLLLLLLk.",
+    "..kkkkkk..",
+]
+
+
+EYE_SULK = [  # left eye, 10 x 7: a heavy lid that drops towards the nose, a slit of eye below
+    "kk........",
+    ".kkkk.....",
+    ".kiikkkk..",
+    ".kieLiikkk",
+    ".kieeeiik.",
+    "..kkiiik..",
+    "....kkk...",
+]
+
+
+def build_head(face="calm"):
     """Head layer: ears, tabby head, white muzzle, face, and the fur ruff below the chin.
 
+    Args:
+        face: "calm"; "panic", startled, for a kit tilted past 20 degrees; or "sulk",
+            glaring from under half-closed lids, for a stalled song. The ruff and the head
+            below row 24 keep one silhouette in all three, so the neck stays closed.
     Returns:
         dict (x, y) -> palette name on the full canvas.
     """
     head = {}
+    sulk = face == "sulk"
 
-    # Ears: tabby triangles with a pink inside, mirrored
-    paint(head, mirror(triangle((13, 1), (10, 19), (27, 11))), "g")
-    paint(head, mirror(triangle((14, 5), (13, 16), (23, 12))), "p")
-    paint(head, mirror(triangle((14, 9), (13, 16), (17, 15))), "P")
+    # Ears: tabby triangles with a pink inside, mirrored; a sulking cat folds them out and down
+    outer, inner, deep = (((10, 5), (12, 24), (28, 11)), ((12, 8), (14, 20), (24, 12)), ((12, 10), (14, 20), (18, 16))) \
+        if sulk else (((13, 1), (10, 19), (27, 11)), ((14, 5), (13, 16), (23, 12)), ((14, 9), (13, 16), (17, 15)))
+    paint(head, mirror(triangle(*outer)), "g")
+    paint(head, mirror(triangle(*inner)), "p")
+    paint(head, mirror(triangle(*deep)), "P")
 
     # Head: one chubby superellipse, so the silhouette stays clean
     skull = smooth(superellipse(CX, 26, 21.5, 16.5, p=2.4))
@@ -239,12 +271,31 @@ def build_head():
     recolor(head, {(x, y) for x, y in ruff if (x, y + 1) not in ruff}, "c", "w")
     recolor(head, {(x, y + 1) for x, y in edge_of(skull) if y >= 38}, "c", "w")
 
-    # Eyes (same stamp twice, so the light comes from one side), nose and mouth
-    stamp(head, 18, 21, EYE)
-    stamp(head, 36, 21, EYE)
-    paint(head, {(31, 31), (32, 31)}, "p")
-    paint(head, {(30, 31), (33, 31), (31, 32), (32, 32)}, "P")
-    paint(head, mirror({(31, 33), (30, 34), (29, 34), (28, 33)}), "k")
+    # Eyes: the same stamp twice, so the light comes from one side; the glare is mirrored
+    if sulk:
+        stamp(head, 18, 25, EYE_SULK)
+        stamp(head, 36, 25, [row[::-1] for row in EYE_SULK])
+    else:
+        stamp(head, 18, 21, EYE_PANIC if face == "panic" else EYE)
+        stamp(head, 36, 21, EYE_PANIC if face == "panic" else EYE)
+
+    # Nose; the bowed face carries it two rows lower
+    drop = 2 if sulk else 0
+    paint(head, {(31, 31 + drop), (32, 31 + drop)}, "p")
+    paint(head, {(30, 31 + drop), (33, 31 + drop), (31, 32 + drop), (32, 32 + drop)}, "P")
+
+    if sulk:
+        # Corners of the mouth pulled down
+        paint(head, mirror({(31, 36), (30, 36), (29, 37), (28, 38)}), "k")
+    elif face == "panic":
+        # Mouth open in an "o", brows pushed up in the middle, one drop of sweat
+        paint(head, mirror({(31, 34), (30, 35), (30, 36), (30, 37), (31, 38)}), "k")
+        paint(head, mirror({(31, 35), (31, 36), (31, 37)}), "P")
+        paint(head, mirror({(19, 19), (20, 19), (21, 18), (22, 18), (23, 17), (24, 17)}), "s")
+        paint(head, {(50, 19), (50, 20), (49, 21), (50, 21), (51, 21), (49, 22), (50, 22), (51, 22), (50, 23)}, "L")
+    else:
+        # The usual small smile
+        paint(head, mirror({(31, 33), (30, 34), (29, 34), (28, 33)}), "k")
 
     outline(head, soft_from=40)
     return head
@@ -393,13 +444,14 @@ def rows_of(layer, y0, height):
             for y in range(y0, y0 + height)]
 
 
-def write_header(path, head, body, head_back, body_back):
+def write_header(path, head, body, head_back, body_back, head_panic, head_sulk):
     """Writes damdam.h: sizes, slack, palette, and the four layers as char grids.
 
     Args:
         path: output file.
         head, body: front layers from build_head and build_body.
         head_back, body_back: back-view layers; same rows and slack as the front ones.
+        head_panic, head_sulk: the front head with the startled and the glaring face.
     """
     pal = ", ".join(f"0x{rgb:06X}" for _, rgb, _ in PALETTE)
     legend = "\n".join(f" *   {i:x} {desc}" for i, (_, _, desc) in enumerate(PALETTE))
@@ -448,6 +500,16 @@ def write_header(path, head, body, head_back, body_back):
         *[f'    "{r}",' for r in rows_of(body_back, BODY_Y, BODY_H)],
         "};",
         "",
+        "/* The front head, startled: drawn when the kit is tilted past 20 degrees (input.h). */",
+        "static const char ART_HEAD_PANIC[ART_HEAD_H][ART_W + 1] = {",
+        *[f'    "{r}",' for r in rows_of(head_panic, 0, HEAD_H)],
+        "};",
+        "",
+        "/* The front head, glaring with folded ears: drawn while the song is stalled or paused. */",
+        "static const char ART_HEAD_SULK[ART_HEAD_H][ART_W + 1] = {",
+        *[f'    "{r}",' for r in rows_of(head_sulk, 0, HEAD_H)],
+        "};",
+        "",
         "#endif",
         "",
     ]
@@ -480,6 +542,40 @@ def write_preview(path, pairs, zoom=5):
     img.resize((img.width * zoom, img.height * zoom), Image.NEAREST).save(path)
 
 
+def write_tilt_preview(path, layers, zoom=5):
+    """Renders the front cat leaning as the kit tilts, to check neck, screen edge and face.
+
+    The lean is the core's: rows at or above the neck move by it, rows below shear down to
+    feet that stay put. Each cell is as wide as the LCD (80 art pixels), so what is cut off
+    here is cut off there.
+
+    Args:
+        path: output PNG.
+        layers: dict with keys head, body, head_panic.
+        zoom: screen pixels per art pixel in the preview.
+    """
+    import math
+
+    from PIL import Image
+
+    rgb = {name: ((v >> 16) & 255, (v >> 8) & 255, v & 255) for name, v, _ in PALETTE}
+    screen, angles = 80, (-30, -20, -10, 0, 10, 20, 30)
+    neck, feet = HEAD_H - 1, H - 1
+    img = Image.new("RGB", ((screen + 2) * len(angles), H + 4), (0x2A, 0x20, 0x1B))  # Theme Espresso
+
+    # Body sheared about the feet, then the head as one block on the neck row
+    for i, deg in enumerate(angles):
+        lean = (feet - neck) * math.tan(math.radians(deg))
+        head = layers["head_panic"] if abs(deg) >= 20 else layers["head"]
+        for layer, whole in ((layers["body"], False), (head, True)):
+            for (x, y), name in layer.items():
+                shift = lean if whole or y <= neck else lean * (feet - y) / (feet - neck)
+                sx = x + (screen - W) // 2 + round(shift)
+                if 0 <= sx < screen:
+                    img.putpixel((i * (screen + 2) + sx, y + 2), rgb[name])
+    img.resize((img.width * zoom, img.height * zoom), Image.NEAREST).save(path)
+
+
 def write_layer_pngs(folder, layers, zooms=(3, 2)):
     """Writes each layer as a transparent PNG at screen size, for TouchGFX Image widgets.
 
@@ -489,7 +585,7 @@ def write_layer_pngs(folder, layers, zooms=(3, 2)):
 
     Args:
         folder: output folder; gets damdam_{head,body}[_back][_x2].png.
-        layers: dict with keys head, body, head_back, body_back.
+        layers: dict of the layers; keys starting with head use the head's rows.
         zooms: screen pixels per art pixel; 3 is the Dance layout (no suffix), 2 the
             Begin/Ready layout (suffix _x2).
     """
@@ -514,18 +610,24 @@ def main():
     """Builds both layers, writes damdam.h next to this script, and optionally a preview and PNGs."""
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--preview", type=pathlib.Path, help="also write a PNG preview here")
+    ap.add_argument("--tilt", type=pathlib.Path, help="also write a PNG of the cat leaning from -30 to 30 degrees here")
     ap.add_argument("--png", type=pathlib.Path, help="also write every layer as TouchGFX PNGs (zoom 3 and 2) into this folder")
     args = ap.parse_args()
 
     layers = {"head": build_head(), "body": build_body(),
-              "head_back": build_head_back(), "body_back": build_body_back()}
+              "head_back": build_head_back(), "body_back": build_body_back(),
+              "head_panic": build_head("panic"), "head_sulk": build_head("sulk")}
     out = pathlib.Path(__file__).with_name("damdam.h")
     write_header(out, **layers)
-    # Preview rows: front, back (Begin), front head on back body (Ready)
+    # Preview rows: front, back (Begin), front head on back body (Ready), startled, glaring
     if args.preview:
         write_preview(args.preview, [(layers["head"], layers["body"]),
                                      (layers["head_back"], layers["body_back"]),
-                                     (layers["head"], layers["body_back"])])
+                                     (layers["head"], layers["body_back"]),
+                                     (layers["head_panic"], layers["body"]),
+                                     (layers["head_sulk"], layers["body"])])
+    if args.tilt:
+        write_tilt_preview(args.tilt, layers)
     if args.png:
         write_layer_pngs(args.png, layers)
     print(f"wrote {out.name} ({len(PALETTE)} tones, {len(layers)} layers)")

@@ -1,0 +1,126 @@
+/**
+ * @file scene.c
+ * @brief Pose of the Begin and Ready scenes and the Hole's ring arc (see scene.h); integer math only.
+ *
+ * Ready's idle beat is exact, 104 beats per 60,000 ms, not a rounded 577 ms, so its 4/4 bar
+ * (30,000/13 ms) and Begin's 3 s nod both fit SCENE_IDLE_PERIOD_MS a whole number of times.
+ */
+#include "scene.h"
+
+#include "../art/damdam.h"
+
+#define MS_PER_MIN 60000u
+#define Z_ZOOM_TO 3 /* a flying z lands at the wordmark's zoom */
+
+/* The layout numbers in scene.h follow from the art, the screen and each other. */
+_Static_assert(SCENE_STAGE_W == SHOW_W, "ratios are of the 240 px screen width");
+_Static_assert(SCENE_CAT_X == (SHOW_W - ART_W * SCENE_IDLE_ZOOM) / 2, "small cat is centred");
+_Static_assert(SCENE_TITLE_Y * 5 == SHOW_H, "the title splits the screen 1 : 4");
+_Static_assert(SCENE_CAT_TOP == (SHOW_H * 382 + 500) / 1000, "head top on the upper golden line");
+_Static_assert(SCENE_CAT_FEET == SCENE_CAT_TOP + ART_H * SCENE_IDLE_ZOOM, "feet sit on the ground");
+_Static_assert(SCENE_RIG_NUM * SHOW_ZOOM < SCENE_IDLE_ZOOM * SCENE_RIG_DEN, "Ready moves less than a Dance");
+_Static_assert(SCENE_ZSLOT_W == SCENE_GLYPH_W * Z_ZOOM_TO && SCENE_ZSLOT_H == SCENE_GLYPH_H * Z_ZOOM_TO,
+               "the z slot holds one glyph at the wordmark's zoom");
+_Static_assert(SCENE_ZSLOT_Y == SCENE_TITLE_Y - SCENE_ZSLOT_H / 2, "the z slot is centred on the title");
+_Static_assert(SCENE_Z_FLIGHT_MS < SCENE_Z_COUNT * SCENE_Z_PERIOD_MS, "a z lands before its index is reused");
+_Static_assert(SCENE_NOD_DOWN <= ART_SLACK_DOWN * SCENE_IDLE_ZOOM && -SCENE_NOD_UP <= ART_SLACK_Y * SCENE_IDLE_ZOOM,
+               "the nod stays inside the neck's slack");
+_Static_assert(SCENE_IDLE_PERIOD_MS % (SCENE_Z_COUNT * SCENE_Z_PERIOD_MS) == 0, "period holds whole z cycles");
+_Static_assert(SCENE_IDLE_PERIOD_MS % SCENE_NOD_PERIOD_MS == 0, "period holds whole nods");
+_Static_assert(SCENE_IDLE_PERIOD_MS * SCENE_IDLE_BPM % (MS_PER_MIN * SCENE_IDLE_METER) == 0,
+               "period holds whole bars");
+
+/** @brief Ready's light Hào Hứng at t_ms (< SCENE_IDLE_PERIOD_MS) on the synthetic 4/4 clock, in zoom-2 pixels. */
+static show_rig_t warmup_rig(uint32_t t_ms)
+{
+    /* Beats elapsed = t_ms * BPM / 60,000, exactly: whole beats and the remainder as the phase. */
+    uint32_t q = t_ms * SCENE_IDLE_BPM;
+    beat_pos_t p = {0};
+    p.beat = q / MS_PER_MIN;
+    p.count = (int32_t)p.beat;
+    p.flips = MS_PER_MIN;
+    p.flip = q % MS_PER_MIN;
+    p.bar_beat = (uint8_t)(p.beat % SCENE_IDLE_METER);
+    p.phase_q16 = (uint16_t)(((uint64_t)p.flip << 16) / p.flips);
+    show_rig_t r = show_rig(&p, SCENE_IDLE_METER);
+    /* Zoom 3 to zoom 2, and lighter; C division truncates toward zero, so the head stays inside the slack. */
+    r.body.x = (int16_t)(r.body.x * SCENE_RIG_NUM / SCENE_RIG_DEN);
+    r.body.y = (int16_t)(r.body.y * SCENE_RIG_NUM / SCENE_RIG_DEN);
+    r.body.lean = (int16_t)(r.body.lean * SCENE_RIG_NUM / SCENE_RIG_DEN);
+    r.head.x = (int16_t)(r.head.x * SCENE_RIG_NUM / SCENE_RIG_DEN);
+    r.head.y = (int16_t)(r.head.y * SCENE_RIG_NUM / SCENE_RIG_DEN);
+    return r;
+}
+
+/** @brief Begin's nod at f_ms (< SCENE_NOD_PERIOD_MS): the body rests, the head sinks slowly, then lifts. */
+static show_rig_t nod_rig(uint32_t f_ms)
+{
+    /* Progress through the droop, or through the lift after it, in Q8. */
+    const bool droop = f_ms < SCENE_NOD_DROOP_MS;
+    const uint32_t part = droop ? f_ms : f_ms - SCENE_NOD_DROOP_MS;
+    const uint32_t len = droop ? SCENE_NOD_DROOP_MS : SCENE_NOD_PERIOD_MS - SCENE_NOD_DROOP_MS;
+    const int32_t u = (int32_t)(part * 256u / len);
+    /* Smoothstep 3u^2 - 2u^3 slows the head at both ends; the lift runs it backwards. */
+    const int32_t e = (3 * u * u - 2 * u * u * u / 256) / 256;
+    const int32_t down = droop ? e : 256 - e;
+    show_rig_t r = {{0, 0, 0}, {0, 0, 0}};
+    r.head.y = (int16_t)(SCENE_NOD_UP + (SCENE_NOD_DOWN - SCENE_NOD_UP) * down / 256);
+    return r;
+}
+
+/** @brief One flying z, age_ms (0..SCENE_Z_FLIGHT_MS) after it left the head. */
+static scene_z_t flying_z(uint32_t age_ms)
+{
+    /* Ease in, e = u^2 in Q8: it lingers at the head, then slips quickly into the title, so it
+     * covers the wordmark's own z only for a moment. */
+    const int32_t u = (int32_t)(age_ms * 256u / SCENE_Z_FLIGHT_MS);
+    const int32_t e = u * u / 256;
+    /* Quadratic Bezier in Q16 weights (a + b + c = 65536): head top, out right, up to the slot. */
+    const int32_t a = (256 - e) * (256 - e), b = 2 * (256 - e) * e, c = e * e;
+    scene_z_t z = {0, 0, 0, THEME_HOLLY, true};
+    z.x = (int16_t)((a * SCENE_Z_FROM_X + b * SCENE_Z_VIA_X + c * SCENE_ZSLOT_X) / 65536);
+    z.y = (int16_t)((a * SCENE_Z_FROM_Y + b * SCENE_Z_VIA_Y + c * SCENE_ZSLOT_Y) / 65536);
+    /* It grows from x1 to the wordmark's x3 along the same ease. */
+    z.zoom_q6 = (uint8_t)(64 + (Z_ZOOM_TO - 1) * 64 * e / 256);
+    return z;
+}
+
+/** @brief Pose of scene s at t_ms after it began (see scene.h). */
+scene_pose_t scene_pose(scene_t s, uint32_t t_ms)
+{
+    /* Hole and Dance: rest rig, no z, no wordmark. */
+    scene_pose_t pose = {0};
+    for (int i = 0; i < SCENE_Z_COUNT; ++i)
+        pose.z[i].slot = THEME_HOLLY;
+
+    /* Ready is awake: the warm-up, and the whole wordmark. */
+    if (s == SCENE_READY) {
+        pose.rig = warmup_rig(t_ms % SCENE_IDLE_PERIOD_MS);
+        pose.word_z = true;
+    }
+
+    /* Begin is asleep: the nod, and the wordmark's z waits for the first landing. */
+    if (s == SCENE_BEGIN) {
+        pose.rig = nod_rig(t_ms % SCENE_NOD_PERIOD_MS);
+        pose.word_z = t_ms >= SCENE_Z_FLIGHT_MS;
+        /* The latest launches, newest first; z number k left the head at k * SCENE_Z_PERIOD_MS. */
+        const uint32_t newest = t_ms / SCENE_Z_PERIOD_MS;
+        for (uint32_t back = 0; back < SCENE_Z_COUNT && back <= newest; ++back) {
+            const uint32_t k = newest - back, age = t_ms - k * SCENE_Z_PERIOD_MS;
+            if (age <= SCENE_Z_FLIGHT_MS)
+                pose.z[k % SCENE_Z_COUNT] = flying_z(age);
+        }
+    }
+    return pose;
+}
+
+/** @brief The Hole's ring arc in Q0.16 (see scene.h). */
+uint16_t scene_ring_q16(uint32_t t_ms, uint32_t buffered, uint32_t cap)
+{
+    /* Each term saturates at 65535, the largest Q0.16 below 1.0. */
+    uint32_t by_time = t_ms >= SCENE_HOLE_MIN_MS ? 65535u : t_ms * 65536u / SCENE_HOLE_MIN_MS;
+    uint32_t by_fill = (cap == 0 || buffered >= cap)
+                           ? 65535u : (uint32_t)(((uint64_t)buffered << 16) / cap);
+    /* The arc waits for the slower of time and buffer. */
+    return (uint16_t)(by_time < by_fill ? by_time : by_fill);
+}

@@ -2,7 +2,7 @@
  * @file show.js
  * @brief Dam Dam on a 240 x 320 canvas: a mirror of Src/core/show.c for the Board ảo.
  *
- * The choreography (DANCES, isin, motionPx, showRig), the shadow and the L8 raster are
+ * The choreography (NODES, curve, showRig; isin for the notes), the shadow and the L8 raster are
  * copied term for term from show.c. tests/parity.test.mjs checks the rig, the shadow and a
  * hash of every whole frame against what the C code prints.
  * The art is not copied: loadArt() reads Src/art/damdam.h itself, so the cat has one
@@ -14,29 +14,73 @@ export const SHOW_H = 320;
 
 /* ---------------------------------------------------------------- choreography */
 
-const WAVE_NONE = 0, WAVE_SIN = 1, WAVE_HOP = 2;
-const turn = (f) => Math.trunc(f * 65536); // TURN(f) in show.c
-const NONE = { wave: WAVE_NONE, period: 0, amp: 0, lag: 0 };
-/** @returns {{wave:number, period:number, amp:number, lag:number}} one motion term */
-const term = (wave, period, amp, lag) => ({ wave, period, amp, lag });
+/* The Dance path (docs/scenes.md, NODES in show.c): a bar of M beats has M Nodes, one pose
+ * per beat, reached on that beat's Flip 0; between two beats every column follows a cubic
+ * curve through the Nodes around it, and body y adds a hop. Columns: body x, body y, lean,
+ * head x, head y, hop, in pixels at ZOOM. Row 0 is the unknown Meter (two Nodes in turn). */
+export const NODES = Object.freeze([
+  // unknown Meter: Hào Hứng with no Downbeat, by the parity of the beat count
+  [[-2, 0, -3, 0, 4, 14], [2, 0, 3, 0, -8, 14]],
+  null,
+  // Vô Tư
+  [[-3, 3, -5, -12, 2, 6], [3, 0, 5, 12, -3, 3]],
+  // Du Dương
+  [[0, 5, 0, -9, 4, 0], [4, -2, 12, 8, -3, 0], [-4, -2, -12, 2, -3, 0]],
+  // Hào Hứng
+  [[0, 3, 0, 0, 6, 21], [-4, 0, -6, -5, -9, 14], [4, 1, 6, 5, 4, 17], [0, 0, 0, 0, -11, 14]],
+  // 3 + 2: Du Dương, then Vô Tư
+  [[0, 5, 0, -9, 4, 0], [4, -2, 12, 8, -3, 0], [-4, -2, -12, 2, -3, 5], [-3, 3, -5, -12, 2, 6], [3, 0, 5, 12, -3, 3]],
+  // 3 + 3: Du Dương to the right, then to the left
+  [[0, 5, 0, -9, 4, 0], [2, 0, 7, 0, -1, 0], [4, -3, 12, 8, -4, 0], [0, 4, 0, 9, 3, 0], [-2, 0, -7, 0, -1, 0], [-4, -3, -12, -8, -4, 0]],
+  // 2 + 2 + 3: Vô Tư twice, then Du Dương
+  [[-3, 5, -5, -12, 4, 8], [3, 0, 5, 12, -3, 3], [-2, 3, -3, -8, 2, 5], [2, 0, 3, 8, -3, 3], [0, 4, 0, -9, 4, 0], [4, -2, 12, 8, -3, 0], [-4, -2, -12, 2, -3, 5]],
+].map((m) => m && Object.freeze(m.map((n) => Object.freeze(n)))));
+const METER_MIN = 2, METER_MAX = 7;
 
-export const DANCE = Object.freeze({ VO_TU: 0, DU_DUONG: 1, HAO_HUNG: 2 });
-export const DANCE_NAME = ['Vô Tư', 'Du Dương', 'Hào Hứng'];
+/** The Dance of each Meter, for the page; the Board draws no name. */
+const DANCE_NAMES = Object.freeze({ 0: 'Hào Hứng', 2: 'Vô Tư', 3: 'Du Dương', 4: 'Hào Hứng', 5: 'Du Dương + Vô Tư', 6: 'Du Dương hai bên', 7: 'Vô Tư + Vô Tư + Du Dương' });
+/** How the page writes each Meter. */
+export const METER_LABEL = Object.freeze({ 2: '2/4', 3: '3/4', 4: '4/4', 5: '5/4', 6: '6/8', 7: '7/8' });
 
-/* Same numbers as DANCES[] in show.c; unused terms stay NONE. */
-const DANCES = [
-  // Vô Tư, 2/4: the head shakes once per bar, the body drifts over two bars
-  { head_x: term(WAVE_SIN, 2, -12, turn(0.25)), head_y: term(WAVE_HOP, 1, -3, 0),
-    body_x: term(WAVE_SIN, 4, 5, 0), body_y: NONE, body_lean: term(WAVE_SIN, 4, 4, 0), accent_q4: 16 },
-  // Du Dương, 3/4: one sway per bar from the feet up, the head half a beat behind
-  { body_lean: term(WAVE_SIN, 3, 12, 0), body_x: term(WAVE_SIN, 3, 4, 0),
-    body_y: term(WAVE_SIN, 3, 3, turn(0.25)), head_x: term(WAVE_SIN, 3, 10, turn(-1 / 6)), head_y: NONE, accent_q4: 16 },
-  // Hào Hứng, 4/4: the body hops every beat, the head lifts on beats 2 and 4
-  { body_y: term(WAVE_HOP, 1, -14, 0), body_lean: term(WAVE_SIN, 2, 3, 0),
-    head_y: term(WAVE_SIN, 2, -10, turn(-0.25)), body_x: NONE, head_x: NONE, accent_q4: 24 },
-];
+/**
+ * A Meter with a Dance of its own, else 0 (known_meter): 2..7 stay, anything else is unknown.
+ * @param {number} meter M
+ * @returns {number} M or 0
+ */
+export function knownMeter(meter) {
+  return meter >= METER_MIN && meter <= METER_MAX ? meter : 0;
+}
 
-/* sin(pi/2 * i/64) in Q14, i = 0..64: one quarter wave (SINQ in show.c). */
+/**
+ * The Dance's name for a Meter, as the page shows it.
+ * @param {number} meter M or 0
+ * @returns {string} name
+ */
+export function danceName(meter) {
+  return DANCE_NAMES[knownMeter(meter)];
+}
+
+/**
+ * One column between Nodes B (this beat) and C (the next), A before and D after them, at t in
+ * 1/1024 of the beat (curve): the cubic through the Nodes, minus the hop's parabola, as one
+ * numerator over 2^31 rounded once, halves away from zero. Every product stays below 2^53, so
+ * plain numbers are exact here and no bit operator may touch them.
+ * @param {number} a Node before
+ * @param {number} b Node of this beat
+ * @param {number} c Node of the next beat
+ * @param {number} d Node after
+ * @param {number} hop jump height, px (body y only)
+ * @param {number} t beat phase, 0..1023
+ * @returns {number} the column's value, px at ZOOM
+ */
+function curve(a, b, c, d, hop, t) {
+  const n = 2 * b * 2 ** 30 + (c - a) * t * 2 ** 20 + (2 * a - 5 * b + 4 * c - d) * t * t * 2 ** 10 +
+    (3 * b - a - 3 * c + d) * t * t * t - 4 * hop * t * (1024 - t) * 2 ** 11;
+  // round_div(n, 2^31); the small quotient may take | 0, which also turns -0 into 0
+  return Math.trunc((n + (n < 0 ? -(2 ** 30) : 2 ** 30)) / 2 ** 31) | 0;
+}
+
+/* sin(pi/2 * i/64) in Q14, i = 0..64: one quarter wave (SINQ in show.c), for the notes. */
 const SINQ = [
   0, 402, 804, 1205, 1606, 2006, 2404, 2801, 3196, 3590, 3981, 4370, 4756,
   5139, 5520, 5897, 6270, 6639, 7005, 7366, 7723, 8076, 8423, 8765, 9102, 9434,
@@ -57,61 +101,34 @@ function isin(t) {
   return q & 2 ? -v : v;
 }
 
-/**
- * One motion term at beat count `count` and Beat phase `phi`, in screen pixels.
- * @param {{wave:number, period:number, amp:number, lag:number}} m term
- * @param {number} count beats since the first Downbeat
- * @param {number} phi Beat phase, Q16
- * @param {number} boostQ4 amplitude scale, 16 = 1x
- * @returns {number}
- */
-function motionPx(m, count, phi, boostQ4) {
-  // Unused terms contribute nothing
-  if (m.wave === WAVE_NONE || m.period === 0) return 0;
-  // Place in the cycle: (count mod period + phi) / period, in Q16 turns, plus the lag
-  let c = count % m.period;
-  if (c < 0) c += m.period;
-  const t = (Math.floor(((c << 16) + phi) / m.period) + m.lag) & 0xffff;
-  // HOP takes half a sine wave, so it starts at 0 and never goes negative
-  const s = m.wave === WAVE_HOP ? isin(t >>> 1) : isin(t);
-  return Math.trunc((m.amp * boostQ4 * s) / (16 << 14)) | 0; // | 0 turns -0 into 0, as in C
-}
-
 /* Art geometry from damdam.h, at the 3x zoom show.c uses. */
-const ZOOM = 3, ART_W = 64, ART_H = 72, ART_HEAD_H = 48, ART_BODY_Y = 34, ART_BODY_H = 38;
+export const ZOOM = 3, ART_W = 64, ART_H = 72, ART_HEAD_H = 48, ART_BODY_Y = 34, ART_BODY_H = 38;
 const SLACK_X = 4 * ZOOM, SLACK_UP = 4 * ZOOM, SLACK_DOWN = 2 * ZOOM;
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
 /**
- * Picks the Dance for a Meter: 2 Vô Tư, 3 Du Dương, 4 or unknown Hào Hứng.
- * @param {number} meter M or 0
- * @returns {number} a DANCE value
- */
-export function showDance(meter) {
-  return meter === 2 ? DANCE.VO_TU : meter === 3 ? DANCE.DU_DUONG : DANCE.HAO_HUNG;
-}
-
-/**
- * Rig pose at one Flip, sampled at Beat phase j/k (show_rig).
- * @param {number} dance DANCE value
+ * Rig pose at one Flip, sampled at Beat phase j/k (show_rig): the Nodes around this beat in
+ * the closed bar, one curve per column.
  * @param {import('./beat.js').BeatPos | null} p beat position, null for the rest pose
- * @param {number} meter M or 0
+ * @param {number} meter M or 0; outside 2..7 counts as unknown
  * @returns {{body:{x:number,y:number,lean:number}, head:{x:number,y:number,lean:number}}}
  */
-export function showRig(dance, p, meter) {
+export function showRig(p, meter) {
   const r = { body: { x: 0, y: 0, lean: 0 }, head: { x: 0, y: 0, lean: 0 } };
   // Outside the Beat map the cat stands still
   if (!p) return r;
-  // Sample at the Flip's own phase j/k, so every target draws the same frame
-  const d = DANCES[dance];
-  const phi = p.flips ? Math.floor((p.flip * 65536) / p.flips) : 0;
-  const boost = meter && p.barBeat === 0 ? d.accent_q4 : 16;
-  // Body and head each follow their own terms; the head stays inside the art's slack
-  r.body.x = motionPx(d.body_x, p.count, phi, 16);
-  r.body.y = motionPx(d.body_y, p.count, phi, boost);
-  r.body.lean = motionPx(d.body_lean, p.count, phi, 16);
-  r.head.x = clamp(motionPx(d.head_x, p.count, phi, 16), -SLACK_X, SLACK_X);
-  r.head.y = clamp(motionPx(d.head_y, p.count, phi, 16), -SLACK_UP, SLACK_DOWN);
+  // The Nodes around this beat; without a Meter two Nodes take turns by the beat count's parity
+  const k = knownMeter(meter), m = k || 2, b = k ? p.barBeat % m : p.count & 1;
+  const n = NODES[k], n0 = n[(b + m - 1) % m], n1 = n[b], n2 = n[(b + 1) % m], n3 = n[(b + 2) % m];
+  // Sample at the Flip's own phase j/k, in 1/1024 of the beat, so every target draws the same frame
+  const phi = p.flips ? Math.floor((p.flip * 65536) / p.flips) : 0, t = phi >> 6;
+  const col = (i, hop = 0) => curve(n0[i], n1[i], n2[i], n3[i], hop, t);
+  r.body.x = col(0);
+  r.body.y = col(1, n1[5]);
+  r.body.lean = col(2);
+  // The curve may swing a little past a Node; the head stays inside the art's slack
+  r.head.x = clamp(col(3), -SLACK_X, SLACK_X);
+  r.head.y = clamp(col(4), -SLACK_UP, SLACK_DOWN);
   return r;
 }
 
@@ -180,38 +197,159 @@ export async function loadArt(urls = ART_URLS) {
  * carries the same eight colours as CSS variables. The cat tones start at ART_BASE. */
 export const THEME = Object.freeze({ ESPRESSO: 0, MOCHA: 1, SNOW: 2, SAND: 3, STONE: 4, ASH: 5, INK: 6, HOLLY: 7 });
 export const THEME_RGB = [0x2a201b, 0x3d312a, 0xfbf8f1, 0xc9b9a3, 0x907e6d, 0x6d5d4f, 0x0f0b09, 0xff6b6b];
+/* Slots 8..15 fade Snow, then Holly, toward Espresso: 80, 60, 40, 20 %. An L8 pixel cannot be
+ * translucent, so a fading note steps through these slots instead. */
+const FADE_RGB = [0xd1cdc6, 0xa7a29b, 0x7e7671, 0x544b46, 0xd45c5b, 0xaa4d4b, 0x7f3e3b, 0x552f2b];
 const ART_BASE = 16, PALETTE_SIZE = 32;
+
+/** The glow, note and fade constants of show.h, without the SHOW_ prefix; "showconsts" locks them. */
+export const SHOW_K = Object.freeze({
+  GLOW_X: 60, GLOW_W: 120, GLOW_Y: 276, GLOW_H: 10, NOTES: 3, NOTE_W: 8, NOTE_H: 11, NOTE_ZOOM: 2,
+  FADE_STEPS: 4, FADE_SNOW: 8, FADE_HOLLY: 12,
+});
+
+/** show_note_art: an eighth note, and the beamed pair a Downbeat sends up; MSB on the left. */
+export const NOTE_ART = [
+  [0x0c, 0x0e, 0x0b, 0x09, 0x09, 0x0a, 0x08, 0x78, 0xf8, 0xf8, 0x70],
+  [0x3f, 0x3f, 0x21, 0x21, 0x21, 0x21, 0x21, 0xe7, 0xe7, 0xc6, 0x00],
+];
 
 /* Roles on screen, as aliases of Theme slots (the enum at the top of show.c). */
 const BG = THEME.ESPRESSO, FLOOR = THEME.MOCHA, SHADOW = THEME.INK;
 const DOT_ON = THEME.SNOW, DOT_OFF = THEME.STONE, DOT_DOWN = THEME.HOLLY;
 const SEG_ON = THEME.SAND, SEG_OFF = THEME.ASH;
 
-/* Screen layout from show.c: a footer stage at the bottom, the 3x cat standing CAT_LIFT px
- * above it, with its shadow on the ground line in between. */
+/* Screen layout from show.c: a footer stage at the bottom; the dancing cat, drawn at 2.7 screen
+ * pixels per art pixel (90 % of ZOOM, user 29-12-2026), stands on the ground line above it,
+ * with its shadow on that line. Rigs still count in pixels at ZOOM. */
 const FOOT_W = SHOW_W / 2, FOOT_H = 34, FOOT_X = (SHOW_W - FOOT_W) / 2, FOOT_Y = SHOW_H - FOOT_H;
-const CAT_LIFT = 20;
-const CAT_X = (SHOW_W - ART_W * ZOOM) / 2, CAT_Y = FOOT_Y - (ART_H - 1) * ZOOM - CAT_LIFT;
-const GROUND_Y = CAT_Y + ART_H * ZOOM; // feet bottom at rest; the shadow stays on it
-const SHADOW_RX = 52, SHADOW_RY = 6;  // shadow half-axes at rest
-const DOTS_Y = FOOT_Y + 12, DOT_R = 4, DOT_PITCH = 20;
+export const CAT_NUM = 27, CAT_DEN = 10; // SHOW_CAT_NUM / SHOW_CAT_DEN
+const GROUND_Y = FOOT_Y - 27;           // feet bottom at rest, the shadow on it: the cat's height (user 30-12-2026)
+const SHADOW_RX = 47, SHADOW_RY = 5;    // shadow half-axes at rest
+const HEAD_FIRST = 9;                   // the head art's leftmost column; 54 mirrors it
+const DOTS_Y = FOOT_Y + 12, DOT_R = 4, DOT_PITCH = 20, DOT_PITCH_LONG = 16; // 16 for 6 and 7 beats
+const HEAD_GAP = 2; // px that stay free between the head and either side of the screen
 const SEG_Y = FOOT_Y + 24, SEG_H = 4, SEG_W_TOTAL = 100, SEG_GAP = 2, SEG_MAX = 20;
 const HEAD_LAST = ART_HEAD_H - 1;
 
 /**
+ * n / d to the nearest integer, halves away from zero (round_div), so -n gives exactly minus it.
+ * @param {number} n numerator, int32
+ * @param {number} d denominator, > 0
+ * @returns {number} the rounded quotient, never -0
+ */
+export function roundDiv(n, d) {
+  // C truncating division on both sides; | 0 also turns -0 into 0
+  return ((n < 0 ? n - ((d / 2) | 0) : n + ((d / 2) | 0)) / d) | 0;
+}
+
+/** Screen x where canvas column c of the cat begins at rest (cat_x), c = 0..ART_W; 32 +- k mirror. */
+const COL_X = Array.from({ length: ART_W + 1 }, (_, c) => SHOW_W / 2 + roundDiv((c - ART_W / 2) * CAT_NUM, CAT_DEN));
+/** Screen y where canvas row r of the cat begins at rest (cat_y), r = 0..ART_H; the feet end on the ground. */
+const ROW_Y = Array.from({ length: ART_H + 1 }, (_, r) => GROUND_Y + roundDiv((r - ART_H) * CAT_NUM, CAT_DEN));
+export const CAT_GRID = Object.freeze({ COL_X, ROW_Y });
+
+/**
+ * A rig in screen pixels of the drawn cat, from pixels at ZOOM (on_screen): the body rounds to
+ * the nearest pixel, the head's own offset cuts towards 0 so rounding never uses up the slack.
+ * @param {ReturnType<typeof showRig>} rig pose at ZOOM
+ * @returns {ReturnType<typeof showRig>} pose in screen pixels
+ */
+export function onScreen(rig) {
+  const num = CAT_NUM, den = CAT_DEN * ZOOM;
+  return {
+    body: { x: roundDiv(rig.body.x * num, den), y: roundDiv(rig.body.y * num, den), lean: roundDiv(rig.body.lean * num, den) },
+    head: { x: ((rig.head.x * num) / den) | 0, y: ((rig.head.y * num) / den) | 0, lean: 0 },
+  };
+}
+
+/**
  * The cat's shadow for a pose (show_shadow): centre on the ground, shrinking as the cat rises.
- * @param {ReturnType<typeof showRig>} rig pose
+ * @param {ReturnType<typeof showRig>} rig pose at ZOOM
  * @returns {{cx: number, cy: number, rx: number, ry: number}} ellipse in screen pixels
  */
 export function showShadow(rig) {
-  // Height above the ground; a dip keeps the full shadow
-  const h = rig.body.y < 0 ? -rig.body.y : 0;
+  // The pose as drawn; height above the ground, a dip keeps the full shadow
+  const r = onScreen(rig);
+  const h = r.body.y < 0 ? -r.body.y : 0;
   // Centre under the body as the Board's rigid images place it, lean/2 included
-  const cx = CAT_X + (ART_W * ZOOM) / 2 + rig.body.x + Math.trunc(rig.body.lean / 2);
+  const cx = SHOW_W / 2 + r.body.x + Math.trunc(r.body.lean / 2);
   // The higher the hop, the smaller the shadow, never below one pixel
   const rx = Math.max(1, SHADOW_RX - Math.trunc(h / 2));
   const ry = Math.max(1, SHADOW_RY - Math.trunc(h / 8));
   return { cx, cy: GROUND_Y, rx, ry };
+}
+
+/* ---------------------------------------------------------------- glow and notes */
+
+const GLOW_BAND = 2, GLOW_STEP = 48, GLOW_END = 3;   // rows per step, units per step, steps dimmer at the ends
+const NOTE_RISE = 28, NOTE_HOP = 14, NOTE_SWING = 2; // px climbed per beat, hop over the first beat, swing
+const NOTE_PATH = [{ from: SHOW_K.GLOW_X, to: 8 }, { from: SHOW_K.GLOW_X + 10, to: 26 }]; // outer, inner
+
+/**
+ * Slot of a colour after `step` fade steps: 0 is the colour itself, 1..4 its ramp (faded).
+ * @param {number} full Theme slot
+ * @param {number} ramp first ramp slot
+ * @param {number} step 0..FADE_STEPS
+ * @returns {number} Palette slot
+ */
+const faded = (full, ramp, step) => (step === 0 ? full : ramp + step - 1);
+
+/**
+ * Palette slot of the glow line at screen (x, y), or -1 where it does not reach (show_glow):
+ * as long as the footer box, brightest on its edge at the centre, fading upward and outward.
+ * @param {number} x screen x
+ * @param {number} y screen y
+ * @returns {number} slot or -1
+ */
+export function showGlow(x, y) {
+  const K = SHOW_K;
+  // Outside its rows, or past the ends of the box, there is no glow
+  if (y < K.GLOW_Y || y >= K.GLOW_Y + K.GLOW_H || x < K.GLOW_X || x >= K.GLOW_X + K.GLOW_W) return -1;
+  // One step dimmer per band upward; sideways a parabola, GLOW_END steps dimmer at the ends
+  const side = x < SHOW_W / 2 ? SHOW_W / 2 - 1 - x : x - SHOW_W / 2;
+  const up = K.GLOW_Y + K.GLOW_H - 1 - y, end = K.GLOW_W / 2 - 1;
+  const step = Math.floor((Math.floor((up * GLOW_STEP) / GLOW_BAND) + Math.floor((side * side * GLOW_END * GLOW_STEP) / (end * end))) / GLOW_STEP);
+  return step > K.FADE_STEPS ? -1 : faded(THEME.HOLLY, K.FADE_HOLLY, step);
+}
+
+/**
+ * The music notes at beat position p (show_notes): one leaves the glow on every beat, hops,
+ * leaps away from the cat and fades out over 3 beats. The note of beat b sits in out[b % 3].
+ * @param {import('./beat.js').BeatPos | null} p beat position, null for no notes
+ * @param {number} meter M or 0
+ * @returns {{x: number, y: number, glyph: number, slot: number, on: boolean}[]} SHOW_K.NOTES notes
+ */
+export function showNotes(p, meter) {
+  const K = SHOW_K;
+  // Nothing flies until a launch below says so
+  const out = Array.from({ length: K.NOTES }, () => ({ x: 0, y: K.GLOW_Y, glyph: 0, slot: THEME.SNOW, on: false }));
+  if (!p) return out;
+  meter = knownMeter(meter);
+  const phi = p.flips ? Math.floor((p.flip * 65536) / p.flips) : 0;
+  const life = K.NOTES * 65536, fadeFrom = life / 2;
+  for (let back = 0; back < K.NOTES && back <= p.beat; back++) {
+    // The note launched `back` beats ago, on beat b; its age is in Q16 beats, always >= 0
+    const b = p.beat - back, age = back * 65536 + phi, n = out[b % K.NOTES];
+    // A steady climb, plus one hop over the first beat; >> floors like C's arithmetic shift
+    let rise = (NOTE_RISE * age) >> 16;
+    if (age < 65536) rise += (NOTE_HOP * isin(age >> 1)) >> 14;
+    n.y = K.GLOW_Y - rise;
+    // Leap outward, then slow: 1 - (1 - age / life)^2 in Q14; swing and travel summed, then
+    // truncated toward zero once, as C's int division does on the mostly negative sum
+    const left = 256 - Math.floor(age / (life / 256)), gone = (65536 - left * left) >> 2;
+    const { from, to } = NOTE_PATH[(b >>> 1) & 1];
+    const x = from + (((NOTE_SWING * isin(age & 0xffff) + (to - from) * gone) / 16384) | 0);
+    n.x = b & 1 ? SHOW_W - K.NOTE_W * K.NOTE_ZOOM - x : x;
+    // A Downbeat sends a beamed pair in Holly; every other beat an eighth note in Snow
+    const down = !!meter && (p.barBeat + K.NOTES * meter - back) % meter === 0;
+    n.glyph = down ? 1 : 0;
+    // Full colour for half its life, then one ramp step at a time
+    const step = age < fadeFrom ? 0 : 1 + Math.floor(((age - fadeFrom) * K.FADE_STEPS) / (life - fadeFrom));
+    n.slot = down ? faded(THEME.HOLLY, K.FADE_HOLLY, step) : faded(THEME.SNOW, K.FADE_SNOW, step);
+    n.on = true;
+  }
+  return out;
 }
 
 /* ---------------------------------------------------------------- L8 raster */
@@ -223,7 +361,7 @@ const compiled = new WeakMap();
  * @param {{head: string[], body: string[]}} art parsed damdam.h
  * @returns {{head: Int8Array[], body: Int8Array[]}} tone_of applied to every pixel
  */
-function compileArt(art) {
+export function compileArt(art) {
   let c = compiled.get(art);
   if (!c) {
     // tone_of: hex digit to ART_BASE + tone, '.' to -1
@@ -243,7 +381,7 @@ function compileArt(art) {
  * @param {number} h height
  * @param {number} ink Palette index
  */
-function fillRect(fb, x, y, w, h, ink) {
+export function fillRect(fb, x, y, w, h, ink) {
   for (let r = Math.max(y, 0); r < y + h && r < SHOW_H; r++)
     for (let c = Math.max(x, 0); c < x + w && c < SHOW_W; c++) fb[r * SHOW_W + c] = ink;
 }
@@ -282,35 +420,38 @@ function ellipse(fb, cx, cy, rx, ry, ink) {
 }
 
 /**
- * Draws one art row at 3x; transparent pixels leave what is behind (draw_art_row).
+ * Draws canvas row r of one art layer, dx and dy screen pixels from its rest place
+ * (draw_art_row): one block of 2 or 3 px a side per opaque pixel; transparent leaves what is behind.
  * @param {Uint8Array} fb framebuffer
  * @param {Int8Array} row compiled art row
- * @param {number} x screen x of column 0
- * @param {number} y screen y
+ * @param {number} r canvas row, 0..ART_H - 1
+ * @param {number} dx screen shift right
+ * @param {number} dy screen shift down
  */
-function artRow(fb, row, x, y) {
-  for (let c = 0; c < ART_W; c++) if (row[c] >= 0) fillRect(fb, x + c * ZOOM, y, ZOOM, ZOOM, row[c]);
+function artRow(fb, row, r, dx, dy) {
+  const y = ROW_Y[r] + dy, h = ROW_Y[r + 1] - ROW_Y[r];
+  for (let c = 0; c < ART_W; c++) if (row[c] >= 0) fillRect(fb, COL_X[c] + dx, y, COL_X[c + 1] - COL_X[c], h, row[c]);
 }
 
 /**
  * Draws the rig: body sheared about the feet, then the head hung on the ruff (draw_cat).
  * @param {Uint8Array} fb framebuffer
  * @param {{head: Int8Array[], body: Int8Array[]}} art compiled art
- * @param {ReturnType<typeof showRig>} rig pose
+ * @param {ReturnType<typeof showRig>} px pose in screen pixels (onScreen), lean already clamped
  */
-function drawCat(fb, art, rig) {
+function drawCat(fb, art, px) {
   const span = ART_H - 1 - HEAD_LAST;
   // Body rows below the ruff shear about the feet; rows behind the head move with the ruff
   for (let r = 0; r < ART_BODY_H; r++) {
     const row = ART_BODY_Y + r;
     const dist = ART_H - 1 - (row < HEAD_LAST ? HEAD_LAST : row);
-    const lean = span ? Math.trunc((rig.body.lean * dist) / span) : 0;
-    artRow(fb, art.body[r], CAT_X + rig.body.x + lean, CAT_Y + rig.body.y + row * ZOOM);
+    const lean = span ? Math.trunc((px.body.lean * dist) / span) : 0;
+    artRow(fb, art.body[r], row, px.body.x + lean, px.body.y);
   }
-  // Head on top: the ruff row's full lean plus the clamped head offset
-  const hx = CAT_X + rig.body.x + rig.body.lean + rig.head.x;
-  const hy = CAT_Y + rig.body.y + rig.head.y;
-  for (let r = 0; r < ART_HEAD_H; r++) artRow(fb, art.head[r], hx, hy + r * ZOOM);
+  // Head on top: the ruff row's full lean plus the head's own offset
+  const hx = px.body.x + px.body.lean + px.head.x;
+  const hy = px.body.y + px.head.y;
+  for (let r = 0; r < ART_HEAD_H; r++) artRow(fb, art.head[r], r, hx, hy);
 }
 
 /**
@@ -321,19 +462,36 @@ function drawCat(fb, art, rig) {
  * @param {number} meter M or 0
  */
 export function rasterize(fb, art, p, meter) {
+  // A Meter without a Dance of its own counts as unknown, as in show_update_in
+  meter = knownMeter(meter);
   const a = compileArt(art);
-  const rig = showRig(showDance(meter), p, meter);
-  // Background, the footer stage, the shadow, then the dancing cat
+  const rig = showRig(p, meter);
+  // The cat in screen pixels; its lean stops where the head would leave the screen
+  const px = onScreen(rig);
+  const room = COL_X[HEAD_FIRST] - HEAD_GAP, off = px.body.x + px.head.x;
+  px.body.lean = clamp(px.body.lean, -room - off, room - off);
+  // Background, the glow line on the footer, the shadow, the notes over it, then the cat in front
   fillRect(fb, 0, 0, SHOW_W, SHOW_H, BG);
+  for (let y = SHOW_K.GLOW_Y; y < SHOW_K.GLOW_Y + SHOW_K.GLOW_H; y++)
+    for (let x = 0; x < SHOW_W; x++) {
+      const slot = showGlow(x, y);
+      if (slot >= 0) fb[y * SHOW_W + x] = slot;
+    }
   fillRect(fb, FOOT_X, FOOT_Y, FOOT_W, FOOT_H, FLOOR);
-  // The raster shears the feet in place, so the shadow skips the rigid images' lean/2
-  const s = showShadow(rig);
-  ellipse(fb, s.cx - Math.trunc(rig.body.lean / 2), s.cy, s.rx, s.ry, SHADOW);
-  drawCat(fb, a, rig);
+  // The raster shears the feet in place, so the shadow is the upright pose's: lean taken as 0
+  const s = showShadow({ body: { ...rig.body, lean: 0 }, head: rig.head });
+  ellipse(fb, s.cx, s.cy, s.rx, s.ry, SHADOW);
+  // Notes: one NOTE_ZOOM block per set bit, only for rows above the glow's top
+  const Z = SHOW_K.NOTE_ZOOM;
+  for (const n of showNotes(p, meter))
+    for (let r = 0; n.on && r < SHOW_K.NOTE_H * Z && n.y + r < SHOW_K.GLOW_Y; r++)
+      for (let c = 0; c < SHOW_K.NOTE_W; c++) if (NOTE_ART[n.glyph][(r / Z) | 0] & (0x80 >> c)) fillRect(fb, n.x + c * Z, n.y + r, Z, 1, n.slot);
+  drawCat(fb, a, px);
   // Bar dots (only with a known Meter): the lit dot is this beat, red on the Downbeat
+  const pitch = meter > 5 ? DOT_PITCH_LONG : DOT_PITCH; // a long bar draws its dots closer
   for (let b = 0; b < meter; b++) {
     const lit = p ? p.barBeat : -1;
-    const cx = SHOW_W / 2 + Math.trunc(((2 * b - (meter - 1)) * DOT_PITCH) / 2);
+    const cx = SHOW_W / 2 + Math.trunc(((2 * b - (meter - 1)) * pitch) / 2);
     disc(fb, cx, DOTS_Y, DOT_R, b !== lit ? DOT_OFF : b === 0 ? DOT_DOWN : DOT_ON);
   }
   // Flip segments: k of them, 0..j lit
@@ -353,6 +511,7 @@ export function rasterize(fb, art, p, meter) {
 export function paletteOf(art) {
   const pal = new Uint32Array(PALETTE_SIZE);
   pal.set(THEME_RGB, 0);
+  pal.set(FADE_RGB, SHOW_K.FADE_SNOW);
   pal.set(art.palette, ART_BASE);
   return pal;
 }
@@ -366,51 +525,4 @@ export function frameHash(fb) {
   let h = 0x811c9dc5;
   for (let i = 0; i < fb.length; i++) h = Math.imul(h ^ fb[i], 0x01000193) >>> 0;
   return h;
-}
-
-/* ---------------------------------------------------------------- canvas */
-
-/** Shows the L8 frame on a canvas through the Palette, one frame per Flip (show_update). */
-export class ShowCanvas {
-  /**
-   * @param {HTMLCanvasElement} canvas 240 x 320 canvas
-   */
-  constructor(canvas) {
-    this.ctx = canvas.getContext('2d');
-    this.img = this.ctx.createImageData(SHOW_W, SHOW_H);
-    this.px = new Uint32Array(this.img.data.buffer); // RGBA bytes seen as one u32 per pixel
-    this.fb = new Uint8Array(SHOW_W * SHOW_H);
-    this.art = null;
-    this.lut = null;
-    this.last = '';
-  }
-
-  /**
-   * Takes the art and builds the Palette lookup, like the LTDC CLUT on the Board.
-   * @param {{palette: number[], head: string[], body: string[]}} art parsed damdam.h
-   */
-  setArt(art) {
-    this.art = art;
-    // Little-endian u32 over RGBA bytes is ABGR
-    this.lut = Uint32Array.from(paletteOf(art), (rgb) => 0xff000000 | ((rgb & 0xff) << 16) | (rgb & 0xff00) | ((rgb >> 16) & 0xff));
-    this.last = '';
-  }
-
-  /**
-   * Redraws on a Flip; the same beat and Flip as last time costs nothing.
-   * @param {import('./beat.js').BeatPos | null} p beat position
-   * @param {number} meter M or 0
-   * @returns {boolean} true when the canvas changed
-   */
-  update(p, meter) {
-    // Same Flip as last time: nothing to draw
-    const key = p ? `${p.beat}:${p.flip}:${meter}` : `rest:${meter}`;
-    if (key === this.last || !this.art) return false;
-    this.last = key;
-    // Raster in Palette indices, then expand through the lookup
-    rasterize(this.fb, this.art, p, meter);
-    for (let i = 0; i < this.fb.length; i++) this.px[i] = this.lut[this.fb[i]];
-    this.ctx.putImageData(this.img, 0, 0);
-    return true;
-  }
 }
