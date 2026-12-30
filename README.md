@@ -43,6 +43,14 @@ Minh họa một ô nhịp **Hào Hứng** với `M = 4`, 3 Flip mỗi nhịp v�
 
 ![Một ô nhịp Hào Hứng do lõi C11 vẽ](Report/common/figures/damdam-bar.png)
 
+### Sơ đồ kịch bản
+
+App và Board đi qua bốn Scene theo một bài nhạc: số `1` đến `5` là đường chính, chữ `A` đến `G` là các nhánh rẽ.
+
+<p align="center">
+  <img src="docs/assets/spectrumz-scene-flow.svg" alt="Sơ đồ kịch bản: App và Board chuyển qua các Scene Begin, Ready, Loading, Dance và trao đổi bản tin qua cáp USB" width="100%"/>
+</p>
+
 ---
 
 ## TÁC GIẢ
