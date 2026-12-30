@@ -658,8 +658,10 @@ function frame(now) {
   // The Board starts and ends a pause (USER on the kit); the App only reports it, and Dừng still works
   if (paused !== app.pausedMsg) {
     app.pausedMsg = paused;
-    say('playMsg', paused ? 'Board tạm dừng: bấm USER trên Board để phát tiếp, hoặc Dừng để bỏ bài.' : 'Board phát tiếp; mèo nhảy theo Play position Board báo về.');
-    log(paused ? 'Board tạm dừng' : 'Board phát tiếp');
+    const note = paused ? 'Board tạm dừng: bấm USER trên Board để phát tiếp, hoặc Dừng để bỏ bài.' : 'Board phát tiếp; mèo nhảy theo Play position Board báo về.';
+    say('playMsg', note);
+    // The log keeps the whole sentence, which the one-line status row may cut
+    log(note);
   }
   const pos = live ? st.playPos : null;
   const p = pos != null && app.locator ? app.locator.locate(pos) : null;
