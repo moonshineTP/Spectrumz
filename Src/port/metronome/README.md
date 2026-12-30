@@ -81,7 +81,7 @@ STM32_Programmer_CLI -c port=SWD -w Src/port/metronome/build/metronome.bin 0x080
 
 ## Measured on the Board
 
-All on one kit, ST-LINK serial `0670FF53…1519`, gyroscope I3G4250D (`0xD3`). Last run: 30-12-2026 02:02 +07, `--measure --hold-dance`, one song of each Meter.
+All on one kit, gyroscope I3G4250D (`0xD3`). Last run: 30-12-2026 02:02 +07, `--measure --hold-dance`, one song of each Meter.
 
 | What | Limit | 30-12-2026 02:02, one Node per beat |
 |---|---|---|
