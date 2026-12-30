@@ -1,21 +1,22 @@
 /**
  * @file scene.js
- * @brief Mirror of Src/core/scene.{h,c}: the four Scenes' constants, the pose of Begin and
- *        Ready, and the Hole's ring arc, in the same integer maths (docs/scenes.md).
+ * @brief Mirror of Src/core/scene.{h,c}: the five Scenes' constants, the pose of Begin,
+ *        Ready and the Outro, and the Hole's ring arcs, in the same integer maths (docs/scenes.md).
  *
  * Every C "/" here is Math.floor where the value cannot be negative and | 0 (truncation,
  * never a -0) where it can; parity.test.mjs checks the constants, sampled poses, whole-period
  * digests and the ring against App/tests/vectors.txt, which gen_vectors.c prints from the C core.
  */
-import { showRig, THEME } from './show.js';
+import { showRig, ZOOM, THEME } from './show.js';
 
 /** scene_t */
-export const SCENE = Object.freeze({ BEGIN: 0, READY: 1, HOLE: 2, DANCE: 3 });
-export const SCENE_NAME = ['Begin', 'Ready', 'Hole', 'Dance'];
+export const SCENE = Object.freeze({ BEGIN: 0, READY: 1, HOLE: 2, DANCE: 3, OUTRO: 4 });
+export const SCENE_NAME = ['Begin', 'Ready', 'Hole', 'Dance', 'Outro'];
 
 /** The SCENE_* constants of scene.h, without the prefix; the "consts" vector line locks them. */
 export const SCENE_K = Object.freeze({
   HOLE_MIN_MS: 3000, SPIRAL_MS: 600, RELEASE_MS: 400,
+  OUTRO_TURN_MS: 300, OUTRO_SLEEP_MS: 2200, OUTRO_HOLE_MS: 1400, OUTRO_FULL_MS: 150, OUTRO_MS: 3600, OUTRO_Z_DY: -57,
   Z_PERIOD_MS: 1000, Z_FLIGHT_MS: 2500, Z_COUNT: 3,
   NOD_PERIOD_MS: 3000, NOD_DROOP_MS: 2000, NOD_UP: -2, NOD_DOWN: 4,
   IDLE_BPM: 104, IDLE_METER: 4, IDLE_ZOOM: 2, RIG_NUM: 1, RIG_DEN: 2, IDLE_PERIOD_MS: 30000,
@@ -92,14 +93,30 @@ function flyingZ(ageMs) {
 }
 
 /**
- * Where the Begin and Ready elements are, tMs after scene s began (scene_pose).
+ * Fills in a sleeping cat, tMs into its sleep: the nod in zoom-2 pixels, and the z's (sleep_pose).
+ * @param {ReturnType<typeof scenePose>} pose a resting pose, changed in place
+ * @param {number} tMs milliseconds, a uint32
+ */
+function sleepPose(pose, tMs) {
+  pose.rig = nodRig(tMs % K.NOD_PERIOD_MS);
+  // The latest launches, newest first; z number k left the head at k * Z_PERIOD_MS
+  const newest = Math.floor(tMs / K.Z_PERIOD_MS);
+  for (let back = 0; back < K.Z_COUNT && back <= newest; back++) {
+    const k = newest - back, age = tMs - k * K.Z_PERIOD_MS;
+    if (age <= K.Z_FLIGHT_MS) pose.z[k % K.Z_COUNT] = flyingZ(age);
+  }
+}
+
+/**
+ * Where the Begin, Ready and Outro elements are, tMs after scene s began (scene_pose). The Outro's
+ * rig is in ZOOM (3) pixels, the others' in zoom-2 pixels.
  * @param {number} s a SCENE value
  * @param {number} tMs milliseconds, a uint32
  * @returns {{rig: ReturnType<typeof showRig>, z: ReturnType<typeof restingZ>[], wordZ: boolean}} the pose;
  *          the k-th z since Begin sits in z[k % Z_COUNT]
  */
 export function scenePose(s, tMs) {
-  // Hole and Dance: rest rig, no z, no wordmark
+  // Hole, Dance, and the Outro before the turn: rest rig, no z, no wordmark
   const pose = { rig: showRig(null, 0), z: Array.from({ length: K.Z_COUNT }, restingZ), wordZ: false };
   // Ready is awake: the warm-up, and the whole wordmark
   if (s === SCENE.READY) {
@@ -108,14 +125,15 @@ export function scenePose(s, tMs) {
   }
   // Begin is asleep: the nod, and the wordmark's z waits for the first landing
   if (s === SCENE.BEGIN) {
-    pose.rig = nodRig(tMs % K.NOD_PERIOD_MS);
+    sleepPose(pose, tMs);
     pose.wordZ = tMs >= K.Z_FLIGHT_MS;
-    // The latest launches, newest first; z number k left the head at k * Z_PERIOD_MS
-    const newest = Math.floor(tMs / K.Z_PERIOD_MS);
-    for (let back = 0; back < K.Z_COUNT && back <= newest; back++) {
-      const k = newest - back, age = tMs - k * K.Z_PERIOD_MS;
-      if (age <= K.Z_FLIGHT_MS) pose.z[k % K.Z_COUNT] = flyingZ(age);
-    }
+  }
+  // The Outro sleeps like Begin from the turn on, with the Dance's bigger cat: the nod grows from
+  // zoom 2 to ZOOM (3), and the z's leave from its higher head
+  if (s === SCENE.OUTRO && tMs >= K.OUTRO_TURN_MS) {
+    sleepPose(pose, tMs - K.OUTRO_TURN_MS);
+    pose.rig.head.y = ((pose.rig.head.y * ZOOM) / K.IDLE_ZOOM) | 0;
+    for (const z of pose.z) if (z.on) z.y += K.OUTRO_Z_DY;
   }
   return pose;
 }
@@ -133,4 +151,15 @@ export function sceneRingQ16(tMs, buffered, cap) {
   const byFill = cap === 0 || buffered >= cap ? 65535 : Math.floor((buffered * 65536) / cap);
   // The arc waits for the slower of time and buffer
   return Math.min(byTime, byFill);
+}
+
+/**
+ * The ring arc of the Outro's Hole in Q0.16: time alone fills it (scene_outro_ring_q16).
+ * @param {number} tMs milliseconds since the Outro began, a uint32
+ * @returns {number} 0 until the spiral is over, 65535 for the last OUTRO_FULL_MS and after them
+ */
+export function sceneOutroRingQ16(tMs) {
+  const from = K.OUTRO_SLEEP_MS + K.SPIRAL_MS, to = K.OUTRO_MS - K.OUTRO_FULL_MS;
+  if (tMs <= from) return 0;
+  return tMs >= to ? 65535 : Math.floor(((tMs - from) * 65535) / (to - from));
 }

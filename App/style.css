@@ -124,15 +124,16 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 button.primary { background: var(--holly); border-color: var(--holly); color: var(--ink); font-weight: 600; }
 button.primary:hover:not(:disabled) { border-color: var(--snow); box-shadow: 0 0 0 1px var(--snow); }
 
-/* Connect: the live Link's button turns Holly, and "Ngắt Link" is fused to it behind a
-   thin Ink divider, so the pair reads as one control */
+/* Connect: the live Link's button turns Holly, and "Ngắt Link" is fused to it in grey (Ash),
+   so the pair reads as one control and the way out stands apart */
 .seg { display: inline-flex; }
-.seg.live > button { background: var(--holly); border-color: var(--holly); color: var(--ink); font-weight: 600; }
+.seg > button { font-weight: 600; } /* live or not, so a button keeps its width */
+.seg.live > button { background: var(--holly); border-color: var(--holly); color: var(--ink); }
 .seg.live > button:first-child { border-radius: 10px 0 0 10px; cursor: default; }
 .seg.live > button:first-child:hover { border-color: var(--holly); }
 .seg.live > button:first-child:active { transform: none; }
-.seg .cut { position: relative; border-radius: 0 10px 10px 0; border-left: 0; }
-.seg .cut::before { content: ""; position: absolute; left: 0; top: 25%; bottom: 25%; width: 1px; background: var(--ink); }
+.seg .cut { border-radius: 0 10px 10px 0; border-left: 0; }
+.seg.live > .cut { background: var(--ash); border-color: var(--ash); color: var(--snow); }
 .seg .cut:hover:not(:disabled) { background: var(--ink); color: var(--holly); border-color: var(--holly); }
 button.icon { padding: 2px 8px; font-size: 12px; border-radius: 8px; }
 
@@ -163,6 +164,9 @@ select, input[type="file"] {
 .drop span { color: var(--sand); font-size: 13px; }
 .drop:hover, .drop.over { border-color: var(--sand); }
 .drop.busy { opacity: 0.6; pointer-events: none; }
+/* Built-in songs: one small button per Meter under the drop zone */
+.builtin { gap: 6px; margin-top: 8px; }
+.builtin button { padding: 4px 10px; font-size: 13px; }
 
 .msg { min-height: 1.5em; margin: 10px 0 0; color: var(--sand); font-size: 14px; }
 .msg.err { color: var(--holly); }
@@ -172,8 +176,21 @@ select, input[type="file"] {
 
 /* ------------------------------------------------------------ song */
 
-.song-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
+.song-head { display: flex; justify-content: space-between; align-items: baseline; gap: 2px 12px; flex-wrap: wrap; margin-top: 14px; }
+.song-title { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
 .song-name { font-weight: 600; overflow-wrap: anywhere; }
+.tag-chip {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--holly);
+  background: var(--espresso);
+  border: 1px solid var(--ash);
+  border-radius: 6px;
+  padding: 1px 7px;
+  flex: none;
+}
 .facts { color: var(--sand); font-size: 13px; }
 
 .wave {
@@ -195,6 +212,9 @@ select, input[type="file"] {
 /* ------------------------------------------------------------ link and play */
 
 /* HELLO_ACK fields on one line, a whole pair wrapping when the card is narrow */
+/* Connect keeps the height of a live Link (status, then two rows of facts) or of a three-line error,
+   so opening and closing a Link moves no other card */
+#link { min-height: 194px; }
 .kv { display: flex; flex-wrap: wrap; gap: 4px 22px; margin: 10px 0 0; font-size: 13px; }
 .kv > div { display: flex; gap: 8px; white-space: nowrap; }
 .kv dt { color: var(--sand); }
@@ -241,6 +261,10 @@ select, input[type="file"] {
 
 /* ------------------------------------------------------------ Board screen */
 
+/* Virtual Board box: the App sizes it and kit-panel.js fills it, so its size never comes from
+   the panel's content: the plain bezel's box, 336 x 448 LCD plus 30 x 34 of bezel */
+.kit { display: flex; justify-content: center; align-items: center; width: 366px; height: 482px; max-width: 100%; margin-inline: auto; }
+
 .bezel {
   display: inline-block;
   padding: 14px 14px 18px;
@@ -252,30 +276,37 @@ select, input[type="file"] {
   display: block;
   width: 336px;
   height: 448px;
-  image-rendering: pixelated;
   border-radius: 4px;
   background: var(--espresso);
 }
 @media (max-width: 420px) {
   #lcd { width: 240px; height: 320px; }
+  .kit { width: 270px; height: 354px; }
 }
 /* The character's name, stylized: both D's in Holly, like the z of the wordmark (4.5:1 on Mocha) */
-.screen h2 { justify-content: center; }
+.screen h2 { justify-content: center; margin-bottom: 6px; }
 .hl { color: var(--holly); }
-/* Caption and Dance name wrap to the LCD's width instead of widening the column:
+.scene-meta { display: flex; align-items: center; justify-content: center; gap: 6px 10px; flex-wrap: wrap; margin-bottom: 6px; font-size: 12px; }
+.mode-pill { color: var(--sand); background: var(--espresso); border: 1px solid var(--ash); border-radius: 999px; padding: 1px 8px; white-space: nowrap; min-width: 86px; }
+.mode-pill.live { color: var(--snow); border-color: var(--sand); }
+.scene-steps { display: inline-flex; list-style: none; margin: 0; padding: 2px; gap: 2px; background: var(--espresso); border: 1px solid var(--ash); border-radius: 999px; }
+.scene-steps li { padding: 1px 7px; border-radius: 999px; color: var(--sand); font-size: 11px; line-height: 1.4; }
+.scene-steps li.on { background: var(--holly); color: var(--ink); font-weight: 700; }
+/* Scene steps, caption and Dance name wrap to the LCD's width instead of widening the column:
    width 0 keeps them out of the column's max-content, min-width 100% fills it back */
-.screen .note, .dance { width: 0; min-width: 100%; }
+.scene-meta, .screen .note, .dance { width: 0; min-width: 100%; }
 .screen .note { margin: 4px 0 0; font-size: 12px; }
 .dance { margin: 8px 0 0; font-weight: 600; color: var(--snow); min-height: 1.5em; }
 
 /* ------------------------------------------------------------ one screen */
 
-/* One screen, no page scroll, on a laptop or desktop window from 1280 x 640. The page is
-   exactly the viewport: a header row, then three columns, Convert over Kiểm bám nhịp,
+/* One screen, no page scroll. js/fit.js sets :root.fit when the window can hold it, and scales the
+   page down when the window is smaller than 1280 x 640. :where() keeps these rules as weak as they
+   were in a media query. The page is exactly the viewport: a header row, then three columns, Convert over Kiểm bám nhịp,
    Connect over Play, and the LCD. Spare height goes to the waveform and the Link log; the LCD scales with the
    window height, between 1x (320 px) and 2x (640 px). */
-@media (min-width: 1280px) and (min-height: 640px) {
-  body { height: 100dvh; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+:where(:root.fit) {
+  body { zoom: var(--fit); height: var(--page-h); min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
   .top { width: 100%; height: var(--head); flex: none; flex-wrap: nowrap; padding-block: 0; }
   .layout {
     width: 100%;
@@ -296,38 +327,57 @@ select, input[type="file"] {
   #link { grid-area: link; }
   #play { grid-area: play; }
   #check { grid-area: check; }
-  .steps > .card { min-height: 0; overflow: auto; display: flex; flex-direction: column; container-type: inline-size; }
+  .steps > .card { overflow: auto; display: flex; flex-direction: column; container-type: inline-size; }
   /* A narrow card (1280 px window) drops the subtitle so a heading keeps its buttons on its line */
   @container (max-width: 420px) { .card-head small { display: none; } }
+
+  #convert, #play, #check { min-height: 0; }
 
   /* Convert: the drop zone fills the card until a song loads, then shrinks to one line */
   .drop { flex: 1 1 auto; }
   #convert:has(#song:not([hidden])) .drop { flex: none; padding: 8px 12px; }
   #convert:has(#song:not([hidden])) .drop span { display: none; }
+  /* The built-in songs then keep one row: Meters only */
+  #convert:has(#song:not([hidden])) .builtin button span { display: none; }
   #song { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
   /* Meter and Downbeat share one line in the narrow card; the hint takes the next */
   .meter-row { column-gap: 8px; }
   .meter-row .field { gap: 5px; }
   .wave { flex: 1 1 0; height: auto; min-height: 64px; max-height: 260px; }
+  .song-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* its title has it all */
 
-  /* Play: the Link log takes the height the stats leave */
+  /* Play: the status line holds two lines, and the Link log takes the height the stats leave */
+  #playMsg { min-height: 3em; }
   .log { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
   #log { flex: 1 1 0; min-height: 40px; max-height: none; }
 
   /* LCD: as tall as the viewport leaves after the header and the card's other rows, and no
-     wider than 100vw - 1000 px, so each step column keeps about 430 px at 1280 px */
-  .screen { position: static; display: flex; flex-direction: column; align-items: center; min-height: 0; overflow: hidden; }
-  #lcd { height: clamp(320px, min(100dvh - var(--head) - 186px, (100vw - 1000px) * 4 / 3), 640px); width: auto; }
+     wider than the page - 1000 px, so each step column keeps about 430 px at 1280 px */
+  .screen {
+    position: static; display: flex; flex-direction: column; align-items: center; min-height: 0; overflow: hidden;
+    --lcd-h: clamp(320px, min(var(--page-h) - var(--head) - 214px, (var(--page-w) - 1000px) * 4 / 3), 640px);
+  }
+  /* The kit box takes the card's spare height, and the bezel's width at that LCD height sets the
+     column's width (the panel's stage has none of its own) */
+  .kit { flex: 1 1 0; min-height: 0; height: auto; width: calc(var(--lcd-h) * 3 / 4 + 30px); max-width: none; }
+  #lcd { height: var(--lcd-h); width: auto; }
+  .screen .note { min-height: 3lh; } /* the caption's length does not resize the kit */
 }
 
 /* A short window: the wordmark drops to 3x and the header to 60 px; the Convert card's waveform
    may shrink to 32 px and its rows close up, so a loaded song still fits at 1280 x 640 */
-@media (min-width: 1280px) and (min-height: 640px) and (max-height: 719px) {
-  :root { --head: 60px; }
+:root.short { --head: 60px; }
+:where(:root.short) {
   .wordmark { width: 189px; height: 36px; }
   .wave { min-height: 32px; }
+  .song-head { margin-top: 8px; }
   .meter-row { row-gap: 6px; margin-top: 8px; }
   .downloads { margin-top: 8px; }
+  /* Connect: the facts of a live Link keep one row ("22,050 Hz" needs no label), Play gets the rest */
+  #link { min-height: 170px; }
+  .kv { column-gap: 14px; }
+  #boardInfo > :last-child dt { display: none; }
+  #log { min-height: 28px; }
   /* Kiểm bám nhịp: once a result shows, the file-format hint goes and the detail keeps one line
      (its title holds the rest), so the card leaves Convert its height */
   #check:has(#checkOut:not(:empty)) .hint { display: none; }

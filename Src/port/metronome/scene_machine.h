@@ -14,8 +14,9 @@ typedef enum {
     EV_START,   /* the App sent START: Nạp Spectrumz */
     EV_PLAYING, /* sound starts: the Hole's minimum time and the buffer are both done */
     EV_STOP,    /* the App sent STOP: Dừng */
-    EV_DONE,    /* the last sample sounded */
+    EV_DONE,    /* the last sample sounded: the Outro begins */
     EV_SILENT,  /* no frame from the App for 3 s; in Dance, raised once the buffer has played out */
+    EV_OUTRO_DONE, /* SCENE_OUTRO_MS have gone by in the Outro */
     EV_COUNT
 } scene_event_t;
 

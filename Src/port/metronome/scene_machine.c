@@ -19,8 +19,14 @@ scene_t scene_next(scene_t s, scene_event_t e)
         return e == EV_PLAYING ? SCENE_DANCE : e == EV_STOP ? SCENE_READY
              : e == EV_SILENT ? SCENE_BEGIN : s;
     case SCENE_DANCE:
-        /* The song ends or is stopped; a lost Link ends it after the buffer has played out. */
-        return e == EV_STOP || e == EV_DONE ? SCENE_READY : e == EV_SILENT ? SCENE_BEGIN : s;
+        /* The song ends and the cat goes to sleep, or Dừng cuts it short; a lost Link ends it after
+         * the buffer has played out. */
+        return e == EV_DONE ? SCENE_OUTRO : e == EV_STOP ? SCENE_READY
+             : e == EV_SILENT ? SCENE_BEGIN : s;
+    case SCENE_OUTRO:
+        /* Time takes it to Ready; the next song or a lost Link does not wait for that. */
+        return e == EV_OUTRO_DONE ? SCENE_READY : e == EV_START ? SCENE_HOLE
+             : e == EV_SILENT ? SCENE_BEGIN : s;
     }
     return s;
 }

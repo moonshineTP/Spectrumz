@@ -1,7 +1,7 @@
 /**
  * @file test_scene.c
  * @brief Host tests for scene.h: Ready's warm-up, Begin's nod and z stream, the period, the wordmark's z,
- *        the ring arc.
+ *        the Outro's nap and the ring arcs.
  *
  * Optional argv[1] = dump prefix: writes <prefix>_begin.bin (Begin, 0 to 5.9 s every 100 ms)
  * and <prefix>_ready.bin (Ready, one bar every 77 ms), ARGB8888 strips of 240 x 320 frames for
@@ -324,6 +324,51 @@ static void dump_scene(const char *path, scene_t s, int n, uint32_t step_ms)
     printf("%s: %d frames\n", path, n);
 }
 
+/** @brief The Outro: at rest until the turn, then Begin's sleep on the Dance's bigger cat, and no title. */
+static void test_outro(void)
+{
+    /* Before the turn nothing moves, as in the Hole. */
+    const scene_pose_t rest = scene_pose(SCENE_HOLE, 0);
+    int top = 0, bottom = 0;
+    for (uint32_t t = 0; t <= SCENE_OUTRO_MS; ++t) {
+        const scene_pose_t p = scene_pose(SCENE_OUTRO, t);
+        CHECK(!p.word_z);
+        if (t < SCENE_OUTRO_TURN_MS) {
+            CHECK(same_pose(&p, &rest));
+            continue;
+        }
+        /* From the turn on it is Begin at the same moment of its sleep, 3/2 as large. */
+        const scene_pose_t b = scene_pose(SCENE_BEGIN, t - SCENE_OUTRO_TURN_MS);
+        CHECK(p.rig.head.y == b.rig.head.y * 3 / 2);
+        CHECK(p.rig.head.x == 0 && p.rig.body.x == 0 && p.rig.body.y == 0 && p.rig.body.lean == 0);
+        for (int i = 0; i < SCENE_Z_COUNT; ++i) {
+            CHECK(p.z[i].on == b.z[i].on);
+            CHECK(!p.z[i].on || (p.z[i].x == b.z[i].x && p.z[i].y == b.z[i].y + SCENE_OUTRO_Z_DY));
+        }
+        top = p.rig.head.y < top ? p.rig.head.y : top;
+        bottom = p.rig.head.y > bottom ? p.rig.head.y : bottom;
+    }
+    CHECK(top == -3 && bottom == 6);
+    /* The z's lift is the way from the small cat's head to the big cat's. */
+    int16_t bx, by, hx, hy;
+    show_place(&rest.rig, &bx, &by, &hx, &hy);
+    CHECK(hy - SCENE_CAT_TOP == SCENE_OUTRO_Z_DY);
+}
+
+/** @brief The Outro's ring starts empty after the spiral, only grows, and is full before Ready. */
+static void test_outro_ring(void)
+{
+    uint16_t prev = 0;
+    for (uint32_t t = 0; t <= SCENE_OUTRO_MS; ++t) {
+        const uint16_t arc = scene_outro_ring_q16(t);
+        CHECK(arc >= prev);
+        CHECK((arc == 0) == (t <= SCENE_OUTRO_SLEEP_MS + SCENE_SPIRAL_MS));
+        CHECK((arc == 65535u) == (t >= SCENE_OUTRO_MS - SCENE_OUTRO_FULL_MS));
+        prev = arc;
+    }
+    CHECK(scene_outro_ring_q16(UINT32_MAX) == 65535u);
+}
+
 int main(int argc, char **argv)
 {
     test_warmup();
@@ -332,6 +377,8 @@ int main(int argc, char **argv)
     test_z_stream();
     test_word_z();
     test_ring();
+    test_outro();
+    test_outro_ring();
     /* Dumps are for eyes, not checks: Begin filling its stream, then a full nod; one Ready bar. */
     if (argc > 1) {
         char path[256];

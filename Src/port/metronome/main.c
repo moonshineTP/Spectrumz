@@ -1,6 +1,6 @@
 /**
  * @file main.c
- * @brief UC1 demo for the STM32F429I-DISC1: the four Scenes and the Dances, alone on the
+ * @brief UC1 demo for the STM32F429I-DISC1: the five Scenes and the Dances, alone on the
  *        Board, driven by a script and a silent metronome (demo.h) instead of the App.
  *
  * The BSP starts SDRAM, the ILI9341 and the LTDC. Scenes are drawn in L8; each new frame is
@@ -41,9 +41,9 @@ static const scene_work_t WORK = {
 
 static uint16_t lut565[SHOW_PALETTE_SIZE];
 
-/** The four scene_t, and the Dance's opening on its own: it draws twice as much. */
-#define PART_OPENING 4
-#define PARTS 5
+/** The five scene_t, and the Dance's opening on its own: it draws twice as much. */
+#define PART_OPENING 5
+#define PARTS 6
 
 /** What one tempo showed, summed over its finished Dances. */
 typedef struct {
@@ -266,8 +266,11 @@ int main(void)
         beat_pos_t p;
         const bool beat = demo_beat(&demo, now, &p);
         const uint8_t *frame = NULL;
+        const demo_song_t *playing = &demo_songs[demo.song];
         if (open_dance || now - drawn >= FRAME_MS)
-            frame = scene_draw(demo.scene, t, beat ? &p : NULL, demo_songs[demo.song].meter, &in);
+            /* The demo has no stream: its buffer counts as full, and time alone fills the ring. */
+            frame = scene_draw(demo.scene, t, beat ? &p : NULL, playing->meter, &in, playing->tag,
+                               scene_ring_q16(t, 1, 1));
         if (frame == NULL) {
             __WFI(); /* nothing new: sleep until the next tick */
             continue;

@@ -46,7 +46,7 @@ A receiver that sees a bad CRC drops the frame and scans for the next `SYNC`.
 | Type | Name | Direction | Payload |
 |---|---|---|---|
 | `0x01` | HELLO | App → Board | none |
-| `0x02` | START | App → Board | file bytes 4–23 (20 bytes): `sample_rate`, `bits`, `meter`, reserved, `total_samples`, `beat_count`, `first_downbeat` |
+| `0x02` | START | App → Board | file bytes 4–23 (20 bytes): `sample_rate`, `bits`, `meter`, reserved, `total_samples`, `beat_count`, `first_downbeat`; then, optionally, 4 bytes: the Song tag |
 | `0x03` | BEATS | App → Board | up to 256 Beat marks, `u32` each |
 | `0x04` | PCM | App → Board | up to 1,024 bytes of PCM |
 | `0x05` | STOP | App → Board | none |
@@ -54,7 +54,9 @@ A receiver that sees a bad CRC drops the frame and scans for the next `SYNC`.
 | `0x82` | STATUS | Board → App | `u8` state, `u8` reserved, `u16` Underruns, `u32` Play position, `u32` Credit, `u32` bytes buffered |
 | `0x83` | LOG | Board → App | ASCII text |
 
-Board states: `0` idle, `1` loading, `2` playing, `3` done.
+The Song tag is a word of at most 4 ASCII letters or digits for the loading screen, padded with zeros. A Board takes START with or without it, so it checks for at least 20 bytes and never for exactly 20. The kit's `scene_draw()` takes the tag as a string.
+
+Board states: `0` idle, `1` loading, `2` playing, `3` done, `4` paused.
 
 ## Play, step by step
 
@@ -78,16 +80,45 @@ sequenceDiagram
 
 **When sound starts.** The Board sounds at the later of two moments: the Playout buffer is full or the whole song has arrived, and 3 s after START. It counts that 3 s in DAC samples (66,150 at 22,050 Hz), which it outputs as silence meanwhile, so the wait runs on the same clock as the music. During the wait the state is loading (1), the Play position stays 0, and Credit stops growing once the buffer is full. The screen shows the wait on both sides, and the 3 s minimum lives in the shared scene constants.
 
+## Pause
+
+Only the Board starts and ends a pause, with its USER button; the App obeys. There is no pause message: the Board reports state paused (4) in STATUS, and flow control does the rest.
+
+```mermaid
+sequenceDiagram
+  participant A as App
+  participant B as Board
+  Note over B: USER pressed: the DAC falls silent
+  B-->>A: STATUS (state 4, Play position and Credit standing still)
+  A->>B: PCM up to the last Credit, then nothing
+  loop while paused
+    B-->>A: STATUS every 20 ms
+    A->>B: HELLO every 1 s
+  end
+  Note over B: USER pressed again: the DAC goes on at the next sample
+  B-->>A: STATUS (state 2, Credit growing again)
+  A->>B: PCM
+```
+
+- Nothing is lost and nothing repeats, because the Board stops reading its Playout buffer and the Credit follows the Play position. However long the pause is, the buffer cannot overflow.
+- The Link stays alive: STATUS and HELLO go on, so neither side reaches its 3 s limit.
+- The App's rule for a lost frame (a Play position standing still for 1.5 s) does not count time spent paused.
+- STOP ends a paused song. If the App falls silent for 3 s during a pause, the Board drops the song and shows Begin.
+
+The user asked for this on 29-12-2026 because it shows two things at once: the Board is a peer on the Link, not a loudspeaker, and a stalled stream recovers without a gap.
+
 ## Liveness
 
 The App sends HELLO whenever 1 s passes without it sending any frame: while idle, after the last PCM, and after done. HELLO never changes the Board's state, except that it takes the Board from its Begin screen to Ready. Each HELLO gets a HELLO_ACK.
 
+On Connect the App sends STOP right after the first HELLO_ACK. A page closed or reloaded in the middle of a song sends no STOP, and a new page that connects within 3 s would keep that song alive with its HELLOs, starved of PCM. In Ready a STOP changes nothing.
+
 | Side | Silent for | Then |
 |---|---|---|
-| Board, idle or loading | 3 s with no valid frame | drops any stream and shows Begin |
+| Board, idle, loading or paused | 3 s with no valid frame | drops any stream and shows Begin |
 | Board, playing | 3 s with no valid frame | plays out the Playout buffer, then shows Begin |
 | App, connected | 3 s with no HELLO_ACK or STATUS | shows Begin with "mất kết nối Board" |
 
 ## Lost PCM frame
 
-A PCM frame carries no offset, so a frame dropped for a bad CRC is gone without a trace: later audio arrives 512 samples early, and the Board never reaches `total_samples`, so it never reports done. The Board writes a LOG line for each dropped frame. The App ends Play once all PCM is sent, `buffered` is 0 and the Play position has not moved for 1.5 s, and it tells the user a frame may have been lost. A drop is a fault signal, not an expected event: USB retries its own errors, so a loss points at a UART receive overrun on the Board. An offset field in PCM would let the Board fill the gap with silence and keep Beat phase; it stays out until a drop is seen on the bench.
+A PCM frame carries no offset, so a frame dropped for a bad CRC is gone without a trace: later audio arrives 512 samples early, and the Board never reaches `total_samples`, so it never reports done. The Board writes a LOG line for each dropped frame. The App ends Play once all PCM is sent, `buffered` is 0 and the Play position has not moved for 1.5 s outside a pause, and it tells the user a frame may have been lost. A drop is a fault signal, not an expected event: USB retries its own errors, so a loss points at a UART receive overrun on the Board. An offset field in PCM would let the Board fill the gap with silence and keep Beat phase; it stays out until a drop is seen on the bench.

@@ -6,11 +6,14 @@
  * little-endian. No DOM here, so Node tests import this file as is.
  */
 
+import { sanitizeTag, TAG_MAX } from './songtag.js';
+
 export const SYNC = 0xa5;          // first byte of every frame
 export const MAX_PAYLOAD = 1024;   // largest payload a frame may carry
 export const OVERHEAD = 6;         // SYNC + TYPE + LEN(2) + CRC(2)
 export const BAUD = 921600;        // ST-LINK virtual COM port, 8N1 (ADR 0004)
 export const BEATS_PER_FRAME = 256; // Beat marks per BEATS frame
+export const START_BYTES = 20;     // START without a Song tag: file bytes 4..23
 export const ST_VENDOR_ID = 0x0483; // STMicroelectronics USB vendor ID, for Connect
 
 /** Message types; 0x0_ go App to Board, 0x8_ go Board to App. */
@@ -20,7 +23,7 @@ export const MSG = Object.freeze({
 });
 
 /** Board states carried by STATUS. */
-export const STATE = Object.freeze({ IDLE: 0, LOADING: 1, PLAYING: 2, DONE: 3 });
+export const STATE = Object.freeze({ IDLE: 0, LOADING: 1, PLAYING: 2, DONE: 3, PAUSED: 4 });
 
 /* CRC-16/CCITT-FALSE table: one entry per byte value, poly 0x1021, MSB first. */
 const CRC_TABLE = (() => {
@@ -149,6 +152,30 @@ export function parseHelloAck(p) {
 }
 
 /**
+ * START's payload: file bytes 4..23, then the Song tag in TAG_MAX bytes of ASCII, zero padded.
+ * @param {Uint8Array} start file bytes 4..23 (spzSections)
+ * @param {string} [tag] Song tag; none leaves the 20 bytes as they are
+ * @returns {Uint8Array} 20 or 24 bytes
+ */
+export function startPayload(start, tag = '') {
+  const clean = sanitizeTag(tag);
+  if (!clean) return start;
+  const p = new Uint8Array(START_BYTES + TAG_MAX);
+  p.set(start);
+  for (let i = 0; i < clean.length; i++) p[START_BYTES + i] = clean.charCodeAt(i);
+  return p;
+}
+
+/**
+ * The Song tag of a START payload (used by the Board ảo).
+ * @param {Uint8Array} p START payload
+ * @returns {string} clean tag, '' when START carries none
+ */
+export function startTag(p) {
+  return p.length < START_BYTES + TAG_MAX ? '' : sanitizeTag(String.fromCharCode(...p.subarray(START_BYTES, START_BYTES + TAG_MAX)));
+}
+
+/**
  * Encodes HELLO_ACK (used by the Board ảo).
  * @param {{version: number, bufferBytes: number, sampleRate: number}} a fields
  * @returns {Uint8Array} 14-byte payload
@@ -191,4 +218,17 @@ export function statusPayload({ state, underruns, playPos, credit, buffered }) {
   v.setUint32(8, credit, true);
   v.setUint32(12, buffered, true);
   return p;
+}
+
+/**
+ * Whether the song stands still at this STATUS: the Board paused it, or says it plays while the
+ * Play position has not moved since the last STATUS. Feed the answer to stallStep. A healthy song
+ * may stand still for one STATUS now and then: the Board ảo's DAC reports every 23 ms, STATUS
+ * comes every 20 ms, and stallStep forgives anything shorter than a second.
+ * @param {{state: number, playPos: number}} st the STATUS just received
+ * @param {number} lastPos Play position of the STATUS before it, -1 for none
+ * @returns {boolean} false while nothing has started to sound
+ */
+export function songStill(st, lastPos) {
+  return st.state === STATE.PAUSED || (st.state === STATE.PLAYING && st.playPos === lastPos);
 }
