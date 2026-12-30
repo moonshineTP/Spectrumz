@@ -3,8 +3,8 @@
  * @brief The five Scenes (docs/scenes.md): shared constants, the transitions and the pure pose
  *        of Begin, Ready and the Outro. Pure logic, no hardware, shared by the Board and tests.
  *
- * Every port draws the Scenes from these numbers: the Board (TouchGFX, and the L8 preview), the
- * PC, and the App, which scales the 240 x 320 layout and the ring ratios by its stage width.
+ * Every port draws the Scenes from these numbers: the Board, the PC, and the App, which scales
+ * the 240 x 320 layout and the ring ratios by its stage width.
  * scene_pose() returns where things are at a time, never how they look, so the parity vectors
  * (App/tests/gen_vectors.c) can pin it.
  *

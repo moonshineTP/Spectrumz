@@ -1,7 +1,8 @@
 /**
  * @file scene_draw.h
- * @brief Draws the five Scenes (docs/scenes.md) in L8, from the core's scene_pose, show_update
- *        and SCENE_* constants: the core says where things are, this port says how they look.
+ * @brief Draws the five Scenes (docs/scenes.md) as Palette indices, from the core's scene_pose,
+ *        show_update and SCENE_* constants: the core says where things are, this port says how
+ *        they look, and panel.c turns the indices into RGB565.
  */
 #ifndef SCENE_DRAW_H
 #define SCENE_DRAW_H
@@ -18,7 +19,7 @@ void scene_draw_init(void *work);
 /**
  * @brief Draws what the stage asks for.
  * @param in what the kit's inputs do to a Dance
- * @return the finished L8 frame, or NULL when it would equal the previous one: a Dance only
+ * @return the finished frame, or NULL when it would equal the previous one: a Dance only
  *         changes on a Flip or an input once its opening is over.
  */
 const uint8_t *scene_draw(const stage_t *stage, const show_in_t *in);

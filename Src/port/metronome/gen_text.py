@@ -32,7 +32,7 @@ def bake(text: str, font: ImageFont.FreeTypeFont) -> tuple:
     pad = 8
     img = Image.new("1", (right - left + 2 * pad, h), 0)
     draw = ImageDraw.Draw(img)
-    draw.fontmode = "1"  # no anti-aliasing: an L8 Palette has no blend levels
+    draw.fontmode = "1"  # no anti-aliasing: a Palette index has no blend levels
     draw.text((pad - left, 0), text, font=font, fill=1)
     # Crop the columns to the ink actually drawn; keep the full fixed height.
     x0, _, x1, _ = img.getbbox()

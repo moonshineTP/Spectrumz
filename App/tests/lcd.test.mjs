@@ -1,7 +1,7 @@
 /**
  * @file lcd.test.mjs
  * @brief The LCD mirror's scene clock and the five Scenes' drawing (js/lcd.js): the rules of
- *        docs/scenes.md that a frame can show, checked on the L8 frame itself.
+ *        docs/scenes.md that a frame can show, checked on the frame itself.
  *
  * Run: node --test "App/tests/*.test.mjs"
  */

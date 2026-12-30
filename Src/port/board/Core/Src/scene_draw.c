@@ -1,6 +1,6 @@
 /**
  * @file scene_draw.c
- * @brief The five Scenes in L8 with the Theme (see scene_draw.h).
+ * @brief The five Scenes with the Theme (see scene_draw.h).
  *
  * Begin draws ART_HEAD_BACK over ART_BODY_BACK; Ready turns only the head, drawing ART_HEAD over
  * ART_BODY_BACK. The Hole swallows the Ready frame in a polar warp and holds the loading ring;

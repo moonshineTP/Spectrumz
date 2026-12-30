@@ -3,7 +3,7 @@
  * @brief The LCD mirror's Vietnamese lines as 1-bit bitmaps, baked like the Board's.
  *
  * The 7 x 12 Font12 has no diacritics, so these lines are rendered ahead of time: Arial Bold
- * 13 px, FreeType mono with no anti-aliasing (an L8 Palette has no blend levels), all of one
+ * 13 px, FreeType mono with no anti-aliasing (a Palette index has no blend levels), all of one
  * height (ascent + descent) so they share a baseline, columns cropped to the ink. That is the
  * Board preview's gen_text.py procedure, and the bytes equal its text_vi.h.
  */

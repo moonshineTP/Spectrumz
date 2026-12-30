@@ -2,7 +2,7 @@
  * @file show.js
  * @brief Dam Dam on a 240 x 320 canvas: a mirror of Src/core/show.c for the Board ảo.
  *
- * The choreography (NODES, curve, showRig; isin for the notes), the shadow and the L8 raster are
+ * The choreography (NODES, curve, showRig; isin for the notes), the shadow and the raster are
  * copied term for term from show.c. tests/parity.test.mjs checks the rig, the shadow and a
  * hash of every whole frame against what the C code prints.
  * The art is not copied: loadArt() reads Src/art/damdam.h itself, so the cat has one
@@ -229,7 +229,7 @@ export async function loadArt(urls = ART_URLS) {
  * carries the same eight colours as CSS variables. The cat tones start at ART_BASE. */
 export const THEME = Object.freeze({ ESPRESSO: 0, MOCHA: 1, SNOW: 2, SAND: 3, STONE: 4, ASH: 5, INK: 6, HOLLY: 7 });
 export const THEME_RGB = [0x2a201b, 0x3d312a, 0xfbf8f1, 0xc9b9a3, 0x907e6d, 0x6d5d4f, 0x0f0b09, 0xff6b6b];
-/* Slots 8..15 fade Snow, then Holly, toward Espresso: 80, 60, 40, 20 %. An L8 pixel cannot be
+/* Slots 8..15 fade Snow, then Holly, toward Espresso: 80, 60, 40, 20 %. A Palette index cannot be
  * translucent, so a fading note steps through these slots instead. */
 const FADE_RGB = [0xd1cdc6, 0xa7a29b, 0x7e7671, 0x544b46, 0xd45c5b, 0xaa4d4b, 0x7f3e3b, 0x552f2b];
 const ART_BASE = 16, PALETTE_SIZE = 32;
@@ -384,7 +384,7 @@ export function showNotes(p, meter) {
   return out;
 }
 
-/* ---------------------------------------------------------------- L8 raster */
+/* ------------------------------------------------------------------- raster */
 
 /** Art rows as Palette indices, -1 for transparent; computed once per art object. */
 const compiled = new WeakMap();
@@ -715,7 +715,7 @@ export function showUpdateIn(s, fb, art, p, meter, input = null) {
 
 /**
  * Draws one whole frame as show_update_in draws it from a fresh show_t, so with no memory of
- * the last frame: the Board's L8 buffer, pixel for pixel.
+ * the last frame: the Board's frame, pixel for pixel.
  * @param {Uint8Array} fb 240 x 320 Palette indices, row-major
  * @param {{head: string[], body: string[]}} art parsed damdam.h
  * @param {import('./beat.js').BeatPos | null} p beat position, null outside the Beat map
