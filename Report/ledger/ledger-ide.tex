@@ -84,14 +84,15 @@ Nạp & \ui{Run > Run Configurations > STM32 C/C++ Application > board Debug > R
 \blk{Thầy hỏi kỹ phần cứng: trả lời rồi chỉ code (\ui{Ctrl+Shift+T} gõ tên hàm, \ui{F3} vào hàm, \ui{Alt+$\leftarrow$} quay lại)}
 \begin{tabularx}{\textwidth}{@{}L{2.75cm}YL{5.6cm}@{}}
 \toprule
-Nút bấm chạy sao? & Ngắt ngoài EXTI0 ở PA0, cạnh lên. Ngắt chỉ ghi giờ của cạnh đầu tiên rồi thoát. & \texttt{EXTI0\_IRQHandler} $\to$ \texttt{HAL\_GPIO\_EXTI\_Callback} (\texttt{io.c}); chân ở \texttt{gpio.c}\\
+Nút bấm chạy sao? & Ngắt ngoài EXTI0 ở PA0, cạnh lên. Ngắt chỉ ghi giờ của cạnh đầu tiên rồi thoát. & \texttt{HAL\_GPIO\_EXTI\_Callback} (\texttt{io.c}); chân ở \texttt{gpio.c}\\
 \srow Chống dội phím? & SysTick đọc chân mỗi 1~ms; mức mới phải đứng yên hơn 20~ms mới tính, dội một lần là đếm lại. & \texttt{io\_tick\_1ms} $\to$ \texttt{button\_step} (\texttt{input.c}); test 20 lần nhấn có dội: \texttt{test\_bounce}\\
 Đầu to hay đầu nhỏ? & Đầu nhỏ: $22{,}050 = \texttt{0x5622}$ đi trên dây là \texttt{22 56 00 00}. Ghép bằng dịch bit nên CPU nào cũng đúng. & \texttt{link\_rd\_u32}, \texttt{link\_wr\_u32} (\texttt{link.h}); App: \texttt{getUint32(..., true)}\\
 \srow Checksum tính sao? & CRC-16: đa thức \texttt{0x1021}, bắt đầu \texttt{0xFFFF}, tính trên TYPE, LEN, dữ liệu. Dịch trái từng bit, bit rơi ra là 1 thì XOR. HELLO là \texttt{A5 01 00 00 AC FB}. & \texttt{link\_crc16}; so khớp ở \texttt{S\_CRC1} trong \texttt{link\_feed}, sai thì bỏ khung\\
 Sao không dùng khối CRC của chip? & Khối CRC của F4 chỉ tính CRC-32 với đa thức cố định; khung của nhóm cần CRC-16. & \texttt{link\_encode} gắn CRC vào khung gửi\\
-\srow Con quay đọc thế nào? & TIM3 ngắt 100~Hz, đọc qua SPI5. Giây đầu đứng yên lấy mốc 0, sau đó cộng dồn tốc độ quay thành góc. & \texttt{HAL\_TIM\_PeriodElapsedCallback} $\to$ \texttt{tilt\_step}\\
-LCD vẽ thế nào? & LTDC tự quét khung hình trong SDRAM. Nhóm vẽ vào khung phụ rồi tráo lúc LCD nghỉ, nên hình không xé. & \texttt{uc1\_step}: \texttt{expand}, \texttt{present}\\
-\srow Dùng cảm ứng không? & Không: nhóm chọn nút USER và nghiêng kit. Chip cảm ứng nằm trên I2C3, chân đã giữ sẵn. & \texttt{board.ioc}: PA8, PC9\\
+\srow Con quay đọc thế nào? & TIM3 ngắt 100~Hz, đọc qua SPI5. Giây đầu đứng yên lấy mốc 0, sau đó cộng dồn tốc độ quay thành góc; góc tự rò về 0 để mèo không trôi. & \texttt{HAL\_TIM\_PeriodElapsedCallback} $\to$ \texttt{tilt\_step}\\
+Sao mèo ngả ngược? & Con quay đo tốc độ, không đo góc. Giữ $30^\circ$ trong 3~s, góc rò bớt nên quay về lố $-19^\circ$, chừng 6~s mới hết. Demo thì lắc, đừng giữ. & \texttt{TILT\_TAU\_MS} 3{,}000 (\texttt{input.h})\\
+\srow LCD vẽ thế nào? & LTDC tự quét khung hình trong SDRAM. Nhóm vẽ vào khung phụ rồi tráo lúc LCD nghỉ, nên hình không xé. & \texttt{uc1\_step}: \texttt{expand}, \texttt{present}\\
+Dùng cảm ứng không? & Không: nhóm chọn nút USER và nghiêng kit. Chip cảm ứng nằm trên I2C3, chân đã giữ sẵn. & \texttt{board.ioc}: PA8, PC9\\
 \bottomrule
 \end{tabularx}
 

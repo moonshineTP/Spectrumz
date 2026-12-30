@@ -87,12 +87,13 @@ Trong CubeIDE, **Ctrl+Shift+T** gõ tên hàm để nhảy tới, **F3** vào h�
 
 | Câu hỏi | Trả lời | Code |
 |---|---|---|
-| Nút bấm chạy sao? | Ngắt ngoài EXTI0 ở PA0, cạnh lên. Ngắt chỉ ghi giờ của cạnh đầu tiên rồi thoát. | `EXTI0_IRQHandler` → `HAL_GPIO_EXTI_Callback` (`io.c`); chân ở `gpio.c` |
+| Nút bấm chạy sao? | Ngắt ngoài EXTI0 ở PA0, cạnh lên. Ngắt chỉ ghi giờ của cạnh đầu tiên rồi thoát. | `HAL_GPIO_EXTI_Callback` (`io.c`); chân ở `gpio.c` |
 | Chống dội phím? | SysTick đọc chân mỗi 1 ms; mức mới phải đứng yên hơn 20 ms mới tính, dội một lần là đếm lại. | `io_tick_1ms` → `button_step` (`input.c`); test 20 lần nhấn có dội: `test_bounce` |
 | Đầu to hay đầu nhỏ? | Đầu nhỏ: 22,050 = `0x5622` đi trên dây là `22 56 00 00`. Ghép bằng dịch bit nên CPU nào cũng đúng. | `link_rd_u32`, `link_wr_u32` (`link.h`); App: `getUint32(..., true)` |
 | Checksum tính sao? | CRC-16: đa thức `0x1021`, bắt đầu `0xFFFF`, tính trên TYPE, LEN, dữ liệu. Dịch trái từng bit, bit rơi ra là 1 thì XOR. HELLO là `A5 01 00 00 AC FB`. | `link_crc16`; so khớp ở `S_CRC1` trong `link_feed`, sai thì bỏ khung |
 | Sao không dùng khối CRC của chip? | Khối CRC của F4 chỉ tính CRC-32 với đa thức cố định; khung của nhóm cần CRC-16. | `link_encode` gắn CRC vào khung gửi |
-| Con quay đọc thế nào? | TIM3 ngắt 100 Hz, đọc qua SPI5. Giây đầu đứng yên lấy mốc 0, sau đó cộng dồn tốc độ quay thành góc. | `HAL_TIM_PeriodElapsedCallback` → `tilt_step` |
+| Con quay đọc thế nào? | TIM3 ngắt 100 Hz, đọc qua SPI5. Giây đầu đứng yên lấy mốc 0, sau đó cộng dồn tốc độ quay thành góc; góc tự rò về 0 để mèo không trôi. | `HAL_TIM_PeriodElapsedCallback` → `tilt_step` |
+| Sao mèo ngả ngược? | Con quay đo tốc độ, không đo góc. Giữ 30° trong 3 s, góc rò bớt nên quay về lố -19°, chừng 6 s mới hết. Demo thì lắc, đừng giữ. | `TILT_TAU_MS` 3,000 (`input.h`) |
 | LCD vẽ thế nào? | LTDC tự quét khung hình trong SDRAM. Nhóm vẽ vào khung phụ rồi tráo lúc LCD nghỉ, nên hình không xé. | `uc1_step`: `expand`, `present` |
 | Dùng cảm ứng không? | Không: nhóm chọn nút USER và nghiêng kit. Chip cảm ứng nằm trên I2C3, chân đã giữ sẵn. | `board.ioc`: PA8, PC9 |
 
