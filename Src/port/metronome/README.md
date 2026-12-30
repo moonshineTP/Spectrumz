@@ -52,7 +52,7 @@ A song that stands still for 1.0 s brings Dam Dam stiffly down to the ground, an
 
 Let the kit rest for one second after start-up: that second gives the gyroscope its zero. If the kit moves meanwhile, the second starts again. A gyroscope knows how fast the kit turns, not how far, so the angle leaks back to upright within a few seconds.
 
-`io.c` holds both inputs. Its two stubs belong to UC3: the speaker is the green LED, and the Link is the script. The pause has no message to the App here either.
+`io.c` holds both inputs. Without an App there is no sound and no Link: the green LED shows the beat, and the script moves the Scenes.
 
 ## Build and flash
 
@@ -106,13 +106,13 @@ Earlier runs on the same kit still stand for what has not changed since:
 
 In Renode, 30-12-2026 02:39 +07: a press in Begin does nothing; in Dance 20 presses with bouncing edges made 10 pauses and 10 resumes, each within 21 ms of the first contact, and holding the button changed nothing. The cat glared between 1.20 s and 1.24 s after the press. Still to do by hand on the kit: 20 presses of USER on this image.
 
-`demo_stats` in `uc1.c` holds these numbers; `build.py` prints its address. Read it while the demo runs:
+`screen_stats` in `screen_stats.c` holds these numbers; `build.py` prints its address. Read it while the demo runs:
 
 ```
 STM32_Programmer_CLI -c port=SWD mode=HOTPLUG -r32 <address> 248
 ```
 
-The words are, in order: `magic`; for each song `bpm, dances, ms, flips, missed, worst_gap_ms`; then frames, and then slowest drawing times, for Begin, Ready, Hole, Dance, Outro and the opening; then the inputs, each named in `uc1.c`. Flips per second is `flips * 1000 / ms`.
+The words are, in order: `magic`; for each song `bpm, dances, ms, flips, missed, worst_gap_ms`; then frames, and then slowest drawing times, for Begin, Ready, Hole, Dance, Outro and the opening; then the inputs, each named in `screen_stats.c`. Flips per second is `flips * 1000 / ms`.
 
 ## Files
 
@@ -120,10 +120,12 @@ The words are, in order: `magic`; for each song `bpm, dances, ms, flips, missed,
 |---|---|
 | `scene_machine.{h,c}` | which Scene follows which event ([Docs/scenes.md](../../../Docs/scenes.md)) |
 | `demo.{h,c}` | the script, the metronome and its pause |
-| `io.{h,c}` | USER button, gyroscope, and the stubs for the speaker and the Link |
+| `io.{h,c}` | USER button, gyroscope, green LED |
 | `scene_draw.{h,c}` | the L8 drawing of the five Scenes |
 | `stage.h` | what the screen has to show now, whoever decides it |
 | `stage_demo.c`, `stage_live.c` | the two that decide: this script, or the App over the Link |
-| `uc1.{h,c}` | LCD bring-up, one step of the screen task, `demo_stats` |
+| `panel.{h,c}` | the LCD as one call: show this frame |
+| `screen.{h,c}` | one turn of the screen task: ask the stage, draw, show |
+| `screen_stats.{h,c}` | the numbers read over SWD: Flips a second, drawing times, input delays |
 | `gen_text.py`, `text_vi.h` | the Vietnamese lines as bitmaps, since BSP fonts are ASCII only |
 | `test_demo.c` | the PC test |

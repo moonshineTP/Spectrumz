@@ -11,6 +11,7 @@
 /* The Playout buffer is the whole CCM: 64 KB that only the CPU can reach, and only the CPU needs. */
 #define RING ((int16_t *)CCMDATARAM_BASE)
 _Static_assert(BOARD_CAP * sizeof(int16_t) == 64u * 1024u, "the Playout buffer fills the CCM");
+_Static_assert(BOARD_FRAME_BYTES <= LINK_UART_TX_BYTES, "the port has room for every report");
 
 static board_t board;
 
@@ -23,14 +24,13 @@ void board_port_start(void)
 }
 
 /** @brief A whole frame came in; the parser that holds it is board.link itself. */
-void link_uart_on_frame(const link_t *link)
+void link_uart_on_frame(void)
 {
-    UNUSED(link);
     board_on_frame(&board, HAL_GetTick());
 }
 
 /** @brief Reports to the App (see board_port.h). The only place that sends, so two frames never mix. */
-void board_port_tick_1ms(void)
+void board_port_report(void)
 {
     audio_out_check();
     uint8_t *out = link_uart_tx_buffer();

@@ -89,7 +89,7 @@ Hưng gửi riêng file `spectrumz-kit.bin`, dựng sẵn từ đúng nhánh nà
 |---|---|
 | `No ST-LINK detected` | Đổi cáp, vì nhiều cáp chỉ sạc. Cắm lại vào CN1. Vẫn không thấy thì chạy lại bộ cài CubeIDE để cài driver ST-LINK |
 | CubeIDE hỏi nâng cấp firmware của ST-LINK | Kit này đang chạy tốt với CubeIDE 2.2.0. Nếu vẫn bị hỏi thì đồng ý, và không rút cáp giữa chừng |
-| Lỗi thiếu `board.h`, `uc1.h` hoặc thư mục `spectrumz-core` | Project đã bị chép vào workspace. Xóa khỏi workspace, **không** tích **Delete project contents on disk**, rồi import lại |
+| Lỗi thiếu `board.h`, `screen.h` hoặc thư mục `spectrumz-core` | Project đã bị chép vào workspace. Xóa khỏi workspace, **không** tích **Delete project contents on disk**, rồi import lại |
 | Nạp được nhưng App không nối được | Mỗi lúc chỉ một chương trình dùng được cổng. Đóng phiên Debug, đóng các tab App khác, tải lại trang |
 
 ## 7. Đã thử tới đâu

@@ -27,7 +27,7 @@
 /* USER CODE BEGIN Includes */
 #include "board_port.h"
 #include "io.h"
-#include "uc1.h"
+#include "screen.h"
 
 /* USER CODE END Includes */
 
@@ -184,7 +184,7 @@ void StartScreen(void *argument)
   /* Infinite loop */
   for(;;)
   {
-    uc1_step();
+    screen_step();
     osDelay(1);
   }
   /* USER CODE END StartScreen */
@@ -205,7 +205,7 @@ void StartReport(void *argument)
   /* Infinite loop */
   for(;;)
   {
-    board_port_tick_1ms();
+    board_port_report();
     osDelay(1);
   }
   /* USER CODE END StartReport */
@@ -228,7 +228,7 @@ void StartInput(void *argument)
   /* Infinite loop */
   for(;;)
   {
-    io_tick_1ms();
+    io_sample();
     osDelayUntil(++tick);
   }
   /* USER CODE END StartInput */

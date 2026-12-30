@@ -31,7 +31,11 @@
 #define TAG_Y (CY - SCENE_INK_R - 36) /* the Song tag, 24 px tall, 12 px above the Ink disc */
 #define PIXELS (SHOW_W * SHOW_H)
 
-static scene_work_t W;
+/* The Hole's work memory, in SDRAM. */
+static uint32_t *polar; /* per pixel: distance from the screen centre in whole pixels << 16, and the
+                         * angle around it, 1024 per turn, 0 = right, clockwise */
+static uint8_t *loaded; /* the finished loading frame, behind the opening Dance */
+
 static show_fb_t canvas;  /* the frame being drawn, in SRAM */
 static show_fb_t spare;   /* a transition's second frame, in SRAM too: the spiral reads it at random */
 static int16_t SIN[1024]; /* sin(2 pi a / 1024) in Q14 */
@@ -209,12 +213,12 @@ static void spiral(show_fb_t dst, const uint8_t *src, uint32_t t_ms)
     /* Each destination pixel samples the source at its warped polar position. */
     uint8_t *out = &dst[0][0];
     for (uint32_t i = 0; i < PIXELS; ++i) {
-        int r = (int)(W.polar[i] >> 16);
+        int r = (int)(polar[i] >> 16);
         if (r < ink_r) {
             out[i] = THEME_INK;
             continue;
         }
-        uint32_t rs = from_r[r], a = (W.polar[i] - twist[r]) & 1023u;
+        uint32_t rs = from_r[r], a = (polar[i] - twist[r]) & 1023u;
         int xs = CX + (int)((int32_t)rs * SIN[(a + 256u) & 1023u] >> 14);
         int ys = CY + (int)((int32_t)rs * SIN[a] >> 14);
         out[i] = (rs > R_MAX || xs < 0 || xs >= SHOW_W || ys < 0 || ys >= SHOW_H)
@@ -250,7 +254,7 @@ static void loading(show_fb_t fb, uint16_t arc_q16, const char *tag)
             /* Outward from the ring's inner edge, left and right in turn; the arc runs
              * clockwise from the top. */
             const int x = k & 1 ? CX + k / 2 : CX - 1 - k / 2;
-            const uint32_t from_top = (W.polar[y * SHOW_W + x] - 768u) & 1023u;
+            const uint32_t from_top = (polar[y * SHOW_W + x] - 768u) & 1023u;
             fb[y][x] = full || from_top < arc ? THEME_HOLLY : THEME_STONE;
         }
     }
@@ -289,87 +293,101 @@ static void open_iris(show_fb_t out, show_fb_t dance, const uint8_t *outside, ui
     }
 }
 
-/** @brief Fills the polar table in w and keeps w (see scene_draw.h). */
-void scene_draw_init(const scene_work_t *w)
+/** @brief Fills the polar table (see scene_draw.h). */
+void scene_draw_init(void *work)
 {
+    polar = work;
+    loaded = (uint8_t *)(polar + PIXELS);
     /* Distance and angle of every pixel centre from the screen centre, once. */
-    W = *w;
     for (int k = 0; k < 1024; ++k)
         SIN[k] = (int16_t)lrintf(16384.0f * sinf(6.2831853f * (float)k / 1024.0f));
     for (int y = 0; y < SHOW_H; ++y)
         for (int x = 0; x < SHOW_W; ++x) {
             float dx = (float)x + 0.5f - CX, dy = (float)y + 0.5f - CY;
             float r = sqrtf(dx * dx + dy * dy), a = atan2f(dy, dx);
-            W.polar[y * SHOW_W + x] = (uint32_t)(r > R_MAX ? R_MAX : r) << 16
-                                    | ((uint32_t)lrintf(a * 1024.0f / 6.2831853f) & 1023u);
+            polar[y * SHOW_W + x] = (uint32_t)(r > R_MAX ? R_MAX : r) << 16
+                                  | ((uint32_t)lrintf(a * 1024.0f / 6.2831853f) & 1023u);
         }
 }
 
-/** @brief Draws scene s, t_ms after it began (see scene_draw.h). */
-const uint8_t *scene_draw(scene_t s, uint32_t t_ms, const beat_pos_t *p, uint8_t meter,
-                          const show_in_t *in, const char *tag, uint16_t arc_q16)
+/** @brief The Hole: the Ready frame as it stood goes down the spiral, then the ring fills. */
+static void draw_hole(const stage_t *s, bool entered, uint32_t ready_ms)
 {
-    static scene_t was = SCENE_DANCE;
-    static uint32_t ready_ms; /* how far Ready's warm-up had come: the Hole swallows that pose */
+    if (entered)
+        draw_ready(spare, ready_ms);
+    if (s->t_ms < SCENE_SPIRAL_MS)
+        spiral(canvas, &spare[0][0], s->t_ms);
+    else
+        loading(canvas, s->arc_q16, s->tag);
+}
+
+/** @brief The Outro: the nap, its last frame down the spiral, then a short ring that time alone fills. */
+static void draw_outro(const stage_t *s, bool entered)
+{
+    static bool swallowed; /* spare holds the last frame of the nap */
+    if (entered)
+        swallowed = false;
+    if (s->t_ms < SCENE_OUTRO_SLEEP_MS) {
+        draw_nap(canvas, s->t_ms, s->meter, s->tag);
+    } else if (s->t_ms < SCENE_OUTRO_SLEEP_MS + SCENE_SPIRAL_MS) {
+        if (!swallowed)
+            draw_nap(spare, SCENE_OUTRO_SLEEP_MS, s->meter, s->tag);
+        swallowed = true;
+        spiral(canvas, &spare[0][0], s->t_ms - SCENE_OUTRO_SLEEP_MS);
+    } else {
+        loading(canvas, scene_outro_ring_q16(s->t_ms), s->tag);
+    }
+}
+
+/** @brief The Dance: the core draws it on each Flip and each input; the opening adds the hole's rim.
+ *  @return the frame, or NULL when nothing changed */
+static const uint8_t *draw_dance(const stage_t *s, const show_in_t *in, bool entered)
+{
     static show_t show;
     static bool open; /* the Dance fills the screen */
-    static bool swallowed; /* spare holds the last frame of the nap */
-    const bool entered = s != was;
-    was = s;
-
-    switch (s) {
-    case SCENE_BEGIN:
-        draw_begin(canvas, t_ms);
-        return &canvas[0][0];
-    case SCENE_READY:
-        draw_ready(canvas, t_ms);
-        ready_ms = t_ms;
-        return &canvas[0][0];
-    case SCENE_HOLE:
-        /* Keep the last Ready frame once, then warp it; afterwards the ring follows the caller's
-         * arc. */
-        if (entered)
-            draw_ready(spare, ready_ms);
-        if (t_ms < SCENE_SPIRAL_MS)
-            spiral(canvas, &spare[0][0], t_ms);
-        else
-            loading(canvas, arc_q16, tag);
-        return &canvas[0][0];
-    case SCENE_OUTRO:
-        /* The nap; its last frame, kept once, goes down the spiral; then a short ring. */
-        if (entered)
-            swallowed = false;
-        if (t_ms < SCENE_OUTRO_SLEEP_MS) {
-            draw_nap(canvas, t_ms, meter, tag);
-        } else if (t_ms < SCENE_OUTRO_SLEEP_MS + SCENE_SPIRAL_MS) {
-            if (!swallowed)
-                draw_nap(spare, SCENE_OUTRO_SLEEP_MS, meter, tag);
-            swallowed = true;
-            spiral(canvas, &spare[0][0], t_ms - SCENE_OUTRO_SLEEP_MS);
-        } else {
-            loading(canvas, scene_outro_ring_q16(t_ms), tag);
-        }
-        return &canvas[0][0];
-    case SCENE_DANCE:
-        break;
-    }
-
-    /* Dance: the core draws it on each Flip and each input; the opening adds the hole's rim. */
     if (entered) {
         show = (show_t){0};
         /* The Song tag goes up on the LED sign before the first frame. */
-        for (int i = 0; tag && i < 4 && tag[i]; ++i)
-            show.tag[i] = tag[i];
+        for (int i = 0; s->tag && i < 4 && s->tag[i]; ++i)
+            show.tag[i] = s->tag[i];
         open = false;
-        loading(*(show_fb_t *)W.loaded, 65535u, tag);
+        loading(*(show_fb_t *)loaded, 65535u, s->tag);
     }
-    const bool changed = show_update_in(&show, canvas, p, meter, in);
-    if (t_ms < SCENE_RELEASE_MS) {
-        open_iris(spare, canvas, W.loaded, t_ms);
+    const bool changed = show_update_in(&show, canvas, s->beat ? &s->at : NULL, s->meter, in);
+    if (!stage_dance_open(s)) {
+        open_iris(spare, canvas, loaded, s->t_ms);
         return &spare[0][0];
     }
     /* The first frame after the opening goes out even without a Flip, to clear the rim. */
     const bool first = !open;
     open = true;
     return changed || first ? &canvas[0][0] : NULL;
+}
+
+/** @brief Draws what the stage asks for (see scene_draw.h). */
+const uint8_t *scene_draw(const stage_t *stage, const show_in_t *in)
+{
+    static scene_t was = SCENE_DANCE;
+    static uint32_t ready_ms; /* how far Ready's warm-up had come: the Hole swallows that pose */
+    const bool entered = stage->scene != was;
+    was = stage->scene;
+
+    switch (stage->scene) {
+    case SCENE_BEGIN:
+        draw_begin(canvas, stage->t_ms);
+        break;
+    case SCENE_READY:
+        draw_ready(canvas, stage->t_ms);
+        ready_ms = stage->t_ms;
+        break;
+    case SCENE_HOLE:
+        draw_hole(stage, entered, ready_ms);
+        break;
+    case SCENE_DANCE:
+        return draw_dance(stage, in, entered);
+    case SCENE_OUTRO:
+        draw_outro(stage, entered);
+        break;
+    }
+    return &canvas[0][0];
 }

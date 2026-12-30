@@ -48,7 +48,7 @@ UC4 owns automated regression gates (C unit tests, Cortex-M4F cross-compilation,
 | `N2` 10-min continuous play | Read `STATUS.underruns` after `10 min` stream | `0` Underruns | UC3 | Open |
 | `N6` startup wait | Measure `Play` click to first speaker output | `3.0–3.5 s` | UC3 | Open |
 | `N3` audio–visual lock | 240 fps camera capturing speaker click + LCD Flip `j = 0` | `±40 ms` | UC3 | Open |
-| `N4` + `F7` + `F8` on final image | SWD `demo_stats` + hand test on the final board binary | `≥ 6 Flip/s`, `20/20` presses `≤ 100 ms`, `> 1.2 s` glare, `0` drift `60 s` | UC1 / UC3 | Partial (`1bc9a72` N4 & rest drift done; final image re-test open) |
+| `N4` + `F7` + `F8` on final image | SWD `screen_stats` + hand test on the final board binary | `≥ 6 Flip/s`, `20/20` presses `≤ 100 ms`, `> 1.2 s` glare, `0` drift `60 s` | UC1 / UC3 | Partial (`1bc9a72` N4 & rest drift done; final image re-test open) |
 
 ## Related Docs
 

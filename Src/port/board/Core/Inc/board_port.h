@@ -18,7 +18,7 @@
 void board_port_start(void);
 
 /** @brief Call once a millisecond, from the report task: liveness, HELLO_ACK, STATUS and LOG. */
-void board_port_tick_1ms(void);
+void board_port_report(void);
 
 /** @brief The Board's state, to read only. */
 const board_t *board_port_state(void);

@@ -46,7 +46,7 @@ flowchart TB
 |---|---|---|---|
 | `UC2 → UC1` | `SPZ1` byte stream (`sample_rate`, `meter`, `marks[]`, `pcm[]`) | Input to App & `beat_locate` | [[protocol]] |
 | `UC1 → UC3` | Portable `Src/core/{beat,show,scene,input}` + `scene_machine.{h,c}` + `LinkSession` | Handoff into the board firmware | [[0006-touchgfx-draws-dam-dam]], [[course-map]] |
-| `UC1 ↔ UC4` | Deterministic FNV-1a frame/pose hashes (`gen_vectors.c` ↔ `parity.test.mjs`) + `demo_stats` SWD telemetry | Continuous verification | [[use-case-4]] |
+| `UC1 ↔ UC4` | Deterministic FNV-1a frame/pose hashes (`gen_vectors.c` ↔ `parity.test.mjs`) + `screen_stats` SWD telemetry | Continuous verification | [[use-case-4]] |
 
 ---
 
@@ -57,7 +57,7 @@ flowchart TB
 | `WP1.1` | 2-layer pixel art (`64 × 72`), 14-row neck lock, 8-colour Theme, 32-slot Palette | `Src/art/make_damdam.py`, `Src/art/damdam.h`, `Src/art/png/*.png`, `App/style.css` | 4 heads (`ART_HEAD`, `ART_HEAD_BACK`, `ART_HEAD_PANIC`, `ART_HEAD_SULK`); `ART_HEAD_BACK` matches front silhouette pixel-for-pixel; `style.css` CSS vars equal `show_palette[0..7]` |
 | `WP1.2` | Integer choreography (`f = 6 Hz`), bar-closed Nodes (`M = 2..7`), cubic Bézier interpolation, glow, notes & beat-locked LED sign (`<tag>.SPZ`) | `Src/core/beat.{h,c}`, `Src/core/show.{h,c}`, `App/js/show.js`, `App/js/songtag.js` | Dancing cat scaled to `27/10` (`172 × 194 px`), `GROUND_Y = FOOT_Y - 27`; unknown Meter (`M = 0`) displays 2 unaccented beat dots; LED sign (`<tag>.SPZ`, `08d6edf`) steps strictly on Flip, freezes on pause, and darkens on glare/Outro; head clamped within neck slack |
 | `WP1.3` | 5-Scene state machine (`Begin`, `Ready`, `Hole`, `Dance`, `Outro` = `SCENE_OUTRO = 4`), Song tag in Hole, `SCENE_HOLE_MIN_MS = 3000`, `3.6 s` Outro (`300 ms` turn → `2,200 ms` nap → `600 ms` spiral → `800 ms` ring) | `Src/core/scene.{h,c}`, `App/js/scene.js`, `App/js/lcd.js`, `Src/port/metronome/scene_{machine,draw}.{h,c}` | Unified `SCENE_OUTRO = 4` (same value in C, JS and Renode `K8`); `show_after()` / `rasterizeAfter()` use zoom-3 zero-lean contract (`-2..+5 px` nod); `spare` captured once on spiral entry; `Connect` sends `STOP` after first `HELLO_ACK` (`ccc7992`) |
-| `WP1.4` | Chrome App UI, AudioWorklet `Board ảo` (tilt, USER, RESET, 9-hole PAM8403 wiring), `F7` `USER` `PA0` pause/resume, `F8` `SPI5` Gyro Tilt | `App/index.html`, `App/js/{main,board-mock,kit-panel,session,transport,input}.js`, `Src/core/input.{h,c}`, `Src/port/metronome/{io,demo,main}.c` | `PA0` EXTI0 + `20 ms` debounce (`io_tick_1ms` in the `input` task); `SPI5` `I3G4250D`/`L3GD20` 100 Hz (same task), 1 s zero-calibration, `2°/s` deadzone, `3 s` leak, `±30°` clamp, `20°/15°` panic hysteresis. **Confirmed on kit (30-12-2026):** one `USER` press stops playback immediately, next press resumes; standstill triggers `0.2 s` fall at `1.0 s` and `ART_HEAD_SULK` glare at `1.2 s`. Counter-lean demo rule: rock kit left/right without holding. |
+| `WP1.4` | Chrome App UI, AudioWorklet `Board ảo` (tilt, USER, RESET, 9-hole PAM8403 wiring), `F7` `USER` `PA0` pause/resume, `F8` `SPI5` Gyro Tilt | `App/index.html`, `App/js/{main,board-mock,kit-panel,session,transport,input}.js`, `Src/core/input.{h,c}`, `Src/port/metronome/{io,demo,main}.c` | `PA0` EXTI0 + `20 ms` debounce (`io_sample` in the `input` task); `SPI5` `I3G4250D`/`L3GD20` 100 Hz (same task), 1 s zero-calibration, `2°/s` deadzone, `3 s` leak, `±30°` clamp, `20°/15°` panic hysteresis. **Confirmed on kit (30-12-2026):** one `USER` press stops playback immediately, next press resumes; standstill triggers `0.2 s` fall at `1.0 s` and `ART_HEAD_SULK` glare at `1.2 s`. Counter-lean demo rule: rock kit left/right without holding. |
 
 ### Notable Architecture & Interrupt Details Observed in `Src/port/metronome/`
 
@@ -81,7 +81,7 @@ flowchart TB
 
 ### 3.2 Real-kit measurements (`Src/port/metronome/README.md`)
 
-One STM32F429I-DISC1 kit (gyroscope `I3G4250D`), read over SWD from `demo_stats`. These builds predate the Outro and the LED sign.
+One STM32F429I-DISC1 kit (gyroscope `I3G4250D`), read over SWD from `demo_stats`, now called `screen_stats`. These builds predate the Outro and the LED sign.
 
 | Metric | Target | Observed | Open point |
 |---|---|---|---|

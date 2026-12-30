@@ -71,7 +71,7 @@ def find_gcc(ide: Path) -> Path:
 
 
 def firmware(ide: Path, options: list, live: bool) -> int:
-    """Compiles, links and converts the firmware; prints its size and where demo_stats lies."""
+    """Compiles, links and converts the firmware; prints its size and where screen_stats lies."""
     hal, bsp = BOARD / "Drivers/STM32F4xx_HAL_Driver", BOARD / "Drivers/BSP"
     rtos = BOARD / "Middlewares/Third_Party/FreeRTOS/Source"
     bindir = find_gcc(ide)
@@ -79,7 +79,7 @@ def firmware(ide: Path, options: list, live: bool) -> int:
 
     core = sorted((BOARD / "Core/Src").glob("*.c"))
     ours = [f for f in core if f.name in EDITED]
-    ours += [HERE / f for f in ("uc1.c", "stage_live.c", "stage_demo.c", "demo.c", "scene_machine.c",
+    ours += [HERE / f for f in ("screen.c", "screen_stats.c", "panel.c", "stage_live.c", "stage_demo.c", "demo.c", "scene_machine.c",
                               "scene_draw.c", "io.c")]
     ours += [SRC / "core" / f for f in ("beat.c", "show.c", "scene.c", "input.c", "link.c", "board.c")]
     theirs = [f for f in core if f.name not in EDITED]
@@ -137,9 +137,9 @@ def firmware(ide: Path, options: list, live: bool) -> int:
         return 1
     run([tool("objcopy"), "-O", "binary", elf, OUT / f"{name}.bin"])
     size = run([tool("size"), elf]).stdout.splitlines()[1].split()
-    stats = re.search(r"(?m)^([0-9a-f]+) \w demo_stats$", run([tool("nm"), elf]).stdout).group(1)
+    stats = re.search(r"(?m)^([0-9a-f]+) \w screen_stats$", run([tool("nm"), elf]).stdout).group(1)
     print(f"{len(done)} files -> build/{name}.bin: text {size[0]} B, data {size[1]} B, bss {size[2]} B")
-    print(f"demo_stats at 0x{stats}")
+    print(f"screen_stats at 0x{stats}")
     return 0
 
 

@@ -51,9 +51,9 @@ FreeRTOS 10.3.1 through CMSIS-RTOS V2, as the slides use it (ch.6 p18–36). Eac
 
 | Task | Priority | Each turn | Sleeps | Stack used, in Renode |
 |---|---|---|---|---|
-| `report` | High | `board_port_tick_1ms()`: STATUS to the App, restart of the DAC after an underrun | `osDelay(1)` | 112 of 1,024 B |
-| `input` | AboveNormal | `io_tick_1ms()`: debounces USER, reads the gyroscope every tenth time | `osDelayUntil()` | 384 of 1,024 B |
-| `screen` | Normal | `uc1_step()`: draws a frame if one is due | `osDelay(1)` | 708 of 2,048 B |
+| `report` | High | `board_port_report()`: STATUS to the App, restart of the DAC after an underrun | `osDelay(1)` | 112 of 1,024 B |
+| `input` | AboveNormal | `io_sample()`: debounces USER, reads the gyroscope every tenth time | `osDelayUntil()` | 384 of 1,024 B |
+| `screen` | Normal | `screen_step()`: draws a frame if one is due | `osDelay(1)` | 668 of 2,048 B |
 
 - `screen` stands lowest because one drawing takes up to 34 ms. The kernel cuts into it whenever one of the other two is due.
 - A press of USER goes from `input` to `screen` through the queue `presses`, so none is lost while a frame is drawn.

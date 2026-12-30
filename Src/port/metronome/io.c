@@ -1,6 +1,6 @@
 /**
  * @file io.c
- * @brief USER button on EXTI0, gyroscope on SPI5, and the stubs (see io.h).
+ * @brief USER button on EXTI0, gyroscope on SPI5, green LED (see io.h).
  *
  * The input task (freertos.c) steps both. It stands above the screen task, because drawing a frame
  * can take tens of milliseconds: a short press is never missed, and the turn rates are summed at
@@ -34,10 +34,6 @@ static tilt_t tilt;
 static button_t button;
 static volatile bool button_armed;
 static volatile uint32_t button_edge_ms;
-
-static uint8_t gyro_id;
-static volatile bool gyro_ready;
-static volatile uint32_t gyro_reads;
 
 /** @brief Marks a change of the tilt at tick ms, unless an older one still waits. */
 static void mark(uint32_t ms)
@@ -95,7 +91,7 @@ volatile int32_t io_stub_rate_mdps;
 /** @brief STUB: always answers, and needs no zero. */
 static uint8_t gyro_start(void)
 {
-    gyro_ready = true;
+    now.gyro_ready = true;
     return IO_STUB_GYRO;
 }
 
@@ -157,10 +153,10 @@ static void gyro_10ms(void)
 {
     static int32_t zero;
     const int32_t raw = gyro_read();
-    gyro_reads += 1;
+    now.gyro_reads += 1;
 #ifndef IO_STUB_GYRO_RATE
-    if (!gyro_ready) {
-        gyro_ready = gyro_find_zero(raw, &zero);
+    if (!now.gyro_ready) {
+        now.gyro_ready = gyro_find_zero(raw, &zero);
         return;
     }
 #endif
@@ -179,18 +175,18 @@ static void gyro_10ms(void)
 /** @brief Starts the inputs (see io.h). */
 void io_init(void)
 {
-    gyro_id = gyro_start();
+    now.gyro_id = gyro_start();
 }
 
 /** @brief One turn of the input task (see io.h). */
-void io_tick_1ms(void)
+void io_sample(void)
 {
     static uint32_t ms;
     button_1ms();
     if (++ms < GYRO_PERIOD_MS)
         return;
     ms = 0;
-    if (gyro_id != IO_NO_GYRO)
+    if (now.gyro_id != IO_NO_GYRO)
         gyro_10ms();
 }
 
@@ -205,25 +201,7 @@ io_input_t io_take(void)
     return copy;
 }
 
-/** @brief WHO_AM_I of the gyroscope (see io.h). */
-uint8_t io_gyro_id(void)
-{
-    return gyro_id;
-}
-
-/** @brief True once the zero is known (see io.h). */
-bool io_gyro_ready(void)
-{
-    return gyro_ready;
-}
-
-/** @brief Readings taken since start-up (see io.h). */
-uint32_t io_gyro_reads(void)
-{
-    return gyro_reads;
-}
-
-/** @brief STUB for the speaker (see io.h). */
+/** @brief Lights the green LED (see io.h). */
 void io_beat(bool on)
 {
     HAL_GPIO_WritePin(LD3_GPIO_Port, LD3_Pin, on ? GPIO_PIN_SET : GPIO_PIN_RESET);

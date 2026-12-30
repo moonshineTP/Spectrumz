@@ -2,7 +2,7 @@
  * @file stage.h
  * @brief What the LCD has to show now, whoever decides it.
  *
- * The screen task (uc1.c) draws a stage_t and never asks where it came from. Two files can answer,
+ * The screen task (screen.c) draws a stage_t and never asks where it came from. Two files can answer,
  * and one define picks the one that is compiled:
  *   stage_live.c  the App, over the Link (the product);
  *   stage_demo.c  with STAGE_DEMO: the script of demo.c, for a kit without an App.
@@ -32,6 +32,12 @@ typedef struct {
     uint32_t bpm;      /* tempo of its first beat, for the statistics */
     uint32_t dance_ms; /* length of the Dance that began == true has just ended, else 0 */
 } stage_t;
+
+/** @brief True once a Dance fills the screen: the iris it opens with is out of the way. */
+static inline bool stage_dance_open(const stage_t *s)
+{
+    return s->scene == SCENE_DANCE && s->t_ms >= SCENE_RELEASE_MS;
+}
 
 /** @brief Opens in Begin at tick now_ms. */
 void stage_init(uint32_t now_ms);

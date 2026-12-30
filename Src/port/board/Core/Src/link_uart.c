@@ -4,8 +4,6 @@
  */
 #include "link_uart.h"
 
-#include <string.h>
-
 #include "usart.h"
 
 volatile link_uart_stats_t link_uart_stats;
@@ -13,7 +11,7 @@ volatile link_uart_stats_t link_uart_stats;
 static link_t *parser;
 static uint8_t rx[LINK_UART_RX_BYTES]; /* the DMA writes round and round in here */
 static uint32_t rx_seen;               /* index of the first byte not parsed yet */
-static uint8_t tx[LINK_OVERHEAD + LINK_UART_LOG_BYTES];
+static uint8_t tx[LINK_UART_TX_BYTES];
 
 /** @brief Points the DMA at the start of rx; every half, full buffer and idle line calls back. */
 static void receive(void)
@@ -32,12 +30,6 @@ void link_uart_start(link_t *link)
     receive();
 }
 
-/** @brief Weak default: ignores the frame (see link_uart.h). */
-__weak void link_uart_on_frame(const link_t *link)
-{
-    UNUSED(link);
-}
-
 /** @brief Feeds the bytes that arrived since the last call to the frame parser. */
 static void take(void)
 {
@@ -47,7 +39,7 @@ static void take(void)
         if (link_feed(parser, rx[rx_seen])) {
             link_uart_stats.rx_frames += 1;
             link_uart_stats.last_type = parser->type;
-            link_uart_on_frame(parser);
+            link_uart_on_frame();
         }
         rx_seen = (rx_seen + 1) % sizeof rx;
     }
@@ -95,14 +87,4 @@ bool link_uart_send(size_t n)
         return false;
     link_uart_stats.tx_frames += 1;
     return true;
-}
-
-/** @brief Sends one LOG frame (see link_uart.h). */
-bool link_uart_log(const char *text)
-{
-    uint8_t *out = link_uart_tx_buffer();
-    if (out == NULL)
-        return false;
-    const size_t len = strnlen(text, LINK_UART_LOG_BYTES);
-    return link_uart_send(link_encode(out, LINK_LOG, (const uint8_t *)text, (uint16_t)len));
 }

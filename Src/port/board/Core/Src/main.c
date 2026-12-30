@@ -28,7 +28,7 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "board_port.h"
-#include "uc1.h"
+#include "screen.h"
 
 /* USER CODE END Includes */
 
@@ -100,7 +100,7 @@ int main(void)
   MX_TIM7_Init();
   /* USER CODE BEGIN 2 */
   board_port_start(); /* the Link over the ST-LINK cable, and the sound on PA5 */
-  uc1_init();         /* LCD, button, gyroscope and the Scenes */
+  screen_init();      /* LCD, button, gyroscope and the Scenes */
 
   /* USER CODE END 2 */
 

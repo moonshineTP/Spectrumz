@@ -6,7 +6,7 @@ Usage:
 Needs Renode 1.17 (--renode or the RENODE variable). The demo is built first with its
 build.py when CUBEIDE_DIR is set, else the ELFs already built are used.
 Every scenario is a list of monitor commands in virtual time, so a run repeats exactly. The
-numbers come from demo_stats in the firmware's RAM, the pictures from the LTDC frame buffer;
+numbers come from screen_stats in the firmware's RAM, the pictures from the LTDC frame buffer;
 both are written under --out. Exits 1 if any check fails.
 """
 import argparse
@@ -30,7 +30,7 @@ ROUND_MS, DANCE_MS = 22600, 12000  # one song from Ready to the end of its Outro
 OUTRO_MS = 3600             # SCENE_OUTRO_MS (scene.h)
 SNOW, HOLLY = 0xFBF8F1, 0xFF6B6B  # show_palette (show.c), RGB888
 
-# demo_stats (uc1.c), 32-bit words in declaration order: magic, one TEMPO block per song,
+# screen_stats (screen_stats.c), 32-bit words in declaration order: magic, one TEMPO block per song,
 # the two PART arrays, then INPUT. The number of songs follows from the symbol's size.
 TEMPO = ("bpm", "dances", "ms", "flips", "missed", "worst_gap_ms")
 PART = ("begin", "ready", "hole", "dance", "outro", "opening")
@@ -71,15 +71,15 @@ def signed(v: int) -> int:
 
 
 def songs_in(words: int) -> int:
-    """How many songs a demo_stats of this many words holds; stops on any other layout."""
+    """How many songs a screen_stats of this many words holds; stops on any other layout."""
     songs, rest = divmod(words - 1 - 2 * len(PART) - len(INPUT), len(TEMPO))
     if rest or songs < 1:
-        sys.exit(f"demo_stats is {4 * words} B, not the layout this script reads: update its field lists")
+        sys.exit(f"screen_stats is {4 * words} B, not the layout this script reads: update its field lists")
     return songs
 
 
 def decode(words: list) -> dict:
-    """demo_stats by field name."""
+    """screen_stats by field name."""
     it = iter(words)
     take = lambda names: {name: next(it) for name in names}
     s = {"magic": next(it)}
@@ -100,7 +100,7 @@ class Script:
         self.out, self.tag, self.elf = out, tag, elf
         self.t = 0
         self.shots = []
-        self.stats_at, size = symbol(elf, "demo_stats")
+        self.stats_at, size = symbol(elf, "screen_stats")
         self.words = size // 4
         self.songs = songs_in(self.words)
         self.lines = [f"$bin=@{short(elf)}", f"include @{short(PLATFORM)}", "logLevel 3",
@@ -147,7 +147,7 @@ class Script:
         self.gyro("RateZ", round(CLOCKWISE * deg_per_s * 1000))
 
     def sample(self, label: str) -> None:
-        """Prints demo_stats, tagged, at this time."""
+        """Prints screen_stats, tagged, at this time."""
         self.lines.append(f'python "print(\'S {label} \' + \' \'.join(str(bus.ReadDoubleWord({self.stats_at} + 4 * i)) '
                           f'for i in range({self.words})))"')
 
