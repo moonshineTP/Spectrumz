@@ -68,6 +68,15 @@ function say(id, text, kind = '') {
 }
 
 /**
+ * Whether the beat detector could not load: it comes from a CDN on first use, so Convert and
+ * Kiểm bám nhịp both need the network once.
+ * @param {Error} e what detectTempo threw
+ * @returns {boolean} true when the module fetch failed. Being offline is no proof: once loaded, the
+ *          detector works without the network, and a silent song must say that it is silent
+ */
+const needsNetwork = (e) => /dynamically imported module|Failed to fetch/i.test(e.message);
+
+/**
  * How long a phase took, as CubeIDE's build console prints it: 45s.012ms, or 1m:5s.012ms.
  * @param {number} ms elapsed milliseconds
  * @returns {string}
@@ -162,7 +171,9 @@ async function loadFile(file) {
     console.error(e);
     // decodeAudioData rejects with EncodingError on a format Chrome cannot read
     const unreadable = e.name === 'EncodingError' || /decode audio/i.test(e.message);
-    say('convertMsg', unreadable ? 'Chrome không đọc được file này. Hãy dùng mp3, wav, flac, ogg hoặc m4a, hoặc một file .spz đã lưu.' : `Không Convert được: ${e.message}`, 'err');
+    say('convertMsg', unreadable ? 'Chrome không đọc được file này. Hãy dùng mp3, wav, flac, ogg hoặc m4a, hoặc một file .spz đã lưu.'
+      : needsNetwork(e) ? 'Cần mạng để Convert: bộ dò nhịp tải từ mạng. Không có mạng vẫn dùng được bài có sẵn và file .spz.'
+      : `Không Convert được: ${e.message}`, 'err');
   } finally {
     drop.classList.remove('busy');
   }
@@ -826,8 +837,7 @@ async function checkSong(song) {
     if (app.song !== song) return;
     console.error(e);
     // The detector is loaded from a CDN on first use
-    const offline = !navigator.onLine || /dynamically imported module|Failed to fetch/i.test(e.message);
-    if (offline) { verdict('cần mạng để so bộ dò', 'note', e.message); return; }
+    if (needsNetwork(e)) { verdict('cần mạng để so bộ dò', 'note', e.message); return; }
     // No beat found scores zero, like any other miss
     for (const id of ['ckF', 'ckP', 'ckR']) tile(id, (0).toFixed(3));
     verdict('chưa đạt', 'fail', e.message);
