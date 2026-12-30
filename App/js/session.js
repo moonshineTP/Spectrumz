@@ -158,6 +158,9 @@ export class LinkSession {
         // Connected: keep the Link alive from here on
         this.info = info;
         this.startLiveness();
+        // A page closed or reloaded mid-song says no STOP. If this one comes within the Board's 3 s,
+        // its HELLOs would keep that song waiting for PCM for ever, so clear the Board first.
+        await this.send(MSG.STOP);
         return info;
       } catch (e) {
         if (e.message !== 'timeout') throw e;

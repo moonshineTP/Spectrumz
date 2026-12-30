@@ -111,6 +111,8 @@ The user asked for this on 29-12-2026 because it shows two things at once: the B
 
 The App sends HELLO whenever 1 s passes without it sending any frame: while idle, after the last PCM, and after done. HELLO never changes the Board's state, except that it takes the Board from its Begin screen to Ready. Each HELLO gets a HELLO_ACK.
 
+On Connect the App sends STOP right after the first HELLO_ACK. A page closed or reloaded in the middle of a song sends no STOP, and a new page that connects within 3 s would keep that song alive with its HELLOs, starved of PCM. In Ready a STOP changes nothing.
+
 | Side | Silent for | Then |
 |---|---|---|
 | Board, idle, loading or paused | 3 s with no valid frame | drops any stream and shows Begin |

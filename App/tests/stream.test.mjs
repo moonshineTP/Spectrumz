@@ -259,6 +259,25 @@ test('Stop aborts Play and leaves the Board idle', async (t) => {
   assert.equal(board.state, STATE.IDLE);
 });
 
+test('Connect clears a song left behind by a page that closed or reloaded mid-Play', async (t) => {
+  const { session: gone, board } = rig(t, 64, FAST);
+  await gone.hello();
+  gone.play(buildSpz(song()), new AbortController().signal).catch(() => {});
+  assert.ok(await until(() => board.state === STATE.PLAYING, 1000), 'the song sounds');
+  // The page dies: no STOP, no HELLO, and not one byte more
+  gone.stopLiveness();
+  gone.t.write = () => new Promise(() => {});
+  // A new page connects before the Board gives the old one up; its HELLOs keep the Link alive
+  const session = new LinkSession(new MockTransport(board, 1e9), FAST);
+  t.after(() => session.close());
+  await session.hello();
+  assert.ok(await until(() => board.state === STATE.IDLE, 100), `the Board is still in state ${board.state}`);
+  // Ready for a song of its own, and it stays there
+  await new Promise((r) => setTimeout(r, 2 * FAST.silentMs));
+  assert.equal(board.scene, 'ready');
+  assert.equal((await session.play(buildSpz(song()), new AbortController().signal)).state, STATE.DONE);
+});
+
 /* ---------------------------------------------------------------- scripted Board: exact STATUS order */
 
 /**
