@@ -35,7 +35,7 @@ flowchart LR
 
 | File | Holds |
 |---|---|
-| `Src/core/board.{h,c}` | the Board's half of [the protocol](../../../docs/protocol.md), in plain C, so the PC tests run it too |
+| `Src/core/board.{h,c}` | the Board's half of [the protocol](../../../Docs/protocol.md), in plain C, so the PC tests run it too |
 | `Core/Src/link_uart.c` | USART1 with DMA both ways |
 | `Core/Src/audio_out.c` | the DAC, paced by TIM7; `audio_out_volume` sets the level |
 | `Core/Src/board_port.c` | joins the three, and reports to the App from SysTick |

@@ -1,13 +1,17 @@
 ---
 status: accepted
 date: 28-12-2026
-updated: 29-12-2026
+updated: 30-12-2026
 tags: [adr, display, course]
 ---
 
 # TouchGFX draws Dam Dam on the Board
 
 The Board firmware is a TouchGFX project built from the STM32F429I-DISCO Rev E template, because IT4210 chapter 6 (p38–54) teaches exactly that, and the team rule is that the firmware follows the slides ([course map](../course-map.md)). The template brings LTDC, SDRAM, DMA2D, the ILI9341 set-up and FreeRTOS (CMSIS-OS2) already configured; CubeMX then adds USART1, the DAC, TIM7 and their DMA.
+
+## Status on 30-12-2026
+
+Not in the main program yet. The board build being written draws `show.c`'s L8 raster through ST's BSP and LTDC; the TouchGFX project comes later, on its own.
 
 ## Considered options
 

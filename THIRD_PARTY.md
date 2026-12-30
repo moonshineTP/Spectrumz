@@ -6,7 +6,7 @@ tags: [spectrumz, licence]
 
 # Third-party notices
 
-Spectrumz uses libraries rather than hand-rolled code ([ADR 0005](docs/adr/0005-cubemx-project-libraries-first.md)). The table lists every third-party piece that ships in this repository or that the App loads at run time.
+Spectrumz uses libraries rather than hand-rolled code ([ADR 0005](Docs/adr/0005-cubemx-project-libraries-first.md)). The table lists every third-party piece that ships in this repository or that the App loads at run time.
 
 | Component | Licence | Where | How it arrives |
 |---|---|---|---|

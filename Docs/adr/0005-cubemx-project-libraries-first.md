@@ -1,7 +1,7 @@
 ---
 status: accepted
 date: 28-12-2026
-updated: 29-12-2026
+updated: 30-12-2026
 tags: [adr, workflow, build]
 ---
 
@@ -18,3 +18,4 @@ The Board firmware is an STM32CubeMX project in `Src/port/board/` (its `.ioc` co
 - CubeMX code generation has previously triggered a system crash on a Host, so every generation run is announced first and all open work is saved.
 - Both test benches flash the same CubeIDE build over the Board's ST-LINK cable.
 - Every function carries an `@brief` comment and every logic block a one-line comment, so any member can walk through the code at the viva.
+- Until the TouchGFX project of [ADR 0006](0006-touchgfx-draws-dam-dam.md) exists, LTDC, SDRAM and the ILI9341 come from ST's BSP, and no RTOS runs.

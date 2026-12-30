@@ -6,7 +6,7 @@
 |---|---|---|
 | `python kit.py wiring` | Are the wires right? | the kit, STM32CubeIDE; any firmware |
 | `python kit.py tone` | Does the speaker sound? Plays 440 Hz for a second | the same, and the amplifier |
-| `python kit.py link` | Does the firmware speak [the protocol](../../docs/protocol.md)? | the kit with the live firmware |
+| `python kit.py link` | Does the firmware speak [the protocol](../../Docs/protocol.md)? | the kit with the live firmware |
 | `python kit.py link --sim` | Does `core/board.c` speak it? | a 64-bit gcc, no kit |
 | `python kit.py reset` | | the kit, STM32CubeIDE |
 

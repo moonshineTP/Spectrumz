@@ -1,7 +1,7 @@
 ---
 status: accepted
 date: 28-12-2026
-updated: 29-12-2026
+updated: 30-12-2026
 tags: [adr, architecture, scope]
 ---
 
@@ -13,4 +13,4 @@ Running the Board as a standalone USB speaker (Host OS decodes audio, Board trac
 
 - Chrome on the Host is required, and audio reaches the Board through the App.
 - The App fixes the sample rate and sample format, so the Spectrumz file is the single data contract between App and Board.
-- The Board keeps only sample-timed real-time work: feeding the Speaker chain through the DAC, granting Credit, tracking Play position and Beat phase, and performing Dam Dam Flips on TouchGFX.
+- The Board keeps only sample-timed real-time work: feeding the Speaker chain through the DAC, granting Credit, tracking Play position and Beat phase, and performing Dam Dam Flips on the LCD.

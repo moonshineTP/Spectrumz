@@ -8,7 +8,7 @@ tags: [spectrumz, board, demo, uc1]
 
 Firmware for the STM32F429I-DISC1 that shows UC1, Hưng's part, on the Board alone: the five Scenes and Dam Dam's Dances for the Meters 2 to 7. A script stands in for the App and a silent metronome stands in for the music, so it needs no Link and no speaker. The kit's USER button and gyroscope work on it.
 
-This is a demo. The final Board firmware is the TouchGFX project of [ADR 0006](../../../docs/adr/0006-touchgfx-draws-dam-dam.md); it shares `Src/core/` and can take over `scene_machine.c` as it is.
+This is a demo. The final Board firmware is the TouchGFX project of [ADR 0006](../../../Docs/adr/0006-touchgfx-draws-dam-dam.md); it shares `Src/core/` and can take over `scene_machine.c` as it is.
 
 The product is built from the same sources: there the App directs the Scenes and the kit plays the song ([board project](../board/README.md)). The define `STAGE_DEMO` makes the demo of it, and `build.py` sets it unless `--live` is given.
 
@@ -33,7 +33,7 @@ Begin once, then rounds of 135.6 s, one song of each Meter:
 | 5 | 6/8 | 150 BPM (120) | 6 = 3 + 3 | SEA |
 | 6 | 7/8 | 140 BPM (105) | 7 = 2 + 2 + 3 | ROSE |
 
-The cat reaches one Node on every beat and follows a smooth curve to the next ([docs/scenes.md](../../../docs/scenes.md), "Dance path"). No button changes the Dance: the Meter alone fixes it. Tempos count beats, so 6/8 and 7/8 count eighth notes.
+The cat reaches one Node on every beat and follows a smooth curve to the next ([Docs/scenes.md](../../../Docs/scenes.md), "Dance path"). No button changes the Dance: the Meter alone fixes it. Tempos count beats, so 6/8 and 7/8 count eighth notes.
 
 The Song tag shows above the loading ring, before the Dance and at the end of the Outro. It is the word the App gives its own built-in song of the same Meter, and an App test keeps the two alike.
 
@@ -118,7 +118,7 @@ The words are, in order: `magic`; for each song `bpm, dances, ms, flips, missed,
 
 | File | Holds |
 |---|---|
-| `scene_machine.{h,c}` | which Scene follows which event ([docs/scenes.md](../../../docs/scenes.md)) |
+| `scene_machine.{h,c}` | which Scene follows which event ([Docs/scenes.md](../../../Docs/scenes.md)) |
 | `demo.{h,c}` | the script, the metronome and its pause |
 | `io.{h,c}` | USER button, gyroscope, and the stubs for the speaker and the Link |
 | `scene_draw.{h,c}` | the L8 drawing of the five Scenes |
