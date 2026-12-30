@@ -1,7 +1,7 @@
 ---
 status: accepted
 date: 28-12-2026
-updated: 29-12-2026
+updated: 30-12-2026
 tags: [adr, architecture, rhythm]
 ---
 
@@ -20,3 +20,4 @@ The Spectrumz file carries PCM plus a Beat map (Beat marks as sample indices, Me
 - Beat and Meter algorithms run in JavaScript with zero warm-up delay on the Board.
 - F-measure scoring (±70 ms, target F ≥ 0.80) grades the App's Beat map, while firmware tests grade timing on the Board.
 - The App finds beats with `web-audio-beat-detector` 8.2.39, pinned. At 22,050 Hz the library breaks: after each peak it skips `sampleRate/4 − 1` = 5,511.5 samples, so every later index is fractional, it finds one peak, and it throws "no detectable beats". The App therefore analyses a 44,100 Hz copy (each sample doubled; the library's 240 Hz low-pass removes the images) and streams the 22,050 Hz PCM untouched.
+- The library keeps the loudest peaks only and stops at 30. When the Downbeats alone make 30, it times bars, then doubles that rate into 90 to 180 BPM, which misses the beat in bars of 3, 5 or 7. `App/js/tempo.js` tries tempo × M / 2^k for those M on the bass onsets, and replaces the library's tempo only when another one scores F ≥ 0.80 there and beats it.
