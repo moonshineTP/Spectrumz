@@ -19,13 +19,43 @@ const DRAG_DEG_PER_PX = 0.25;            // a drag of 120 stage pixels reaches 3
 const MIN_PRESS_MS = 120;                // a finger's tap; the Board needs two reads inside it
 const ARROWS = { ArrowLeft: -1, ArrowRight: 1 };
 
-// The schematic's three wires: header pin (board coordinates), side rail, drop height and
-// amplifier terminal (stage coordinates). The rails and drops are chosen so no two wires cross
-const WIRES = [
-  { name: '5V <0.1A', pin: 'P1-2', at: [5, 76], rail: 36, drop: 344, to: 86, term: '5V', colour: '#e0484f' },
-  { name: 'GND', pin: 'P2-64', at: [181, 272], rail: 264, drop: 340, to: 114, term: 'GND', colour: '#907e6d' },
-  { name: 'PA5', pin: 'P2-21', at: [181, 150], rail: 276, drop: 350, to: 142, term: 'L_IN', colour: '#f08c12' },
+// The PAM8403 board (README schematic, cce7134): its 9 holes in one row, in mm from the far end,
+// as on the real board; counted from the knob they read R, G, L, power +, power −, lout −, lout +,
+// rout +, rout − (user, 30-12-2026). Here the board lies turned a quarter clockwise, never
+// mirrored, so the row runs along its top edge and the knob sits on the left.
+const AMP_PADS_MM = { 'rout−': 2.30, 'rout+': 4.84, 'lout+': 7.38, 'lout−': 9.92, 'power−': 15.00, 'power+': 17.54, L: 22.62, G: 25.16, R: 27.70 };
+const AMP = { x: 12, y: 372, w: 196, h: 52, padY: 380, mm: 6 }; // stage px; 6 px per mm along the row
+/** Stage x of each hole: R first, at the knob's end. */
+export const AMP_PAD_X = Object.fromEntries(Object.entries(AMP_PADS_MM).map(([k, mm]) => [k, 44 + Math.round((AMP_PADS_MM.R - mm) * AMP.mm)]));
+const AMP_GROUPS = [['input', ['R', 'G', 'L']], ['power', ['power+', 'power−']], ['lout', ['lout−', 'lout+']], ['rout', ['rout+', 'rout−']]];
+
+// The four wires from the kit: header pin (board coordinates), side rail, run height and hole.
+// Each side nests its two wires so they never cross; but the left pins feed the power holes and
+// the right pins the input holes further left, so the two sides must cross 4 times. There the
+// lower runs hop over the higher wires' drops, as the README schematic does.
+export const WIRES = [
+  { name: '5V <0.1A', pin: 'P1-2', at: [5, 76], rail: 18, drop: 356, pad: 'power+', colour: '#e0484f' },
+  { name: 'GND', pin: 'P1-64', at: [5, 272], rail: 28, drop: 350, pad: 'power−', colour: '#907e6d' },
+  { name: 'GND', pin: 'P2-64', at: [181, 272], rail: 264, drop: 334, pad: 'G', colour: '#907e6d' },
+  { name: 'PA5 DAC', pin: 'P2-21', at: [181, 150], rail: 276, drop: 342, pad: 'L', colour: '#f08c12' },
 ];
+// The speaker's two wires: from lout − and lout + up, over, and down to the cone's terminals,
+// nested so they do not cross; R, rout + and rout − stay free.
+const SPEAKER_WIRES = [
+  { pad: 'lout−', up: 360, side: 218, term: 394 },
+  { pad: 'lout+', up: 366, side: 212, term: 408 },
+];
+
+/**
+ * Where a kit wire runs along its height crosses another wire's drop into its hole, the run hops.
+ * @param {(typeof WIRES)[number]} w the wire
+ * @returns {number[]} the stage x of each hop, in the order the run passes them
+ */
+function hopsOf(w) {
+  const x = AMP_PAD_X[w.pad], lo = Math.min(w.rail, x), hi = Math.max(w.rail, x);
+  const hops = WIRES.filter((o) => o !== w && w.drop > o.drop).map((o) => AMP_PAD_X[o.pad]).filter((ox) => ox > lo && ox < hi);
+  return hops.sort((a, b) => (x > w.rail ? a - b : b - a));
+}
 
 const clamp = (deg) => Math.max(-MAX_DEG, Math.min(MAX_DEG, deg));
 
@@ -47,6 +77,42 @@ export function settle(deg, dtMs) {
 function turned([x, y], deg) {
   const r = (deg * Math.PI) / 180, dx = BOARD.x + x - PIVOT.x, dy = BOARD.y + y - PIVOT.y;
   return [PIVOT.x + dx * Math.cos(r) - dy * Math.sin(r), PIVOT.y + dx * Math.sin(r) + dy * Math.cos(r)];
+}
+
+/**
+ * A kit wire's path at the kit's angle: from its header pin out to its rail, down to its run,
+ * along the run with a small arc over each wire it crosses, then down into its hole.
+ * @param {(typeof WIRES)[number]} w the wire
+ * @param {number} deg the kit's angle, degrees, clockwise +
+ * @returns {string} SVG path data, ending on the hole's centre
+ */
+export function wirePath(w, deg) {
+  const [x, y] = turned(w.at, deg), to = AMP_PAD_X[w.pad], dir = Math.sign(to - w.rail);
+  let d = `M${x.toFixed(1)} ${y.toFixed(1)} L${w.rail} ${y.toFixed(1)} V${w.drop}`;
+  // A 4 px half circle over each crossing, bulging up whichever way the run goes
+  for (const hx of hopsOf(w)) d += ` H${hx - 4 * dir} a4 4 0 0 ${dir > 0 ? 1 : 0} ${8 * dir} 0`;
+  return `${d} H${to} V${AMP.padY}`;
+}
+
+/** The amplifier board drawn as the README draws it, turned a quarter clockwise. */
+function ampMarkup() {
+  const wired = Object.fromEntries([...WIRES.map((w) => [w.pad, w.colour]), ...SPEAKER_WIRES.map((s) => [s.pad, '#2e9e6b'])]);
+  const mark = { R: 'R', G: 'G', L: 'L', 'power+': '+', 'power−': '−', 'lout−': '−', 'lout+': '+', 'rout+': '+', 'rout−': '−' };
+  // The board, its knob on the left, the chip, then the holes with their silk marks and groups
+  let s = `<rect x="${AMP.x}" y="${AMP.y}" width="${AMP.w}" height="${AMP.h}" rx="3" fill="#1e7a4a" stroke="#145535" stroke-width="1.5"/>` +
+    `<rect x="2" y="393" width="12" height="14" rx="2" fill="#a9afb5"/><circle cx="24" cy="400" r="9" fill="#c9ced3" stroke="#8b9299" stroke-width="1.5"/>` +
+    `<path d="M24 393 V400" stroke="#6b7178" stroke-width="2"/>` +
+    `<rect x="122" y="409" width="62" height="12" rx="2" fill="#1b1b1b"/><text x="153" y="418" text-anchor="middle" fill="#cfd4d9" style="font-size:8px">PAM8403</text>` +
+    `<text x="70" y="419" text-anchor="middle" fill="#fbf8f1" style="font-weight:700">Ampli PAM8403</text>`;
+  for (const [name, x] of Object.entries(AMP_PAD_X))
+    s += `<circle cx="${x}" cy="${AMP.padY}" r="4.5" fill="#c9ced3" stroke="${wired[name] ?? '#8b9299'}" stroke-width="${wired[name] ? 2 : 1}"/>` +
+      `<circle cx="${x}" cy="${AMP.padY}" r="2" fill="#3b4046"/>` +
+      `<text x="${x}" y="${AMP.padY + 13}" text-anchor="middle" fill="#fbf8f1" style="font-size:8px">${mark[name]}</text>`;
+  for (const [group, pads] of AMP_GROUPS) {
+    const xs = pads.map((p) => AMP_PAD_X[p]);
+    s += `<text x="${(Math.min(...xs) + Math.max(...xs)) / 2}" y="${AMP.padY + 23}" text-anchor="middle" fill="#fbf8f1" style="font-size:7px">${group}</text>`;
+  }
+  return s;
 }
 
 /** A point at `deg` from vertical and `len` from the pivot, for the tilt guides. */
@@ -101,8 +167,9 @@ function markup() {
   // Ticks at 0, ±10, ±20 and ±30 degrees on the arc behind the kit
   const ticks = [-30, -20, -10, 0, 10, 20, 30].map((a) =>
     `<line x1="${polar(a, 163)[0]}" y1="${polar(a, 163)[1]}" x2="${polar(a, 173)[0]}" y2="${polar(a, 173)[1]}"/>`).join('');
-  const terminals = WIRES.map((w) =>
-    `<circle cx="${w.to}" cy="368" r="3.5" fill="#f3d37a"/><text x="${w.to}" y="382" text-anchor="middle" fill="#fbf8f1">${w.term}</text>`).join('');
+  // The speaker's wires: up from their holes, across, down to the cone
+  const speaker = SPEAKER_WIRES.map((s) =>
+    `M${AMP_PAD_X[s.pad]} ${AMP.padY} V${s.up} H${s.side} V${s.term} H222`).join(' ');
   const pins = WIRES.map((w) => {
     const [x, y] = w.at, left = x < BOARD.w / 2;
     return `<i class="kp-pin" style="left:${x}px;top:${y}px;background:${w.colour}"></i>` +
@@ -117,13 +184,12 @@ function markup() {
     <line class="kp-axis" x1="${PIVOT.x}" y1="${PIVOT.y}" stroke="var(--holly)" stroke-width="2"/>
   </g>
   <path class="kp-cable" fill="none" stroke="#4a78b0" stroke-width="4"/>
-  <rect x="70" y="368" width="100" height="52" rx="5" fill="#24527a"/>
-  <text x="120" y="408" text-anchor="middle" fill="#fbf8f1">Mạch khuếch đại</text>
-  <path d="M170 394 H222 M170 408 H222" stroke="#2e9e6b" stroke-width="2" fill="none"/>
-  <text x="196" y="390" text-anchor="middle">OUT+</text><text x="196" y="419" text-anchor="middle">OUT−</text>
+  ${ampMarkup()}
+  <path d="${speaker}" stroke="#2e9e6b" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  <text x="226" y="391" text-anchor="middle" style="font-size:8px">−</text><text x="226" y="420" text-anchor="middle" style="font-size:8px">+</text>
   <g class="kp-cone"><rect x="222" y="390" width="12" height="22" fill="#8d9095"/><path d="M234 390 L254 374 V428 L234 412 Z" fill="#b9bcc0"/></g>
   <path class="kp-waves" d="M261 388 q8 13 0 26 M270 380 q15 21 0 42" stroke="var(--holly)" stroke-width="2" fill="none"/>
-  <text x="240" y="368" text-anchor="middle">Loa thụ động</text>
+  <text x="250" y="366" text-anchor="middle">Loa thụ động</text>
   <text class="kp-deg" x="6" y="14" style="font-size:14px;font-weight:700" fill="var(--holly)"></text>
   <g role="status" text-anchor="end">
     <text class="kp-wait" x="${W - 2}" y="12" style="font-size:11px;font-weight:700" fill="var(--holly)"></text>
@@ -145,7 +211,6 @@ function markup() {
 </div>
 <svg class="kp-front" viewBox="0 0 ${W} ${H}" fill="none" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
   ${WIRES.map((w) => `<path class="kp-wire" stroke="${w.colour}"/>`).join('')}
-  ${terminals.replaceAll('<text ', '<text stroke="none" ')}
 </svg>
 `;
 }
@@ -165,7 +230,7 @@ export function mountKitPanel(el, board, { onPlug } = {}) {
   const wrap = Object.assign(document.createElement('div'), { className: 'kp' });
   const stage = Object.assign(document.createElement('div'), { className: 'kp-stage', innerHTML: markup() });
   stage.setAttribute('role', 'group');
-  stage.setAttribute('aria-label', 'Board ảo STM32F429I-DISC1 nối mạch khuếch đại và loa');
+  stage.setAttribute('aria-label', 'Board ảo STM32F429I-DISC1 nối ampli PAM8403 và loa');
   wrap.append(stage);
   const $ = (sel) => stage.querySelector(sel);
   const kit = $('.kp-board'), axis = $('.kp-axis'), cable = $('.kp-cable'), readout = $('.kp-deg');
@@ -263,10 +328,7 @@ export function mountKitPanel(el, board, { onPlug } = {}) {
     const isHw = mode === 'board';
     const pluggedIn = isHw || (isMock && board.plugged);
     kit.style.transform = `rotate(${deg.toFixed(2)}deg)`;
-    WIRES.forEach((w, i) => {
-      const [x, y] = turned(w.at, deg);
-      wires[i].setAttribute('d', `M${x.toFixed(1)} ${y.toFixed(1)} L${w.rail} ${y.toFixed(1)} V${w.drop} H${w.to} V368`);
-    });
+    WIRES.forEach((w, i) => wires[i].setAttribute('d', wirePath(w, deg)));
     const [cx, cy] = turned([93, pluggedIn ? -10 : -24], deg);
     cable.setAttribute('d', `M${PIVOT.x} -6 Q${PIVOT.x} 8 ${cx.toFixed(1)} ${cy.toFixed(1)}`);
     const [ax, ay] = polar(deg, 188);

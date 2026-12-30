@@ -1,11 +1,33 @@
 /**
  * @file kit-panel.test.mjs
- * @brief The Board ảo's kit comes back upright once nobody holds it.
+ * @brief The Board ảo's kit comes back upright once nobody holds it, and its wires reach the
+ *        PAM8403's holes as the README schematic wires them, at every angle.
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { settle } from '../js/kit-panel.js';
+import { settle, WIRES, AMP_PAD_X, wirePath } from '../js/kit-panel.js';
+
+test('the PAM8403 holes in the order the real board has them, from the knob', () => {
+  // User, 30-12-2026: R, G, L, power +, power −, lout −, lout +, rout +, rout −, left to right
+  const order = Object.entries(AMP_PAD_X).sort((a, b) => a[1] - b[1]).map(([k]) => k);
+  assert.deepEqual(order, ['R', 'G', 'L', 'power+', 'power−', 'lout−', 'lout+', 'rout+', 'rout−']);
+});
+
+test('four wires, each from its pin into its hole, at every angle the kit can take', () => {
+  // README schematic (cce7134): 5V to power +, both GNDs to power − and G, PA5 to L
+  assert.deepEqual(WIRES.map((w) => `${w.pin}>${w.pad}`), ['P1-2>power+', 'P1-64>power−', 'P2-64>G', 'P2-21>L']);
+  for (const deg of [-30, -12.5, 0, 12.5, 30])
+    for (const w of WIRES) {
+      const d = wirePath(w, deg), end = /H(-?[\d.]+) V(-?[\d.]+)$/.exec(d);
+      assert.deepEqual([Number(end[1]), Number(end[2])], [AMP_PAD_X[w.pad], 380], `${w.pin} at ${deg}°`);
+    }
+});
+
+test('the two sides cross four times, and each crossing hops', () => {
+  const hops = WIRES.map((w) => (wirePath(w, 0).match(/ a4 4 /g) ?? []).length);
+  assert.deepEqual(hops, [2, 2, 0, 0]);
+});
 
 /** Frames of 16 ms until the kit is upright, keeping every angle on the way. */
 function release(deg) {
