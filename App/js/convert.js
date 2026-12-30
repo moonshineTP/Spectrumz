@@ -11,7 +11,7 @@ import { SAMPLE_RATE } from './spz.js';
 import { correctTempo } from './tempo.js';
 
 /** Pinned so a library update never changes a Beat map silently. */
-export const DETECTOR_URL = 'https://cdn.jsdelivr.net/npm/web-audio-beat-detector@8.2.39/+esm';
+const DETECTOR_URL = 'https://cdn.jsdelivr.net/npm/web-audio-beat-detector@8.2.39/+esm';
 
 /**
  * Decodes any format Chrome reads and resamples to 22,050 Hz mono.

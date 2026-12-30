@@ -10,7 +10,7 @@
  * tests/parity.test.mjs checks it against vectors printed by the C code.
  */
 
-export const FLIP_FLOOR_HZ = 6; // f: lowest Flip rate (CONTEXT.md "Animation rate")
+const FLIP_FLOOR_HZ = 6; // f: lowest Flip rate (CONTEXT.md "Animation rate")
 
 /**
  * @typedef {object} BeatMap

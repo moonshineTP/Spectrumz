@@ -59,7 +59,7 @@ export function knownMeter(meter) {
  * @param {number} meter M or 0, already through knownMeter
  * @returns {number} Nodes, also the footer's dots
  */
-export function nodeCount(meter) {
+function nodeCount(meter) {
   return meter || 2;
 }
 
@@ -70,7 +70,7 @@ export function nodeCount(meter) {
  * @param {number} meter M or 0, already through knownMeter
  * @returns {number} Node index
  */
-export function nodeOf(p, meter) {
+function nodeOf(p, meter) {
   return meter ? p.barBeat % meter : p.count & 1;
 }
 
@@ -158,7 +158,7 @@ export function showRig(p, meter) {
 /* ---------------------------------------------------------------- art */
 
 /** Where loadArt looks for damdam.h: Pages copy, repo checkout, then GitHub. */
-export const ART_URLS = [
+const ART_URLS = [
   'art/damdam.h',
   '../Src/art/damdam.h',
   'https://raw.githubusercontent.com/moonshineTP/Spectrumz/main/Src/art/damdam.h',
@@ -228,7 +228,7 @@ export async function loadArt(urls = ART_URLS) {
 /* The Theme in Palette slots 0..7, slot = rank - 1 (show_theme_t in show.h); style.css
  * carries the same eight colours as CSS variables. The cat tones start at ART_BASE. */
 export const THEME = Object.freeze({ ESPRESSO: 0, MOCHA: 1, SNOW: 2, SAND: 3, STONE: 4, ASH: 5, INK: 6, HOLLY: 7 });
-export const THEME_RGB = [0x2a201b, 0x3d312a, 0xfbf8f1, 0xc9b9a3, 0x907e6d, 0x6d5d4f, 0x0f0b09, 0xff6b6b];
+const THEME_RGB = [0x2a201b, 0x3d312a, 0xfbf8f1, 0xc9b9a3, 0x907e6d, 0x6d5d4f, 0x0f0b09, 0xff6b6b];
 /* Slots 8..15 fade Snow, then Holly, toward Espresso: 80, 60, 40, 20 %. An L8 pixel cannot be
  * translucent, so a fading note steps through these slots instead. */
 const FADE_RGB = [0xd1cdc6, 0xa7a29b, 0x7e7671, 0x544b46, 0xd45c5b, 0xaa4d4b, 0x7f3e3b, 0x552f2b];
@@ -255,7 +255,7 @@ const SEG_ON = THEME.SAND, SEG_OFF = THEME.ASH;
  * pixels per art pixel (90 % of ZOOM, user 29-12-2026), stands on the ground line above it,
  * with its shadow on that line. Rigs still count in pixels at ZOOM. */
 const FOOT_W = SHOW_W / 2, FOOT_H = 34, FOOT_X = (SHOW_W - FOOT_W) / 2, FOOT_Y = SHOW_H - FOOT_H;
-export const CAT_NUM = 27, CAT_DEN = 10; // SHOW_CAT_NUM / SHOW_CAT_DEN
+const CAT_NUM = 27, CAT_DEN = 10; // SHOW_CAT_NUM / SHOW_CAT_DEN
 const GROUND_Y = FOOT_Y - 27;           // feet bottom at rest, the shadow on it: the cat's height (user 30-12-2026)
 const SHADOW_RX = 47, SHADOW_RY = 5;    // shadow half-axes at rest
 const HEAD_FIRST = 9;                   // the head art's leftmost column; 54 mirrors it
@@ -270,7 +270,7 @@ const HEAD_LAST = ART_HEAD_H - 1;
  * @param {number} d denominator, > 0
  * @returns {number} the rounded quotient, never -0
  */
-export function roundDiv(n, d) {
+function roundDiv(n, d) {
   // C truncating division on both sides; | 0 also turns -0 into 0
   return ((n < 0 ? n - ((d / 2) | 0) : n + ((d / 2) | 0)) / d) | 0;
 }
@@ -286,7 +286,7 @@ const ROW_Y = Array.from({ length: ART_H + 1 }, (_, r) => GROUND_Y + roundDiv((r
  * @param {ReturnType<typeof showRig>} rig pose at ZOOM
  * @returns {ReturnType<typeof showRig>} pose in screen pixels
  */
-export function onScreen(rig) {
+function onScreen(rig) {
   const num = CAT_NUM, den = CAT_DEN * ZOOM;
   return {
     body: { x: roundDiv(rig.body.x * num, den), y: roundDiv(rig.body.y * num, den), lean: roundDiv(rig.body.lean * num, den) },

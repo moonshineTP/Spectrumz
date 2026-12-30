@@ -10,7 +10,7 @@
 import { fMeasure, F_TARGET } from './check.js';
 
 /** Tempo range of the library, BPM. */
-export const TEMPO_MIN = 90, TEMPO_MAX = 180;
+const TEMPO_MIN = 90, TEMPO_MAX = 180;
 
 const ODD_BARS = [3, 5, 7];  // beats per bar that doubling misses
 const FIT_TOL_S = 0.035;     // half of N1's window: fewer lucky hits
@@ -62,7 +62,7 @@ export function bassOnsets(mono, fs) {
  * @param {number} length song length, seconds
  * @returns {{f: number, offset: number}} score, and first beat in seconds
  */
-export function fitGrid(onsets, tempo, length) {
+function fitGrid(onsets, tempo, length) {
   const period = 60 / tempo;
   let best = { f: 0, offset: 0 };
   for (let s = 0; s < PHASE_STEPS; s++) {

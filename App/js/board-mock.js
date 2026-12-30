@@ -19,10 +19,10 @@ import { SAMPLE_RATE } from './spz.js';
 import * as input from './input.js';
 
 export const MOCK_CAP = 32768;   // Playout buffer, samples: 1.49 s at 22,050 Hz, a power of two
-export const MOCK_VERSION = 1;   // firmware version the Board ảo reports
-export const STATUS_MS = 20;     // STATUS period (protocol.md)
-export const SILENT_MS = 3000;   // no valid frame for this long: back to Begin
-export const BOOT_MS = 600;      // after RESET or power-on the firmware says nothing this long
+const MOCK_VERSION = 1;   // firmware version the Board ảo reports
+const STATUS_MS = 20;     // STATUS period (protocol.md)
+const SILENT_MS = 3000;   // no valid frame for this long: back to Begin
+const BOOT_MS = 600;      // after RESET or power-on the firmware says nothing this long
 
 /** DAC in an AudioWorklet: audible, runs on the audio thread. */
 export class WorkletDac {
