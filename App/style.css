@@ -36,7 +36,7 @@ a:hover { color: var(--snow); }
 
 /* ------------------------------------------------------------ header */
 
-/* One row: wordmark and tagline on the left, links on the right */
+/* One row: wordmark on the left, links on the right */
 .top {
   display: flex;
   gap: 12px 24px;
@@ -47,16 +47,14 @@ a:hover { color: var(--snow); }
   margin: 0 auto;
   padding: 12px 20px;
 }
-.brand { display: flex; align-items: center; gap: 10px 22px; flex-wrap: wrap; }
 .links { color: var(--sand); font-size: 13px; }
 
 /* Wordmark: the Board's own pixel font (BSP Font12, 7 x 12 per glyph) at an integer 4x,
    "Spectrum" in Snow and the "z" in Holly, as on the Begin screen */
-.brand h1 { margin: 0; line-height: 0; }
+.top h1 { margin: 0; line-height: 0; }
 .wordmark { width: 252px; height: 48px; display: block; }
 .wm-word { fill: var(--snow); }
 .wm-z { fill: var(--holly); }
-.brand p { margin: 0; color: var(--sand); max-width: 52ch; font-size: 14px; line-height: 1.4; }
 
 /* ------------------------------------------------------------ layout */
 
@@ -171,7 +169,6 @@ select, input[type="file"] {
 .msg { min-height: 1.5em; margin: 10px 0 0; color: var(--sand); font-size: 14px; }
 .msg.err { color: var(--holly); }
 .msg.ok { color: var(--snow); }
-.note { color: var(--sand); font-size: 13px; margin: 0 0 10px; }
 .hint { color: var(--sand); font-size: 13px; }
 
 /* ------------------------------------------------------------ song */
@@ -295,7 +292,7 @@ select, input[type="file"] {
 /* Scene steps, caption and Dance name wrap to the LCD's width instead of widening the column:
    width 0 keeps them out of the column's max-content, min-width 100% fills it back */
 .scene-meta, .screen .note, .dance { width: 0; min-width: 100%; }
-.screen .note { margin: 4px 0 0; font-size: 12px; }
+.screen .note { color: var(--sand); margin: 4px 0 0; font-size: 12px; }
 .dance { margin: 8px 0 0; font-weight: 600; color: var(--snow); min-height: 1.5em; }
 
 /* ------------------------------------------------------------ one screen */
