@@ -5,10 +5,7 @@
  *        down, instead of a long page. style.css draws it under :root.fit.
  */
 
-const NEED = { w: 1280, h: 640 };   // the smallest page the one-screen layout fits
-const SHORT = 720;                  // below this height its rows close up
-const NARROW = 960;                 // up to this width style.css stacks the page for small screens
-const SMALLEST = 0.7;               // below this scale the text is too small: the page scrolls
+const NEED = { w: 1280, h: 640 }, SHORT = 720, NARROW = 960, SMALLEST = 0.7;
 
 /**
  * How the page fits a window.
@@ -26,15 +23,9 @@ export function fitOf(w, h) {
 /** Applies fitOf to the page: two classes and three custom properties on the root element. */
 function apply() {
   const root = document.documentElement, f = fitOf(innerWidth, innerHeight);
-  root.classList.toggle('fit', f.fit);
-  root.classList.toggle('short', f.short);
-  root.style.setProperty('--fit', f.scale);
-  root.style.setProperty('--page-w', `${f.w}px`);
-  root.style.setProperty('--page-h', `${f.h}px`);
+  root.classList.toggle('fit', f.fit); root.classList.toggle('short', f.short);
+  root.style.setProperty('--fit', f.scale); root.style.setProperty('--page-w', `${f.w}px`); root.style.setProperty('--page-h', `${f.h}px`);
 }
 
 // Node tests import fitOf alone
-if (typeof document !== 'undefined') {
-  apply();
-  addEventListener('resize', apply);
-}
+if (typeof document !== 'undefined') { apply(); addEventListener('resize', apply); }

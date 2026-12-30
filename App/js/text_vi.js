@@ -16,8 +16,7 @@
  * @returns {{w: number, h: number, bits: Uint8Array}} 1 = ink
  */
 function line(w, h, hex) {
-  const packed = Uint8Array.from(hex.match(/../g), (b) => parseInt(b, 16)), stride = (w + 7) >> 3;
-  const bits = new Uint8Array(w * h);
+  const packed = Uint8Array.from(hex.match(/../g), (b) => parseInt(b, 16)), stride = (w + 7) >> 3, bits = new Uint8Array(w * h);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) bits[y * w + x] = (packed[y * stride + (x >> 3)] >> (7 - (x & 7))) & 1;
   return { w, h, bits };
 }
