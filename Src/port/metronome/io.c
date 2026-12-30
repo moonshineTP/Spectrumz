@@ -5,14 +5,9 @@
  * The input task (freertos.c) steps both. It stands above the screen task, because drawing a frame
  * can take tens of milliseconds: a short press is never missed, and the turn rates are summed at
  * an even 100 Hz. While it waits for the sensor, no interrupt has to wait with it.
- *
- * Presses reach the screen task through the queue "presses", which CubeMX creates in freertos.c.
  */
 #include "io.h"
 
-#include <stddef.h>
-
-#include "cmsis_os2.h"
 #include "input.h"
 #include "main.h"
 #ifndef IO_STUB_GYRO_RATE
@@ -25,8 +20,6 @@
 /* Found on the kit (user, 30-12-2026): turned clockwise, as the viewer of the screen sees it, the
  * sensor's Z reads positive. With the sign the other way round the cat leaned against the kit. */
 #define GYRO_SIGN (+1)
-
-extern osMessageQueueId_t pressesHandle; /* freertos.c: the tick at which each press began */
 
 /* Written by the input task, read by the screen task through io_take(). */
 static volatile io_input_t now;
@@ -56,16 +49,14 @@ void HAL_GPIO_EXTI_Callback(uint16_t pin)
     }
 }
 
-/** @brief One millisecond of debouncing; a press that has settled goes into the queue. */
-static void button_1ms(void)
+/** @brief One millisecond of debouncing; true when a press has settled, *began_ms after its first contact. */
+static bool button_1ms(uint32_t *began_ms)
 {
     if (!button_armed)
-        return;
+        return false;
     const bool raw = HAL_GPIO_ReadPin(B1_GPIO_Port, B1_Pin) == GPIO_PIN_SET;
-    if (button_step(&button, raw, 1)) {
-        const uint32_t began = button_edge_ms;
-        osMessageQueuePut(pressesHandle, &began, 0, 0);
-    }
+    const bool pressed = button_step(&button, raw, 1);
+    *began_ms = button_edge_ms;
     /* Released and settled: sleep until the next edge. An edge that came after the last look at the
      * pin and before the disarming would arm nothing, so the two are done with interrupts off. */
     if (!raw && !button.down) {
@@ -74,12 +65,7 @@ static void button_1ms(void)
             button_armed = false;
         __enable_irq();
     }
-}
-
-/** @brief The next press the screen has not seen yet (see io.h). */
-bool io_next_press(uint32_t *began_ms)
-{
-    return osMessageQueueGet(pressesHandle, began_ms, NULL, 0) == osOK;
+    return pressed;
 }
 
 /* ------------------------------------------------------------------ gyroscope, F8 */
@@ -179,15 +165,15 @@ void io_init(void)
 }
 
 /** @brief One turn of the input task (see io.h). */
-void io_sample(void)
+bool io_sample(uint32_t *began_ms)
 {
     static uint32_t ms;
-    button_1ms();
-    if (++ms < GYRO_PERIOD_MS)
-        return;
-    ms = 0;
-    if (now.gyro_id != IO_NO_GYRO)
-        gyro_10ms();
+    if (++ms >= GYRO_PERIOD_MS) {
+        ms = 0;
+        if (now.gyro_id != IO_NO_GYRO)
+            gyro_10ms();
+    }
+    return button_1ms(began_ms);
 }
 
 /** @brief The inputs now (see io.h). */

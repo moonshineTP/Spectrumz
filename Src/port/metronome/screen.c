@@ -30,6 +30,14 @@ void screen_init(void)
     stats_start();
 }
 
+/** @brief Hands a press to the stage, which then says what to show (see screen.h). */
+void screen_press(uint32_t began_ms)
+{
+    const uint32_t now = HAL_GetTick();
+    const bool acted = stage_press(now);
+    stats_press(acted, now - began_ms);
+}
+
 /** @brief One turn of the screen task (see screen.h). */
 void screen_step(void)
 {
@@ -38,13 +46,8 @@ void screen_step(void)
     static stall_t stall;
     static uint32_t last, drawn; /* ticks of the last turn and of the last frame */
 
-    /* The button goes to the stage, which then says what to show. */
     const uint32_t now = HAL_GetTick();
     const io_input_t kit = io_take();
-    for (uint32_t began; io_next_press(&began);) {
-        const bool acted = stage_press(now);
-        stats_press(acted, now - began);
-    }
     stage_look(now, &stage);
     if (stage.paused)
         io_beat(false);

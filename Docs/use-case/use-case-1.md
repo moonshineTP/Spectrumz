@@ -61,7 +61,7 @@ flowchart TB
 
 ### Notable Architecture & Interrupt Details Observed in `Src/port/metronome/`
 
-- **One writer per value (`io.c`):** the `input` task alone writes `now.mdeg` / `lean` / `panic`; the `screen` task copies them in one piece through `io_take()`, under `__disable_irq()`. Presses go through the queue `presses`. `EXTI0` can preempt the task, so `button_1ms()` takes its last look at the pin and clears `button_armed` with interrupts off: an edge in between then waits, and arms the debouncing right after.
+- **One writer per value (`io.c`):** the `input` task alone writes `now.mdeg` / `lean` / `panic`; the `screen` task copies them in one piece through `io_take()`, under `__disable_irq()`. `freertos.c` carries presses over in the queue `presses`. `EXTI0` can preempt the task, so `button_1ms()` takes its last look at the pin and clears `button_armed` with interrupts off: an edge in between then waits, and arms the debouncing right after.
 - **Exact Metronome Tempos (`demo.c`):** Every tempo in both default (`100, 90, 120, 100, 150, 140`) and `--measure` (`120, 60, 180, 100, 120, 105`) tables divides `22,050 × 60 = 1,323,000` with zero remainder, eliminating cumulative beat-mark drift across the demo loop.
 - **High-Pass Filter Disabled (`io.c:103-106`):** `gyro_start()` explicitly disables the `I3G4250D`/`L3GD20` internal high-pass filter so slow steering-wheel turns are preserved before integration.
 

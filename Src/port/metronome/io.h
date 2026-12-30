@@ -3,7 +3,7 @@
  * @brief What the kit feels: the USER button, which pauses the music (F7), and the gyroscope (F8),
  *        in Dam Dam's terms (the core's input.h). And the green LED, which shows the beat.
  *
- * io_sample() belongs to the input task; the screen task takes the results.
+ * The input task calls io_sample(), the screen task io_take(); freertos.c carries the presses over.
  */
 #ifndef IO_H
 #define IO_H
@@ -33,15 +33,12 @@ void io_init(void);
 /** @brief The tilt now; clears the changed mark. */
 io_input_t io_take(void);
 
-/** @brief Takes the oldest waiting press of USER and the tick at which it began, before its bounces;
- *         false when none waits. */
-bool io_next_press(uint32_t *began_ms);
-
 /** @brief Lights the green LED, on the first Flip of a beat. */
 void io_beat(bool on);
 
 /** @brief Call once a millisecond, from the input task: debounces USER, and reads the gyroscope
- *         every tenth time. */
-void io_sample(void);
+ *         every tenth time.
+ *  @return true when USER was pressed; *began_ms is then the tick of its first contact */
+bool io_sample(uint32_t *began_ms);
 
 #endif

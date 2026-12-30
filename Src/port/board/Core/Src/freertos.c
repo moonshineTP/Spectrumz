@@ -181,9 +181,12 @@ void StartScreen(void *argument)
 {
   /* USER CODE BEGIN StartScreen */
   UNUSED(argument);
+  uint32_t began;
   /* Infinite loop */
   for(;;)
   {
+    while (osMessageQueueGet(pressesHandle, &began, NULL, 0) == osOK)
+      screen_press(began);
     screen_step();
     osDelay(1);
   }
@@ -224,11 +227,13 @@ void StartInput(void *argument)
   UNUSED(argument);
   /* The tilt is a sum over time, so a late turn must not shift the ones after it: wait for a given
    * tick, not for a length of time. */
-  uint32_t tick = osKernelGetTickCount();
+  uint32_t tick = osKernelGetTickCount(), began;
   /* Infinite loop */
   for(;;)
   {
-    io_sample();
+    /* A press waits in the queue while a frame is drawn. */
+    if (io_sample(&began))
+      osMessageQueuePut(pressesHandle, &began, 0, 0);
     osDelayUntil(++tick);
   }
   /* USER CODE END StartInput */

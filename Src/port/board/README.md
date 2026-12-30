@@ -47,7 +47,7 @@ flowchart LR
 
 ## Tasks
 
-FreeRTOS 10.3.1 through CMSIS-RTOS V2, as the slides use it (ch.6 p18–36). Each task is a loop in `freertos.c` that calls one function and then sleeps.
+FreeRTOS 10.3.1 through CMSIS-RTOS V2, as the slides use it (ch.6 p18–36). Each task is a short loop in `freertos.c`: it calls into our C modules and then sleeps.
 
 | Task | Priority | Each turn | Sleeps | Stack used, in Renode |
 |---|---|---|---|---|
@@ -56,10 +56,19 @@ FreeRTOS 10.3.1 through CMSIS-RTOS V2, as the slides use it (ch.6 p18–36). Eac
 | `screen` | Normal | `screen_step()`: draws a frame if one is due | `osDelay(1)` | 668 of 2,048 B |
 
 - `screen` stands lowest because one drawing takes up to 34 ms. The kernel cuts into it whenever one of the other two is due.
-- A press of USER goes from `input` to `screen` through the queue `presses`, so none is lost while a frame is drawn.
 - `osDelayUntil()` waits for a given tick. The tilt is a sum of turn rates, 100 a second, and one late reading must not shift all that follow.
-- The Board's state is shared with interrupts, and an interrupt cannot wait for a mutex: `board_port.c` turns interrupts off for a few microseconds instead.
 - The heap has 10 KB, of which 5.6 KB stay free. A stack that overflows, or a heap that is too small, stops the kit with the red LED on.
+
+### Where our C meets the kernel
+
+`freertos.c` decides when a function runs and carries the presses over. The modules it calls do not know that a kernel exists, except `panel.c`, which sleeps with `osDelay()` while the LCD finishes a scan. So `Src/core` runs the same on the PC, and one file answers who gives what to whom:
+
+| From | To | What | How |
+|---|---|---|---|
+| `input` task | `screen` task | a press of USER, with the tick it began | queue `presses`, so none is lost while a frame is drawn |
+| `input` task | `screen` task | the tilt now | `io_take()`: one copy with interrupts off |
+| Link and DAC interrupts | `report` and `screen` tasks | the Board's state, `board_t` | tasks change it with interrupts off (`board_port.c`), since an interrupt cannot wait for a mutex; `stage_live.c` reads again if it changed meanwhile |
+| EXTI0 interrupt | `input` task | the tick of a press's first contact | one variable; the task debounces from there |
 
 ## What `board.ioc` holds
 
