@@ -32,6 +32,7 @@ body {
 code, output, .kv dd, .stats b, #log { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
 a { color: var(--sand); }
 a:hover { color: var(--snow); }
+.links, .drop span, .hint, .facts, .log-head { color: var(--sand); font-size: 13px; }
 :focus-visible { outline: 2px solid var(--sand); outline-offset: 2px; }
 
 /* ------------------------------------------------------------ header */
@@ -47,7 +48,6 @@ a:hover { color: var(--snow); }
   margin: 0 auto;
   padding: 12px 20px;
 }
-.links { color: var(--sand); font-size: 13px; }
 
 /* Wordmark: the Board's own pixel font (BSP Font12, 7 x 12 per glyph) at an integer 4x,
    "Spectrum" in Snow and the "z" in Holly, as on the Begin screen */
@@ -159,7 +159,6 @@ select, input[type="file"] {
   cursor: pointer;
   transition: border-color 0.15s;
 }
-.drop span { color: var(--sand); font-size: 13px; }
 .drop:hover, .drop.over { border-color: var(--sand); }
 .drop.busy { opacity: 0.6; pointer-events: none; }
 /* Built-in songs: one small button per Meter under the drop zone */
@@ -169,7 +168,6 @@ select, input[type="file"] {
 .msg { min-height: 1.5em; margin: 10px 0 0; color: var(--sand); font-size: 14px; }
 .msg.err { color: var(--holly); }
 .msg.ok { color: var(--snow); }
-.hint { color: var(--sand); font-size: 13px; }
 
 /* ------------------------------------------------------------ song */
 
@@ -188,7 +186,6 @@ select, input[type="file"] {
   padding: 1px 7px;
   flex: none;
 }
-.facts { color: var(--sand); font-size: 13px; }
 
 .wave {
   display: block;
@@ -230,7 +227,6 @@ select, input[type="file"] {
 }
 
 .log { margin-top: 10px; }
-.log-head { color: var(--sand); font-size: 13px; }
 #log {
   list-style: none;
   margin: 4px 0 0;
@@ -253,7 +249,6 @@ select, input[type="file"] {
 #check details[open] > summary { margin-bottom: 10px; }
 .check-out { margin-top: 10px; font-size: 14px; }
 .verdict { display: inline-block; padding: 2px 10px; border-radius: 999px; font-weight: 600; margin-right: 8px; border: 1px solid var(--ash); background: var(--espresso); }
-.verdict.pass { color: var(--snow); }
 .verdict.fail { color: var(--holly); }
 
 /* ------------------------------------------------------------ Board screen */
