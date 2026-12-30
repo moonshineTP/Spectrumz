@@ -54,7 +54,7 @@ Minh họa một ô nhịp **Hào Hứng** với `M = 4`, 3 Flip mỗi nhịp v�
 |---:|---|---|---|
 | 1 | Phạm Gia Hưng | `20230036` | **UC1: Hoạt họa Dam Dam, App và Tương tác kit**, `WP1.1–WP1.4`: thiết kế pixel-art 2 lớp và bảng màu Theme 8 sắc; biên đạo Dance số nguyên cho Meter 2 tới 7, mỗi phách một nút, với $f = 6\text{ Hz}$; máy trạng thái 4 Scene gồm `Begin`, `Ready`, `Hole`, `Dance`; giao diện App, Board ảo AudioWorklet, GitHub Pages; chức năng `F7` nút `USER` `PA0` tạm dừng/phát tiếp và `F8` Gyro `SPI5` nghiêng mèo |
 | 2 | Nguyễn Khắc Duy | `202400100` | **UC2: Xử lý file Spectrumz**, `WP2.1–WP2.4`: giải mã âm thanh sang PCM `22.05 kHz` mono 16-bit; nhân đôi `44.1 kHz` để phân tích nhịp và tạo lưới Beat mark; lọc dải trầm dưới `200 Hz` ước lượng Meter và Downbeat; đóng gói nhị phân `SPZ1` sang `.spz` và xuất WAV |
-| 3 | Dương Thanh Minh | `20230047` | **UC3: Phần cứng và Firmware**, `WP3.1–WP3.4`: đấu nối mạch âm thanh sau chân `P2-21` `PA5`, dự kiến module `PAM8403` chưa xác nhận, chốt nối thẳng hay lọc RC sau đo bàn thử theo giới hạn `100 mA` chân `5V`; lập trình `USART1` DMA vòng và Credit `64 KB` CCM; `TIM7` kích `DAC` DMA vòng; dựng nền LCD và FreeRTOS CMSIS-OS2 trên kit |
+| 3 | Dương Thanh Minh | `20230047` | **UC3: Phần cứng và Firmware**, `WP3.1–WP3.4`: đấu nối mạch âm thanh sau chân `P2-21` `PA5`, module `PAM8403`, chốt nối thẳng hay lọc RC sau đo bàn thử theo giới hạn `100 mA` chân `5V`; lập trình `USART1` DMA vòng và Credit `64 KB` CCM; `TIM7` kích `DAC` DMA vòng; dựng nền LCD và FreeRTOS CMSIS-OS2 trên kit |
 | 4 | Phạm Lâm Tùng | `20235867` | **UC4: Kiểm thử, Đo thực và Phân tích tín hiệu**, `WP4.1–WP4.4`: xây dựng bộ 39 test Node, 40 ca test C và 3 job CI; phân tích phổ Nyquist, SNR `74 dB` và chấm F-measure `±70 ms` cho `N1`; đo thông lượng VCP, dòng chân 5 V, độ trôi đồng hồ mẫu và độ ổn định 10 phút `0 Underrun` cho `N2`; quay chậm `240 fps` kiểm định đồng bộ hình–tiếng `±40 ms` cho `N3` |
 
 ---
@@ -86,7 +86,7 @@ bash Report/build.sh
 | STT | Tên linh kiện | Thông số và chức năng |
 |---:|---|---|
 | 1 | Kit STM32F429I-DISC1 | MCU Cortex-M4F, DAC 12-bit chân `P2-21` `PA5`, LCD ILI9341, cảm biến Gyro `SPI5` và cổng COM ảo ST-LINK |
-| 2 | Module khuếch đại, dự kiến PAM8403 chưa xác nhận | Mạch âm thanh chưa chốt: nối thẳng hay qua lọc RC sẽ quyết định sau khi nghe và đo ở bàn thử |
+| 2 | Module khuếch đại PAM8403, 2 kênh, có núm âm lượng | Mạch âm thanh chưa chốt: nối thẳng hay qua lọc RC sẽ quyết định sau khi nghe và đo ở bàn thử |
 | 3 | Loa thụ động | Trở kháng `4–8 Ω`, công suất `2–3 W`, nối vào ngõ ra của module khuếch đại |
 | 4 | Cáp USB mini-B sang USB-A | Một cáp duy nhất đảm nhiệm cấp nguồn, nạp firmware và truyền luồng dữ liệu |
 
@@ -104,10 +104,11 @@ Mạch âm thanh chưa chốt: nối thẳng hay qua lọc RC sẽ quyết đị
 
 | Chân header và STM32F429 | Kết nối ngoại vi | Ghi chú kỹ thuật |
 |---|---|---|
-| `P2-21`, `PA5` / `DAC_OUT2` | Ngõ vào mạch khuếch đại, dự kiến `PAM8403` chưa xác nhận | Tín hiệu `0–3 V` 12-bit, SNR $\approx 74\text{ dB}$; tránh chân `P2-22` `PA4` VSYNC ngay cạnh |
-| `P1-63`, `P1-64`, `P2-11`, `P2-29`, `P2-63`, `P2-64` | `GND` mạch khuếch đại | Nối chung mass một điểm để giảm nhiễu nền |
-| `P1-1`, `P1-2`, nguồn `5V` | `5V` / `VCC` mạch khuếch đại | Giới hạn dưới `100 mA` theo UM1670 mục 7.4; đo dòng ở bàn thử trước khi chốt cấp nguồn trực tiếp hay nguồn rời |
-| `OUT+`, `OUT−` mạch khuếch đại | Hai cực loa thụ động `4–8 Ω` | Ngõ ra kéo loa |
+| `P2-21`, `PA5` / `DAC_OUT2` | `L` của ampli `PAM8403` | Tín hiệu `0–3 V` 12-bit, SNR $\approx 74\text{ dB}$; tránh chân `P2-22` `PA4` VSYNC ngay cạnh |
+| `P2-64`, `GND` | `G` của ampli | Mass của tín hiệu âm thanh, đi cặp với dây `P2-21` |
+| `P1-64`, `GND` | `power −` của ampli | Dây về của nguồn, đi cặp với dây `5V` |
+| `P1-2`, nguồn `5V` | `power +` của ampli | Giới hạn dưới `100 mA` theo UM1670 mục 7.4; đo dòng ở bàn thử trước khi chốt cấp nguồn trực tiếp hay nguồn rời |
+| `lout +`, `lout −` của ampli | Hai cực loa thụ động `4–8 Ω` | Ngõ ra kéo loa, không cực nào nối `GND`; `R`, `rout +`, `rout −` để trống |
 | `PA0` và `SPI5` gồm `PF7/8/9`, `PC1` | Nút `USER` và cảm biến Gyro `L3GD20`/`I3G4250D` trên kit | `F7`: nút `USER` tạm dừng/phát tiếp (`20` lần nhấn: `10` dừng, `10` phát tiếp, `≤ 100 ms`); `F8`: Gyro tích phân suy giảm kèm vùng chết nghiêng thân mèo (`≤ 100 ms`, `0` trôi trong `60 s` yên) |
 | `PA9`, `PA10` của `USART1` | Cổng COM ảo ST-LINK | Nối sẵn trên bo qua cầu hàn `SB11`, `SB15`, cấu hình `921,600` baud 8N1 |
 | `LTDC`, `SPI5` | Màn hình ILI9341 `240 × 320` | Nối sẵn trên bo, DMA2D quét khung từ SDRAM |
