@@ -268,7 +268,9 @@ int main(void)
         const uint8_t *frame = NULL;
         const demo_song_t *playing = &demo_songs[demo.song];
         if (open_dance || now - drawn >= FRAME_MS)
-            frame = scene_draw(demo.scene, t, beat ? &p : NULL, playing->meter, &in, playing->tag);
+            /* The demo has no stream: its buffer counts as full, and time alone fills the ring. */
+            frame = scene_draw(demo.scene, t, beat ? &p : NULL, playing->meter, &in, playing->tag,
+                               scene_ring_q16(t, 1, 1));
         if (frame == NULL) {
             __WFI(); /* nothing new: sleep until the next tick */
             continue;

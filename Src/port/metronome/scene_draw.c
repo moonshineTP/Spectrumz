@@ -306,7 +306,7 @@ void scene_draw_init(const scene_work_t *w)
 
 /** @brief Draws scene s, t_ms after it began (see scene_draw.h). */
 const uint8_t *scene_draw(scene_t s, uint32_t t_ms, const beat_pos_t *p, uint8_t meter,
-                          const show_in_t *in, const char *tag)
+                          const show_in_t *in, const char *tag, uint16_t arc_q16)
 {
     static scene_t was = SCENE_DANCE;
     static uint32_t ready_ms; /* how far Ready's warm-up had come: the Hole swallows that pose */
@@ -325,14 +325,14 @@ const uint8_t *scene_draw(scene_t s, uint32_t t_ms, const beat_pos_t *p, uint8_t
         ready_ms = t_ms;
         return &canvas[0][0];
     case SCENE_HOLE:
-        /* Keep the last Ready frame once, then warp it; afterwards the ring follows the core's
-         * arc. The demo has no stream, so its buffer counts as full and time alone fills it. */
+        /* Keep the last Ready frame once, then warp it; afterwards the ring follows the caller's
+         * arc. */
         if (entered)
             draw_ready(spare, ready_ms);
         if (t_ms < SCENE_SPIRAL_MS)
             spiral(canvas, &spare[0][0], t_ms);
         else
-            loading(canvas, scene_ring_q16(t_ms, 1, 1), tag);
+            loading(canvas, arc_q16, tag);
         return &canvas[0][0];
     case SCENE_OUTRO:
         /* The nap; its last frame, kept once, goes down the spiral; then a short ring. */
