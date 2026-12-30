@@ -1,6 +1,6 @@
 """Bake the Vietnamese lines of the Scenes into 1-bit bitmaps (text_vi.h). Needs Pillow.
 
-Usage:  python gen_text.py <bold.ttf>     -> text_vi.h next to this script
+Usage:  python gen_text.py <bold.ttf>     -> ../board/Core/Inc/text_vi.h
 
 BSP fonts are ASCII only, so diacritics are rendered here ahead of time, the same way TouchGFX
 converts TTF glyphs into bitmaps. The committed text_vi.h came from Arial Bold; any bold font
@@ -64,7 +64,8 @@ def main() -> int:
                 f"static const text_bmp_t {name} = {{{w}, {h}, {name}_BITS}};", ""]
         print(f"{name}: {w} x {h}")
     out += ["#endif", ""]
-    Path(__file__).with_name("text_vi.h").write_text("\n".join(out), encoding="utf-8", newline="\n")
+    target = Path(__file__).resolve().parents[1] / "board/Core/Inc/text_vi.h"
+    target.write_text("\n".join(out), encoding="utf-8", newline="\n")
     return 0
 
 

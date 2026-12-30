@@ -20,8 +20,8 @@ LINK_SRC   := core/link.c
 LINK_HDR   := core/link.h
 BOARD_SRC  := core/board.c $(LINK_SRC) core/beat.c
 BOARD_HDR  := core/board.h $(LINK_HDR) core/beat.h
-STAGE_SRC  := port/metronome/stage_live.c port/metronome/scene_machine.c
-STAGE_HDR  := port/metronome/stage.h port/metronome/scene_machine.h port/board/Core/Inc/board_port.h
+STAGE_SRC  := port/board/Core/Src/stage_live.c
+STAGE_HDR  := port/board/Core/Inc/stage.h port/board/Core/Inc/board_port.h
 
 .PHONY: all test clean
 
@@ -49,7 +49,7 @@ $(BUILD)/test_board.exe: tests/test_board.c $(BOARD_SRC) $(BOARD_HDR) | $(BUILD)
 	$(CC) $(CFLAGS) tests/test_board.c $(BOARD_SRC) -o $@
 
 $(BUILD)/test_stage.exe: tests/test_stage.c $(STAGE_SRC) $(STAGE_HDR) $(BOARD_SRC) $(BOARD_HDR) $(SHOW_SRC) $(SHOW_HDR) | $(BUILD)
-	$(CC) $(CFLAGS) -Iport/metronome -Iport/board/Core/Inc tests/test_stage.c $(STAGE_SRC) core/board.c $(LINK_SRC) $(SHOW_SRC) -o $@ -lm
+	$(CC) $(CFLAGS) -Iport/board/Core/Inc tests/test_stage.c $(STAGE_SRC) core/board.c $(LINK_SRC) $(SHOW_SRC) -o $@ -lm
 
 test: $(BUILD)/test_core.exe $(BUILD)/test_scene.exe $(BUILD)/test_input.exe $(BUILD)/test_link.exe $(BUILD)/test_board.exe $(BUILD)/test_stage.exe
 	./$(BUILD)/test_core.exe

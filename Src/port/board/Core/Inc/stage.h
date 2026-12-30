@@ -5,7 +5,7 @@
  * The screen task (screen.c) draws a stage_t and never asks where it came from. Two files can answer,
  * and one define picks the one that is compiled:
  *   stage_live.c  the App, over the Link (the product);
- *   stage_demo.c  with STAGE_DEMO: the script of demo.c, for a kit without an App.
+ *   stage_demo.c  with STAGE_DEMO: the script in Src/port/metronome, for a kit without an App.
  */
 #ifndef STAGE_H
 #define STAGE_H
@@ -14,7 +14,7 @@
 #include <stdint.h>
 
 #include "beat.h"
-#include "scene_machine.h"
+#include "scene.h"
 
 /** One look at the stage. */
 typedef struct {

@@ -8,7 +8,7 @@ tags: [spectrumz, board, demo, uc1]
 
 Firmware for the STM32F429I-DISC1 that shows UC1, Hưng's part, on the Board alone: the five Scenes and Dam Dam's Dances for the Meters 2 to 7. A script stands in for the App and a silent metronome stands in for the music, so it needs no Link and no speaker. The kit's USER button and gyroscope work on it.
 
-This is a demo. The final Board firmware is the TouchGFX project of [ADR 0006](../../../Docs/adr/0006-touchgfx-draws-dam-dam.md); it shares `Src/core/` and can take over `scene_machine.c` as it is.
+This is a demo. The final Board firmware is the TouchGFX project of [ADR 0006](../../../Docs/adr/0006-touchgfx-draws-dam-dam.md); it shares `Src/core/` with the rules of the Scenes.
 
 The product is built from the same sources: there the App directs the Scenes and the kit plays the song ([board project](../board/README.md)). The define `STAGE_DEMO` makes the demo of it, and `build.py` sets it unless `--live` is given.
 
@@ -52,7 +52,7 @@ A song that stands still for 1.0 s brings Dam Dam stiffly down to the ground, an
 
 Let the kit rest for one second after start-up: that second gives the gyroscope its zero. If the kit moves meanwhile, the second starts again. A gyroscope knows how fast the kit turns, not how far, so the angle leaks back to upright within a few seconds.
 
-`io.c` holds both inputs. Without an App there is no sound and no Link: the green LED shows the beat, and the script moves the Scenes.
+`io.c` of the board project holds both inputs. Without an App there is no sound and no Link: the green LED shows the beat, and the script moves the Scenes.
 
 ## Build and flash
 
@@ -118,14 +118,10 @@ The words are, in order: `magic`; for each song `bpm, dances, ms, flips, missed,
 
 | File | Holds |
 |---|---|
-| `scene_machine.{h,c}` | which Scene follows which event ([Docs/scenes.md](../../../Docs/scenes.md)) |
 | `demo.{h,c}` | the script, the metronome and its pause |
-| `io.{h,c}` | USER button, gyroscope, green LED |
-| `scene_draw.{h,c}` | the L8 drawing of the five Scenes |
-| `stage.h` | what the screen has to show now, whoever decides it |
-| `stage_demo.c`, `stage_live.c` | the two that decide: this script, or the App over the Link |
-| `panel.{h,c}` | the LCD as one call: show this frame |
-| `screen.{h,c}` | one turn of the screen task: ask the stage, draw, show |
-| `screen_stats.{h,c}` | the numbers read over SWD: Flips a second, drawing times, input delays |
-| `gen_text.py`, `text_vi.h` | the Vietnamese lines as bitmaps, since BSP fonts are ASCII only |
+| `stage_demo.c` | answers `stage.h` with this script, where the product's `stage_live.c` asks the App |
 | `test_demo.c` | the PC test |
+| `gen_text.py` | bakes the Vietnamese lines into the board project's `text_vi.h` |
+| `build.py` | builds the demo or the product from the command line, and runs the PC test |
+
+Everything else, from the screen to the inputs, is the product's own code ([board project](../board/README.md#files-of-the-screen)).

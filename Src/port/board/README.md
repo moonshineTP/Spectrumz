@@ -10,7 +10,7 @@ This folder is the firmware as the course builds it (ch.3 p36–45): `board.ioc`
 
 ## Build and flash
 
-1. In STM32CubeIDE 2.2, choose **File > Import > General > Existing Projects into Workspace** and select `Src/port/board`. Leave **Copy projects into workspace** off: `spectrumz-core` and `spectrumz-uc1` are linked folders that point at `Src/core` and `Src/port/metronome`.
+1. In STM32CubeIDE 2.2, choose **File > Import > General > Existing Projects into Workspace** and select `Src/port/board`. Leave **Copy projects into workspace** off: `spectrumz-core` and `spectrumz-uc1` are linked folders that point at `Src/core` and at the demo in `Src/port/metronome`.
 2. Choose **Project > Build Project**. The console ends with `0 errors, 0 warnings`.
 3. Plug in the kit's ST-LINK cable, then choose **Run > Run Configurations > STM32 C/C++ Application > board Debug > Run**.
 
@@ -44,6 +44,19 @@ flowchart LR
 - **Interrupts** carry what cannot wait: the DAC's DMA on level 11, the Link on 12. Neither calls the kernel, so no task can delay them for longer than one of its short critical sections.
 - **Line errors do not stop reception.** By default the HAL aborts the DMA on a single noisy bit and loses all it held. We turn that interrupt off, so only the frame that was hit is dropped, by its CRC.
 - **Level.** The kit's 5V pin gives 100 mA, so the DAC moves by 96 codes at most around its middle, 1.46 V. At power-up it takes 1.4 s to get there, so that the speaker does not pop.
+
+## Files of the screen
+
+| File in `Core/` | Holds |
+|---|---|
+| `screen.{h,c}` | one turn of the screen task: ask the stage, draw, show |
+| `stage.h`, `stage_live.c` | what the screen has to show now, as the App directs it |
+| `scene_draw.{h,c}`, `text_vi.h` | the drawing of the five Scenes, and the Vietnamese lines as bitmaps (`Src/port/metronome/gen_text.py`), since BSP fonts are ASCII only |
+| `panel.{h,c}` | the LCD as one call: show this frame |
+| `io.{h,c}` | USER button, gyroscope, green LED |
+| `screen_stats.{h,c}` | the numbers read over SWD: Flips a second, drawing times, input delays |
+
+Which Scene follows which event is `scene_next()` in `Src/core/scene.c` ([Docs/scenes.md](../../../Docs/scenes.md)).
 
 ## Tasks
 

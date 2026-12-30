@@ -34,7 +34,9 @@ OPTIONS = {"measure": "DEMO_MEASURE", "hold_dance": "DEMO_HOLD_DANCE", "stub_gyr
 CPU = ["-mcpu=cortex-m4", "-mthumb", "-mfpu=fpv4-sp-d16", "-mfloat-abi=hard"]
 WARN = ["-Wall", "-Wextra"]
 BOARD = HERE.parent / "board"  # the CubeMX project
-EDITED = {"main.c", "freertos.c", "stm32f4xx_it.c", "link_uart.c", "audio_out.c", "board_port.c"}  # files in Core/Src with code of ours
+# The files in its Core/Src with code of ours
+EDITED = {"main.c", "freertos.c", "stm32f4xx_it.c", "link_uart.c", "audio_out.c", "board_port.c",
+          "screen.c", "screen_stats.c", "panel.c", "scene_draw.c", "stage_live.c", "io.c"}
 
 
 def run(cmd: list) -> subprocess.CompletedProcess:
@@ -50,8 +52,8 @@ def test() -> int:
                           ("hold", ["-DDEMO_MEASURE", "-DDEMO_HOLD_DANCE"])):
         # Relative paths: MinGW's linker cannot write to an absolute path with non-ASCII letters.
         r = run([os.environ.get("CC", "gcc"), "-std=c11", "-O1", *WARN, "-Werror", *define,
-                 "-I../../core", "-I.", "test_demo.c", "demo.c", "scene_machine.c",
-                 "../../core/beat.c", "../../core/input.c", "-o", "build/test_demo.exe"])
+                 "-I../../core", "-I../..", "-I.", "test_demo.c", "demo.c",
+                 *(f"../../core/{f}.c" for f in ("beat", "input", "scene", "show")), "-lm", "-o", "build/test_demo.exe"])
         if r.returncode:
             print(r.stderr)
             return 1
@@ -79,8 +81,7 @@ def firmware(ide: Path, options: list, live: bool) -> int:
 
     core = sorted((BOARD / "Core/Src").glob("*.c"))
     ours = [f for f in core if f.name in EDITED]
-    ours += [HERE / f for f in ("screen.c", "screen_stats.c", "panel.c", "stage_live.c", "stage_demo.c", "demo.c", "scene_machine.c",
-                              "scene_draw.c", "io.c")]
+    ours += [HERE / f for f in ("stage_demo.c", "demo.c")]
     ours += [SRC / "core" / f for f in ("beat.c", "show.c", "scene.c", "input.c", "link.c", "board.c")]
     theirs = [f for f in core if f.name not in EDITED]
     theirs += [BOARD / "Core/Startup/startup_stm32f429zitx.s", *sorted((hal / "Src").glob("*.c")),

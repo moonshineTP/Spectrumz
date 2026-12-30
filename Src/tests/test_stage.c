@@ -1,12 +1,13 @@
 /**
  * @file test_stage.c
- * @brief Host tests for Src/port/metronome/stage_live.c on the real core/board.c: a simulated App,
- *        a simulated DAC, and a main loop that looks only once per drawing, as slow as the kit's.
+ * @brief Host tests for Src/port/board/Core/Src/stage_live.c on the real core/board.c: a simulated
+ *        App, a simulated DAC, and a main loop that looks only once per drawing, as slow as the
+ *        kit's.
  *
  * Build and run from Src/:
- *   gcc -std=c11 -Wall -Wextra -Icore -Iport/metronome -Iport/board/Core/Inc tests/test_stage.c
- *       port/metronome/stage_live.c port/metronome/scene_machine.c core/board.c core/link.c
- *       core/beat.c core/scene.c core/show.c core/player.c -lm -o build/test_stage && build/test_stage
+ *   gcc -std=c11 -Wall -Wextra -Icore -Iport/board/Core/Inc tests/test_stage.c
+ *       port/board/Core/Src/stage_live.c core/board.c core/link.c core/beat.c core/scene.c
+ *       core/show.c -lm -o build/test_stage && build/test_stage
  */
 #include <stdio.h>
 #include <string.h>
