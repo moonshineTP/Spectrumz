@@ -8,7 +8,7 @@ tags: [spectrumz, course, it4210]
 
 Team rule (28-12-2026): every function, library, operation and the project as a whole follow what IT4210 teaches in its lecture slides (`material/`, chapters 1 to 7, NLT 2024). This page ties each part of Spectrumz to the slide that teaches it, so any member can cite the source at the viva.
 
-Status on 30-12-2026: the board firmware being written (`Src/port/board/`, PR #7) uses HAL and BSP with prioritised interrupts and one main loop. The FreeRTOS and TouchGFX rows below are the plan for a later build.
+Status on 30-12-2026: the board firmware (`Src/port/board/`, a CubeMX project built in CubeIDE) uses HAL and BSP with prioritised interrupts and one main loop. The FreeRTOS and TouchGFX rows below are the plan for a later build.
 
 ## Chapters
 

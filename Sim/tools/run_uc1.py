@@ -4,7 +4,7 @@ Usage:
     python Sim/tools/run_uc1.py [--demo Src/port/metronome] [--only K1,K7] [--out DIR]
 
 Needs Renode 1.17 (--renode or the RENODE variable). The demo is built first with its
-build.py when CUBE_F4_DIR and CUBEIDE_DIR are set, else the ELFs already built are used.
+build.py when CUBEIDE_DIR is set, else the ELFs already built are used.
 Every scenario is a list of monitor commands in virtual time, so a run repeats exactly. The
 numbers come from demo_stats in the firmware's RAM, the pictures from the LTDC frame buffer;
 both are written under --out. Exits 1 if any check fails.
@@ -30,7 +30,7 @@ ROUND_MS, DANCE_MS = 22600, 12000  # one song from Ready to the end of its Outro
 OUTRO_MS = 3600             # SCENE_OUTRO_MS (scene.h)
 SNOW, HOLLY = 0xFBF8F1, 0xFF6B6B  # show_palette (show.c), RGB888
 
-# demo_stats (main.c), 32-bit words in declaration order: magic, one TEMPO block per song,
+# demo_stats (uc1.c), 32-bit words in declaration order: magic, one TEMPO block per song,
 # the two PART arrays, then INPUT. The number of songs follows from the symbol's size.
 TEMPO = ("bpm", "dances", "ms", "flips", "missed", "worst_gap_ms")
 PART = ("begin", "ready", "hole", "dance", "outro", "opening")
@@ -422,13 +422,13 @@ SCENARIOS = {"K1": (k1, ()), "K2": (k2, ("hold_dance",)), "K3": (k3, ("hold_danc
 def elf_for(demo: Path, options: tuple) -> Path:
     """Builds one variant of the demo when the toolchain is known; returns its ELF."""
     elf = demo / "build" / ("_".join(["metronome", *options]) + ".elf")
-    if os.environ.get("CUBE_F4_DIR") and os.environ.get("CUBEIDE_DIR"):
+    if os.environ.get("CUBEIDE_DIR"):
         flags = [f"--{o.replace('_', '-')}" for o in options]
         r = subprocess.run([sys.executable, str(demo / "build.py"), *flags], capture_output=True, text=True)
         if r.returncode:
             sys.exit(r.stdout + r.stderr)
     if not elf.exists():
-        sys.exit(f"{elf} is missing: set CUBE_F4_DIR and CUBEIDE_DIR, or build it with build.py")
+        sys.exit(f"{elf} is missing: set CUBEIDE_DIR, or build it with build.py")
     return elf
 
 

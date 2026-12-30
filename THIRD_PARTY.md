@@ -17,7 +17,15 @@ Spectrumz uses libraries rather than hand-rolled code ([ADR 0005](Docs/adr/0005-
 | Ten Vietnamese vocal tracks by Linh Hương Linux, listed [below](#test-samples) | CC0 1.0 and CC BY 4.0 | `Samples/L3-vietsong/` | test audio downloaded from Internet Archive |
 | Six non-English vocal tracks, listed [below](#test-samples) | CC BY 3.0 and CC BY-SA 3.0 | `Samples/L4-worldsong/` | test audio downloaded from Jamendo |
 
-The Board firmware (`Src/port/board/`) will add STM32CubeF4 HAL/BSP, FreeRTOS (MIT) and TouchGFX (ST Software License Agreement) through STM32CubeMX. Their notices travel with the generated project and will be listed here when it lands.
+The Board firmware (`Src/port/board/`) carries these parts of STM32Cube FW_F4 1.28.3, copied by STM32CubeMX or by hand and left unchanged; each folder keeps its `LICENSE.txt`:
+
+| Component | Licence | Where |
+|---|---|---|
+| STM32F4xx HAL driver, © STMicroelectronics | BSD-3-Clause | `Src/port/board/Drivers/STM32F4xx_HAL_Driver/` |
+| STM32F429I-Discovery BSP, its LCD and gyroscope drivers, and fonts, © STMicroelectronics | BSD-3-Clause | `Src/port/board/Drivers/BSP/`, `Src/port/board/Utilities/Fonts/` |
+| CMSIS core, © Arm, and the STM32F4xx device files, © STMicroelectronics | Apache-2.0 | `Src/port/board/Drivers/CMSIS/` |
+
+FreeRTOS (MIT) and TouchGFX (ST Software License Agreement) are not in the project yet; they will be listed here when they land.
 
 ## Test samples
 

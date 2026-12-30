@@ -56,7 +56,7 @@ flowchart TB
 |---|---|---|
 | [[use-case-1]] | Phạm Gia Hưng (`20230036`) | Merged (PR #2, PR #3); real-kit watch of Outro and LED sign open |
 | [[use-case-2]] | Nguyễn Khắc Duy (`202400100`) | Convert pipeline and 4-level `Samples/` merged; `estimateMeter()` still a stub |
-| [[use-case-3]] | Dương Thanh Minh (`20230047`) | `link.c` and wiring diagram ready; board firmware in progress (PR #7), not on `main` yet |
+| [[use-case-3]] | Dương Thanh Minh (`20230047`) | `link.c`, wiring diagram and the CubeMX project `Src/port/board/` ready; the Link and the sound on the kit follow in PR #8 |
 | [[use-case-4]] | Phạm Lâm Tùng (`20235867`) | CI green on `main`; bench runs pending |
 
 ## Visual Assets

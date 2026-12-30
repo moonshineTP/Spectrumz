@@ -1,24 +1,28 @@
 /**
- * @file main.c
+ * @file uc1.c
  * @brief UC1 demo for the STM32F429I-DISC1: the five Scenes and the Dances, alone on the
  *        Board, driven by a script and a silent metronome (demo.h) instead of the App.
  *
+ * main.c of the CubeMX project (Src/port/board/) calls uc1_init() once and uc1_step() for ever.
  * The BSP starts SDRAM, the ILI9341 and the LTDC. Scenes are drawn in L8; each new frame is
  * expanded through a 32-entry RGB565 table into one of two SDRAM buffers, which LTDC layer 0
  * scans and swaps at vertical blank. The kit's button and gyroscope reach the Dance through io.h.
  * The green LED blinks on every beat of a Dance; the red LED marks a fault. demo_stats counts
  * what really reached the panel, to be read over SWD.
  */
+#include "uc1.h"
+
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 
-#include "stm32f429i_discovery.h"
 #include "stm32f429i_discovery_lcd.h"
 
 #include "demo.h"
 #include "input.h"
 #include "io.h"
+#include "link_uart.h"
 #include "scene_draw.h"
 
 #define PIXELS (SHOW_W * SHOW_H)
@@ -76,23 +80,6 @@ volatile struct {
     uint32_t stalled;               /* 1 while the cat glares: paused for longer than STALL_MS */
     uint32_t gyro_reads;            /* 100 more every second, or the angle is wrong */
 } demo_stats;
-
-static void SystemClock_Config(void);
-
-/** @brief Counts the HAL millisecond tick and steps the button. */
-void SysTick_Handler(void)
-{
-    HAL_IncTick();
-    io_tick_1ms();
-}
-
-/** @brief Lights the red LED and stops; any fault lands here. */
-void HardFault_Handler(void)
-{
-    BSP_LED_On(LED4);
-    for (;;) {
-    }
-}
 
 /** @brief Fills lut565 from the Palette: RGB888 cut to 5-6-5 bits. */
 static void make_lut(void)
@@ -171,15 +158,27 @@ static void add_dance(uint32_t song, const tempo_stats_t *run)
         s->worst_gap_ms = run->worst_gap_ms;
 }
 
-/** @brief Brings up the Board, then plays the demo for ever. */
-int main(void)
+static demo_t demo;
+static uint32_t last; /* tick of the last step */
+
+/** @brief Tells the App's log, or any serial terminal, which Scene has just begun. */
+static void log_scene(void)
 {
-    /* HAL, 180 MHz clock, LEDs. The main loop sleeps between frames; without the debug bit, SWD
-     * could then read demo_stats only when it happens to catch the core awake. */
-    HAL_Init();
+    static const char *const names[] = {"Begin", "Ready", "Hole", "Dance", "Outro"};
+    _Static_assert(sizeof names / sizeof names[0] == SCENE_OUTRO + 1, "every Scene has a name");
+    const demo_song_t *song = &demo_songs[demo.song];
+    char text[LINK_UART_LOG_BYTES];
+    snprintf(text, sizeof text, "%s: song %lu, Meter %u, %u BPM\r\n", names[demo.scene],
+             (unsigned long)demo.song + 1, (unsigned)song->meter, (unsigned)song->bpm);
+    link_uart_log(text);
+}
+
+/** @brief Starts the display, the inputs and the script (see uc1.h). */
+void uc1_init(void)
+{
+    /* The main loop sleeps between frames; without the debug bit, SWD could then read demo_stats
+     * only when it happens to catch the core awake. */
     HAL_DBGMCU_EnableDBGSleepMode();
-    SystemClock_Config();
-    BSP_LED_Init(LED4);
 
     /* SDRAM, ILI9341 and LTDC through the BSP, then our layer; the polar tables need SDRAM. */
     make_lut();
@@ -190,149 +189,117 @@ int main(void)
     io_init();
     demo_stats.gyro_id = io_gyro_id();
 
-    demo_t demo;
-    demo_start(&demo, HAL_GetTick());
+    last = HAL_GetTick();
+    demo_start(&demo, last);
     demo_stats.magic = 0x44314355u; /* "UC1D" in memory order */
-
-    tempo_stats_t run = {0};
-    uint32_t drawn = 0, back = 1, next_flip = 0, shown_at = 0;
-    uint32_t presses = 0, waiting_ms = 0;
-    bool waiting = false;        /* an input the panel does not show yet, since waiting_ms */
-    show_in_t in = {0};          /* what the Dance is drawn with */
-    show_in_t shown = {0};       /* what it was drawn with last */
-    stall_t stall = {0};
-    uint32_t last = HAL_GetTick();
-    for (;;) {
-        /* The script moves the scene; a Dance that just ended goes into the statistics. */
-        const uint32_t now = HAL_GetTick(), song = demo.song;
-        const scene_t was = demo.scene;
-        if (demo_tick(&demo, now)) {
-            if (was == SCENE_DANCE)
-                add_dance(song, &run);
-            run = (tempo_stats_t){0};
-            next_flip = 0;
-        }
-
-        const io_input_t kit = io_take();
-        for (; presses != kit.presses; ++presses)
-            if (demo_pause(&demo, now)) {
-                /* From here on the old Flip stays, so the press has reached the panel. */
-                if (demo.paused)
-                    demo_stats.pauses += 1;
-                else
-                    demo_stats.resumes += 1;
-                if (now - kit.press_ms > demo_stats.worst_press_ms)
-                    demo_stats.worst_press_ms = now - kit.press_ms;
-            }
-        if (demo.paused) {
-            shown_at = now; /* a Flip held by a pause is not a slow Flip */
-            io_beat(false);
-        }
-        /* A song that stands still brings the cat down after 1.0 s and makes it glare at 1.2 s. The
-         * real Board will say the same of an empty Playout buffer (UC3); here only a pause can. */
-        const uint8_t fall = stall_step(&stall, demo.scene == SCENE_DANCE && demo.paused, now - last);
-        last = now;
-        demo_stats.paused = demo.paused;
-        /* Tilt and fall move a hundred times a second and more; they are taken over at the pace of
-         * the frames. */
-        if (now - drawn >= FRAME_MS) {
-            in.stall = fall;
-            in.lean = kit.lean;
-            in.panic = kit.panic;
-        }
-        demo_stats.stalled = in.stall == STALL_DONE;
-        if (demo.scene != SCENE_DANCE || in.stall)
-            waiting = false; /* nothing leans here: the tilt is not late, it is not wanted */
-        else if (kit.changed && !waiting) {
-            waiting = true;
-            waiting_ms = kit.change_ms;
-        }
-        /* A trembling hand can bring the lean back before a frame took it: then none is owed. */
-        if (kit.lean == shown.lean && kit.panic == shown.panic)
-            waiting = false;
-        demo_stats.gyro_ready = io_gyro_ready();
-        demo_stats.gyro_reads = io_gyro_reads();
-        demo_stats.presses = kit.presses;
-        demo_stats.mdeg = kit.mdeg;
-        demo_stats.lean = kit.lean;
-        const int32_t size = kit.mdeg < 0 ? -kit.mdeg : kit.mdeg;
-        if (size > demo_stats.max_mdeg)
-            demo_stats.max_mdeg = size;
-
-        /* Moving scenes run at FRAME_MS. An open Dance is asked every tick, so a Flip is drawn
-         * within a millisecond of its time; most answers are "no change". */
-        const uint32_t t = (demo.paused ? demo.pause_ms : now) - demo.since_ms;
-        const bool open_dance = demo.scene == SCENE_DANCE && t >= SCENE_RELEASE_MS;
-        beat_pos_t p;
-        const bool beat = demo_beat(&demo, now, &p);
-        const uint8_t *frame = NULL;
-        const demo_song_t *playing = &demo_songs[demo.song];
-        if (open_dance || now - drawn >= FRAME_MS)
-            /* The demo has no stream: its buffer counts as full, and time alone fills the ring. */
-            frame = scene_draw(demo.scene, t, beat ? &p : NULL, playing->meter, &in, playing->tag,
-                               scene_ring_q16(t, 1, 1));
-        if (frame == NULL) {
-            __WFI(); /* nothing new: sleep until the next tick */
-            continue;
-        }
-
-        /* Into the back buffer, on to the panel, and swap. */
-        expand(fbs[back], frame);
-        const uint32_t cost = HAL_GetTick() - now;
-        present((uint32_t)fbs[back]);
-        back ^= 1u;
-        drawn = now;
-        shown = in;
-
-        /* Count what the panel shows now, and blink the green LED on the first Flip of a beat. */
-        const uint32_t part = demo.scene == SCENE_DANCE && !open_dance ? PART_OPENING : demo.scene;
-        demo_stats.frames[part] += 1;
-        if (cost > demo_stats.worst_frame_ms[part])
-            demo_stats.worst_frame_ms[part] = cost;
-        if (waiting && in.lean == kit.lean && in.panic == kit.panic) {
-            const uint32_t delay = HAL_GetTick() - waiting_ms;
-            if (delay > demo_stats.worst_input_ms)
-                demo_stats.worst_input_ms = delay;
-            waiting = false;
-        }
-        if (beat)
-            count_flip(&run, &p, &next_flip, &shown_at, HAL_GetTick());
-        io_beat(beat && p.flip == 0);
-    }
+    log_scene();
 }
 
-/**
- * @brief SYSCLK 180 MHz from the 8 MHz HSE through the PLL, with over-drive;
- *        AHB 180 MHz, APB1 45 MHz, APB2 90 MHz: the settings ST's BSP example uses.
- */
-static void SystemClock_Config(void)
+/** @brief One turn of the main loop (see uc1.h). */
+void uc1_step(void)
 {
-    RCC_ClkInitTypeDef clk = {0};
-    RCC_OscInitTypeDef osc = {0};
+    static tempo_stats_t run;
+    static uint32_t drawn, back = 1, next_flip, shown_at;
+    static uint32_t presses, waiting_ms;
+    static bool waiting;    /* an input the panel does not show yet, since waiting_ms */
+    static show_in_t in;    /* what the Dance is drawn with */
+    static show_in_t shown; /* what it was drawn with last */
+    static stall_t stall;
 
-    /* Regulator scale 1 allows 180 MHz. */
-    __HAL_RCC_PWR_CLK_ENABLE();
-    __HAL_PWR_VOLTAGESCALING_CONFIG(PWR_REGULATOR_VOLTAGE_SCALE1);
+    /* The script moves the scene; a Dance that just ended goes into the statistics. */
+    const uint32_t now = HAL_GetTick(), song = demo.song;
+    const scene_t was = demo.scene;
+    if (demo_tick(&demo, now)) {
+        if (was == SCENE_DANCE)
+            add_dance(song, &run);
+        run = (tempo_stats_t){0};
+        next_flip = 0;
+        log_scene();
+    }
 
-    /* HSE 8 MHz / M 8 * N 360 / P 2 = 180 MHz; Q 7 for the 48 MHz domain. */
-    osc.OscillatorType = RCC_OSCILLATORTYPE_HSE;
-    osc.HSEState = RCC_HSE_ON;
-    osc.PLL.PLLState = RCC_PLL_ON;
-    osc.PLL.PLLSource = RCC_PLLSOURCE_HSE;
-    osc.PLL.PLLM = 8;
-    osc.PLL.PLLN = 360;
-    osc.PLL.PLLP = RCC_PLLP_DIV2;
-    osc.PLL.PLLQ = 7;
-    HAL_RCC_OscConfig(&osc);
+    const io_input_t kit = io_take();
+    for (; presses != kit.presses; ++presses)
+        if (demo_pause(&demo, now)) {
+            /* From here on the old Flip stays, so the press has reached the panel. */
+            if (demo.paused)
+                demo_stats.pauses += 1;
+            else
+                demo_stats.resumes += 1;
+            if (now - kit.press_ms > demo_stats.worst_press_ms)
+                demo_stats.worst_press_ms = now - kit.press_ms;
+        }
+    if (demo.paused) {
+        shown_at = now; /* a Flip held by a pause is not a slow Flip */
+        io_beat(false);
+    }
+    /* A song that stands still brings the cat down after 1.0 s and makes it glare at 1.2 s. The
+     * real Board will say the same of an empty Playout buffer (UC3); here only a pause can. */
+    const uint8_t fall = stall_step(&stall, demo.scene == SCENE_DANCE && demo.paused, now - last);
+    last = now;
+    demo_stats.paused = demo.paused;
+    /* Tilt and fall move a hundred times a second and more; they are taken over at the pace of
+     * the frames. */
+    if (now - drawn >= FRAME_MS) {
+        in.stall = fall;
+        in.lean = kit.lean;
+        in.panic = kit.panic;
+    }
+    demo_stats.stalled = in.stall == STALL_DONE;
+    if (demo.scene != SCENE_DANCE || in.stall)
+        waiting = false; /* nothing leans here: the tilt is not late, it is not wanted */
+    else if (kit.changed && !waiting) {
+        waiting = true;
+        waiting_ms = kit.change_ms;
+    }
+    /* A trembling hand can bring the lean back before a frame took it: then none is owed. */
+    if (kit.lean == shown.lean && kit.panic == shown.panic)
+        waiting = false;
+    demo_stats.gyro_ready = io_gyro_ready();
+    demo_stats.gyro_reads = io_gyro_reads();
+    demo_stats.presses = kit.presses;
+    demo_stats.mdeg = kit.mdeg;
+    demo_stats.lean = kit.lean;
+    const int32_t size = kit.mdeg < 0 ? -kit.mdeg : kit.mdeg;
+    if (size > demo_stats.max_mdeg)
+        demo_stats.max_mdeg = size;
 
-    /* Over-drive is required above 168 MHz. */
-    HAL_PWREx_EnableOverDrive();
+    /* Moving scenes run at FRAME_MS. An open Dance is asked every tick, so a Flip is drawn
+     * within a millisecond of its time; most answers are "no change". */
+    const uint32_t t = (demo.paused ? demo.pause_ms : now) - demo.since_ms;
+    const bool open_dance = demo.scene == SCENE_DANCE && t >= SCENE_RELEASE_MS;
+    beat_pos_t p;
+    const bool beat = demo_beat(&demo, now, &p);
+    const uint8_t *frame = NULL;
+    const demo_song_t *playing = &demo_songs[demo.song];
+    if (open_dance || now - drawn >= FRAME_MS)
+        /* The demo has no stream: its buffer counts as full, and time alone fills the ring. */
+        frame = scene_draw(demo.scene, t, beat ? &p : NULL, playing->meter, &in, playing->tag,
+                           scene_ring_q16(t, 1, 1));
+    if (frame == NULL) {
+        __WFI(); /* nothing new: sleep until the next tick */
+        return;
+    }
 
-    /* Switch SYSCLK to the PLL with 5 flash wait states. */
-    clk.ClockType = RCC_CLOCKTYPE_SYSCLK | RCC_CLOCKTYPE_HCLK | RCC_CLOCKTYPE_PCLK1 | RCC_CLOCKTYPE_PCLK2;
-    clk.SYSCLKSource = RCC_SYSCLKSOURCE_PLLCLK;
-    clk.AHBCLKDivider = RCC_SYSCLK_DIV1;
-    clk.APB1CLKDivider = RCC_HCLK_DIV4;
-    clk.APB2CLKDivider = RCC_HCLK_DIV2;
-    HAL_RCC_ClockConfig(&clk, FLASH_LATENCY_5);
+    /* Into the back buffer, on to the panel, and swap. */
+    expand(fbs[back], frame);
+    const uint32_t cost = HAL_GetTick() - now;
+    present((uint32_t)fbs[back]);
+    back ^= 1u;
+    drawn = now;
+    shown = in;
+
+    /* Count what the panel shows now, and blink the green LED on the first Flip of a beat. */
+    const uint32_t part = demo.scene == SCENE_DANCE && !open_dance ? PART_OPENING : demo.scene;
+    demo_stats.frames[part] += 1;
+    if (cost > demo_stats.worst_frame_ms[part])
+        demo_stats.worst_frame_ms[part] = cost;
+    if (waiting && in.lean == kit.lean && in.panic == kit.panic) {
+        const uint32_t delay = HAL_GetTick() - waiting_ms;
+        if (delay > demo_stats.worst_input_ms)
+            demo_stats.worst_input_ms = delay;
+        waiting = false;
+    }
+    if (beat)
+        count_flip(&run, &p, &next_flip, &shown_at, HAL_GetTick());
+    io_beat(beat && p.flip == 0);
 }

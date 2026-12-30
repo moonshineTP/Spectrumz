@@ -29,7 +29,7 @@ flowchart TB
     KIT["Src/port/metronome/<br/>STM32F429I-DISC1 L8→RGB565<br/>PA0 EXTI0 · SPI5 TIM3 100 Hz"]
     PC["Src/port/pc/main.c<br/>SDL2 Audio + Video Bench"]
     APP["App/js/{beat,show,scene,lcd,main}.js<br/>Chrome Web Serial + Board ảo"]
-    TGFX["Src/port/board/ (UC3, PR #7)<br/>CubeMX, HAL and BSP"]
+    TGFX["Src/port/board/ (UC3)<br/>CubeMX, HAL and BSP"]
   end
 
   ART --> SHOW & SCENE & APP
