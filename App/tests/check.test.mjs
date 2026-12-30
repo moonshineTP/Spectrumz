@@ -12,29 +12,32 @@ import { beatsText } from '../js/spz.js';
 const FS = 22050, TOTAL = 45 * FS;
 const truth = readFileSync(new URL('../../Samples/L1-metronome/truth/metro-3-8-150bpm.beats', import.meta.url), 'utf8');
 
-test("the App's own export is refused, with or without its closing line", () => {
-  // A wrong Beat map: 100 BPM for a 150 BPM song
-  const marks = beatGrid(100, 0.503, TOTAL);
-  const own = beatsText(marks);
-  assert.match(refuseReference(own, marks, FS), /chính App/);
-  assert.match(refuseReference(own.trim().split('\n').slice(0, -1).join('\n'), marks, FS), /chính App/);
-});
-
-test('the true beats are accepted, and they fail that wrong Beat map', () => {
-  const marks = beatGrid(100, 0.503, TOTAL);
-  assert.equal(refuseReference(truth, marks, FS), null);
-  assert.ok(fMeasure(Array.from(marks, (m) => m / FS), parseBeats(truth, FS).times).f < 0.5);
-});
-
-test('a reference in seconds that matches the marks exactly is accepted', () => {
-  // Only the sample-index export is refused: a perfect detection must not be
-  const marks = beatGrid(150, 0.5, TOTAL);
-  assert.equal(refuseReference(Array.from(marks, (m) => (m / FS).toFixed(6)).join('\n'), marks, FS), null);
-});
-
-test('a file without beat times is refused instead of scoring 0', () => {
-  for (const text of ['', 'xin chào\nđây không phải file nhịp\n', '7\n']) {
-    assert.match(refuseReference(text, beatGrid(100, 0, TOTAL), FS), /Không đọc được/);
+test("a reference with beat times is accepted; the App's own export is not", () => {
+  {
+    // The App's own export is refused, with or without its closing line
+    // A wrong Beat map: 100 BPM for a 150 BPM song
+    const marks = beatGrid(100, 0.503, TOTAL);
+    const own = beatsText(marks);
+    assert.match(refuseReference(own, marks, FS), /chính App/);
+    assert.match(refuseReference(own.trim().split('\n').slice(0, -1).join('\n'), marks, FS), /chính App/);
+  }
+  {
+    // The true beats are accepted, and they fail that wrong Beat map
+    const marks = beatGrid(100, 0.503, TOTAL);
+    assert.equal(refuseReference(truth, marks, FS), null);
+    assert.ok(fMeasure(Array.from(marks, (m) => m / FS), parseBeats(truth, FS).times).f < 0.5);
+  }
+  {
+    // A reference in seconds that matches the marks exactly is accepted
+    // Only the sample-index export is refused: a perfect detection must not be
+    const marks = beatGrid(150, 0.5, TOTAL);
+    assert.equal(refuseReference(Array.from(marks, (m) => (m / FS).toFixed(6)).join('\n'), marks, FS), null);
+  }
+  {
+    // A file without beat times is refused instead of scoring 0
+    for (const text of ['', 'xin chào\nđây không phải file nhịp\n', '7\n']) {
+      assert.match(refuseReference(text, beatGrid(100, 0, TOTAL), FS), /Không đọc được/);
+    }
   }
 });
 
