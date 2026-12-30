@@ -48,6 +48,12 @@ export class LinkSession {
   /** @returns {number} frames dropped for a bad CRC */
   get crcErrors() { return this.parser.crcErrors; }
 
+  /** @returns {SerialPort | null} the granted port under a real Link, else null */
+  get port() { return this.t.port ?? null; }
+
+  /** @returns {?import('./board-mock.js').MockBoard} the Board ảo under a mock Link, else null */
+  get board() { return this.t.board ?? null; }
+
   /**
    * Routes one Board → App frame.
    * @param {number} type message type

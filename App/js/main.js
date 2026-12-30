@@ -30,9 +30,6 @@ const app = {
   song: null,        // {name, sampleRate, pcm, marks, meter, firstDownbeat, tempo, auto, peaks}
   spz: null,         // cached file bytes; null when Meter or Downbeat changed
   session: null,     // LinkSession
-  serialPort: null,  // the SerialPort in use, for disconnect events
-  kind: null,        // 'board' or 'mock' while a Link is live
-  board: null,       // the MockBoard while the Board ảo is the live Link, else null
   panel: null,       // kit-panel.js handle, once the Virtual Board has mounted
   rebooting: false,  // the Board restarted and has not yet answered the HELLO
   stall: createStall(), // stall_t of the song in Play, stepped per STATUS
@@ -48,6 +45,9 @@ const app = {
   waveBase: null,    // offscreen canvas: waveform and Beat marks
   lastDraw: '',
 };
+
+/** @returns {'board' | 'mock' | null} which Link is live, read from the session */
+const linkKind = () => (app.session ? (app.session.board ? 'mock' : 'board') : null);
 
 /* ------------------------------------------------------------ small helpers */
 
@@ -341,7 +341,7 @@ function drawWave(pos, sentSamples) {
  */
 async function connect(kind) {
   // The live Link's own button does nothing; the other one switches Links
-  if (app.session && app.kind === kind) return;
+  if (app.session && linkKind() === kind) return;
   $('connectBoard').disabled = $('connectMock').disabled = true;
   let transport = null;
   try {
@@ -365,14 +365,12 @@ async function connect(kind) {
     // The new Link answers: only now let the old one go, then adopt the new
     await disconnect(true);
     app.session = session;
-    app.serialPort = transport.port ?? null;
-    app.board = transport.board ?? null; // only the Board ảo's transport carries one
     // RESET or USB cable pull on the Virtual Board panel
-    if (app.board) {
-      const b = app.board;
-      b.onReset = () => { if (app.board === b) boardRestarted('Board ảo vừa RESET: bài đang phát và độ nghiêng bị xoá.'); };
+    const b = session.board;
+    if (b) {
+      b.onReset = () => { if (app.session?.board === b) boardRestarted('Board ảo vừa RESET: bài đang phát và độ nghiêng bị xoá.'); };
       b.onPlugChange = (plugged) => {
-        if (app.board !== b) return;
+        if (app.session?.board !== b) return;
         if (!plugged) {
           app.play?.abort();
           app.scene.go(SCENE.BEGIN, performance.now());
@@ -387,7 +385,7 @@ async function connect(kind) {
     log(`Connect: ${transport.label}, firmware v${info.version}, Playout buffer ${size(info.bufferBytes)}`);
     if (info.sampleRate !== SAMPLE_RATE) say('linkMsg', `Board báo ${info.sampleRate} Hz, App gửi ${SAMPLE_RATE} Hz: nhạc sẽ sai tốc độ.`, 'err');
     else say('linkMsg', `Đã Connect: ${transport.label}.`, 'ok');
-    showLink(kind);
+    showLink();
   } catch (e) {
     // The user closing the picker is not an error worth red text
     const cancelled = e.name === 'NotFoundError';
@@ -410,10 +408,9 @@ async function connect(kind) {
 /**
  * Shows which Link is live: its button turns Holly with "Ngắt Link" fused to it. With no
  * Link, "Kết nối Board" is the call to action, so at most one Link button is Holly.
- * @param {'board' | 'mock' | null} kind live Link, or null
  */
-function showLink(kind) {
-  app.kind = kind;
+function showLink() {
+  const kind = linkKind();
   for (const [k, seg] of [['board', $('segBoard')], ['mock', $('segMock')]]) {
     const live = k === kind;
     seg.classList.toggle('live', live);
@@ -422,7 +419,7 @@ function showLink(kind) {
   }
   $('connectBoard').classList.toggle('primary', kind === null);
   // Tilt and USER act only on the Board ảo; a real Board keeps cable plugged and mirrors live state
-  app.panel?.setBoard(kind === 'mock' ? app.board : null, kind ?? 'idle');
+  app.panel?.setBoard(kind === 'mock' ? app.session?.board ?? null : null, kind ?? 'idle');
   const pill = $('modePill');
   pill.textContent = kind === 'board' ? 'Board cứng' : kind === 'mock' ? 'Board ảo' : 'Chờ kết nối';
   pill.classList.toggle('live', kind !== null);
@@ -459,15 +456,13 @@ function showBoardInfo(info) {
 function detachLink() {
   const s = app.session;
   app.session = null;
-  app.serialPort = null;
-  app.board = null;
   app.play?.abort();
   return s;
 }
 
 /** Clears the Link's view: kit panel, board facts and Play stats. */
 function clearLinkView() {
-  showLink(null);
+  showLink();
   $('boardInfo').hidden = true;
   resetStats();
 }
@@ -660,7 +655,7 @@ function frame(now) {
   const meter = app.play || app.scene.scene === SCENE.OUTRO ? app.map.meter : app.song?.meter ?? 4;
   // Tilt exists only on the Board ảo (null outside Dance); the stall comes from STATUS, so a
   // real Board's mirror glares too
-  const tilt = app.board?.showIn?.() ?? null;
+  const tilt = app.session?.board?.showIn?.() ?? null;
   const input = { lean: tilt?.lean ?? 0, panic: !!tilt?.panic, stall: app.stalled };
   app.lcd.draw(app.scene, now, { p, meter, arcQ16, input, tag: app.map?.tag });
   app.panel?.setLive({ sounding: live && !paused });
@@ -785,7 +780,7 @@ function init() {
   $('refFile').addEventListener('change', (e) => e.target.files[0] && checkBeats(e.target.files[0]));
   // Cable events for ports this page was granted
   if (SerialTransport.supported()) {
-    navigator.serial.addEventListener('disconnect', (e) => { if (e.target === app.serialPort) lostLink('Board đã rút cáp: Link mất.'); });
+    navigator.serial.addEventListener('disconnect', (e) => { if (e.target === app.session?.port) lostLink('Board đã rút cáp: Link mất.'); });
     navigator.serial.addEventListener('connect', () => { if (!app.session) say('linkMsg', 'Một Board vừa cắm vào: bấm Kết nối Board.'); });
   }
   // Redraw the waveform whenever its box changes: window resize, or the one-screen layout handing it more height
@@ -798,8 +793,9 @@ function init() {
   // A Board ảo or real Board connected before the import lands is handed over at mount.
   import('./kit-panel.js')
     .then(({ mountKitPanel }) => {
-      app.panel = mountKitPanel($('kit'), app.kind === 'mock' ? app.board : null, { onPlug: () => connect('mock') });
-      app.panel.setBoard(app.kind === 'mock' ? app.board : null, app.kind ?? 'idle');
+      const board = app.session?.board ?? null, kind = linkKind();
+      app.panel = mountKitPanel($('kit'), board, { onPlug: () => connect('mock') });
+      app.panel.setBoard(board, kind ?? 'idle');
     })
     .catch((e) => console.info(`Virtual Board chưa có, giữ khung LCD tạm (${e.message})`));
   requestAnimationFrame(frame);
