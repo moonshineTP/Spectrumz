@@ -112,14 +112,17 @@
       </div>
     </section>
 
-    <!-- Beat tracking check against a reference -->
+    <!-- Beat tracking check against a reference: a tester's tool, folded until asked for -->
     <section class="card" id="check">
-      <h2>Kiểm bám nhịp <small>F-measure ≥ 0.80 trong cửa sổ ±70 ms</small></h2>
-      <div class="row">
-        <label class="field">File đáp án <input type="file" id="refFile" accept=".txt,.beats,.csv,text/plain" disabled></label>
-        <span class="hint">mỗi dòng một nhịp, theo giây hoặc chỉ số mẫu</span>
-      </div>
-      <div id="checkOut" class="check-out"></div>
+      <details id="checkBox">
+        <summary><h2>Kiểm bám nhịp <small>dành cho kiểm thử</small></h2></summary>
+        <p class="hint">So Beat mark của App với mốc phách do người đánh dấu. Đạt khi F-measure ≥ 0.80 trong cửa sổ ±70 ms.</p>
+        <div class="row">
+          <label class="field">File đáp án <input type="file" id="refFile" accept=".txt,.beats,.csv,text/plain" disabled></label>
+          <span class="hint" id="checkHint">Nạp một bài ở bước 1 trước.</span>
+        </div>
+        <div id="checkOut" class="check-out"></div>
+      </details>
     </section>
   </div>
 
