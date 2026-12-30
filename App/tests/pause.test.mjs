@@ -116,36 +116,39 @@ function drive(board, down, ms) {
   for (let i = 0; i < ms; i++) board.stepInputs(1);
 }
 
-test('USER: 20 presses, bounce and all, make exactly 10 pauses and 10 resumes', () => {
-  const board = still();
-  const seen = [];
-  for (let i = 0; i < 20; i++) {
-    // Four bounces on the way down, four on the way up
-    for (let b = 0; b < 4; b++) { drive(board, true, 3); drive(board, false, 3); }
-    drive(board, true, 60);
-    for (let b = 0; b < 4; b++) { drive(board, false, 3); drive(board, true, 3); }
-    drive(board, false, 60);
-    seen.push(board.state);
-  }
-  assert.deepEqual(seen, Array.from({ length: 20 }, (_, i) => (i % 2 ? STATE.PLAYING : STATE.PAUSED)));
-  assert.equal(board.dac.dac.paused, false);
-});
-
-test('USER does nothing outside a playing or paused song; RESET forgets a pause', () => {
-  const board = still();
-  // Idle, loading and done ignore the button
-  for (const state of [STATE.IDLE, STATE.LOADING, STATE.DONE]) {
-    board.state = state;
-    drive(board, true, 60);
-    drive(board, false, 60);
-    assert.equal(board.state, state);
+test('USER toggles a playing song only; RESET forgets a pause', () => {
+  {
+    // USER: 20 presses, bounce and all, make exactly 10 pauses and 10 resumes
+    const board = still();
+    const seen = [];
+    for (let i = 0; i < 20; i++) {
+      // Four bounces on the way down, four on the way up
+      for (let b = 0; b < 4; b++) { drive(board, true, 3); drive(board, false, 3); }
+      drive(board, true, 60);
+      for (let b = 0; b < 4; b++) { drive(board, false, 3); drive(board, true, 3); }
+      drive(board, false, 60);
+      seen.push(board.state);
+    }
+    assert.deepEqual(seen, Array.from({ length: 20 }, (_, i) => (i % 2 ? STATE.PLAYING : STATE.PAUSED)));
     assert.equal(board.dac.dac.paused, false);
   }
-  board.state = STATE.PLAYING;
-  board.setPaused(true);
-  board.reset();
-  assert.equal(board.state, STATE.IDLE);
-  assert.equal(board.dac.dac.paused, false);
+  {
+    // USER does nothing outside a playing or paused song; RESET forgets a pause
+    const board = still();
+    // Idle, loading and done ignore the button
+    for (const state of [STATE.IDLE, STATE.LOADING, STATE.DONE]) {
+      board.state = state;
+      drive(board, true, 60);
+      drive(board, false, 60);
+      assert.equal(board.state, state);
+      assert.equal(board.dac.dac.paused, false);
+    }
+    board.state = STATE.PLAYING;
+    board.setPaused(true);
+    board.reset();
+    assert.equal(board.state, STATE.IDLE);
+    assert.equal(board.dac.dac.paused, false);
+  }
 });
 
 test('PCM within the granted Credit is still accepted while paused', () => {
@@ -179,32 +182,35 @@ test('the App falling silent during a pause drops the song and shows Begin', asy
   await run;
 });
 
-test('songStill: only a song that has started to sound can stand still', () => {
-  const at = (state, playPos, last) => songStill({ state, playPos }, last);
-  assert.equal(at(STATE.PLAYING, 512, 0), false);
-  assert.equal(at(STATE.PLAYING, 512, 512), true, 'an Underrun');
-  assert.equal(at(STATE.PLAYING, 0, -1), false, 'the first STATUS of a song');
-  // The Board may still count a few samples after USER; a pause stands still whatever it reports
-  assert.equal(at(STATE.PAUSED, 512, 0), true);
-  for (const s of [STATE.IDLE, STATE.LOADING, STATE.DONE]) assert.equal(at(s, 0, 0), false, `state ${s}`);
-});
-
-test('a healthy song on the Board ảo never brings the cat down, a silent one does', () => {
-  // STATUS every 20 ms from a DAC that reports its position every 4 x 128 samples (dac-worklet.js)
-  const stall = createStall(), played = (ms) => Math.floor((ms * 22.05) / 512) * 512;
-  let last = -1, repeats = 0;
-  for (let ms = 0; ms < 60000; ms += 20) {
-    const st = { state: STATE.PLAYING, playPos: played(ms) }, still = songStill(st, last);
-    repeats += still;
-    assert.equal(stallStep(stall, still, 20), 0, `at ${ms} ms`);
-    last = st.playPos;
+test('a song stands still only when it should, and only then does the cat glare', () => {
+  {
+    // SongStill: only a song that has started to sound can stand still
+    const at = (state, playPos, last) => songStill({ state, playPos }, last);
+    assert.equal(at(STATE.PLAYING, 512, 0), false);
+    assert.equal(at(STATE.PLAYING, 512, 512), true, 'an Underrun');
+    assert.equal(at(STATE.PLAYING, 0, -1), false, 'the first STATUS of a song');
+    // The Board may still count a few samples after USER; a pause stands still whatever it reports
+    assert.equal(at(STATE.PAUSED, 512, 0), true);
+    for (const s of [STATE.IDLE, STATE.LOADING, STATE.DONE]) assert.equal(at(s, 0, 0), false, `state ${s}`);
   }
-  assert.ok(repeats > 100, 'the case this test is about never came up');
-  // The position moves once more and then stops for good: glaring 1.2 s later
-  last = played(60000) + 512;
-  assert.equal(stallStep(stall, songStill({ state: STATE.PLAYING, playPos: last }, 0), 20), 0);
-  let glare = 0;
-  for (let ms = 20; !glare && ms <= 3000; ms += 20) if (stallStep(stall, songStill({ state: STATE.PLAYING, playPos: last }, last), 20) === STALL_DONE) glare = ms;
-  // stallStep counts from the first STATUS that stands still, one period after the last sample
-  assert.equal(glare, STALL_MS + 20);
+  {
+    // A healthy song on the Board ảo never brings the cat down, a silent one does
+    // STATUS every 20 ms from a DAC that reports its position every 4 x 128 samples (dac-worklet.js)
+    const stall = createStall(), played = (ms) => Math.floor((ms * 22.05) / 512) * 512;
+    let last = -1, repeats = 0;
+    for (let ms = 0; ms < 60000; ms += 20) {
+      const st = { state: STATE.PLAYING, playPos: played(ms) }, still = songStill(st, last);
+      repeats += still;
+      assert.equal(stallStep(stall, still, 20), 0, `at ${ms} ms`);
+      last = st.playPos;
+    }
+    assert.ok(repeats > 100, 'the case this test is about never came up');
+    // The position moves once more and then stops for good: glaring 1.2 s later
+    last = played(60000) + 512;
+    assert.equal(stallStep(stall, songStill({ state: STATE.PLAYING, playPos: last }, 0), 20), 0);
+    let glare = 0;
+    for (let ms = 20; !glare && ms <= 3000; ms += 20) if (stallStep(stall, songStill({ state: STATE.PLAYING, playPos: last }, last), 20) === STALL_DONE) glare = ms;
+    // stallStep counts from the first STATUS that stands still, one period after the last sample
+    assert.equal(glare, STALL_MS + 20);
+  }
 });

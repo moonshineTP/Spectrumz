@@ -20,34 +20,37 @@ function parseAll(bytes) {
   return { frames: out, parser: p };
 }
 
-test('CRC-16/CCITT-FALSE check value, same as test_link.c', () => {
-  assert.equal(crc16(0xffff, new TextEncoder().encode('123456789')), 0x29b1);
-});
-
-test('frame round trip, bad CRC dropped, noise skipped', () => {
-  const payload = Uint8Array.from({ length: 300 }, (_, i) => i & 0xff);
-  const f = encodeFrame(MSG.PCM, payload);
-  assert.equal(f.length, 306);
-  // Noise with a false SYNC and an impossible LEN, a good frame, a corrupted copy, an empty frame
-  const bad = f.slice();
-  bad[10] ^= 1;
-  const stream = new Uint8Array([0x00, 0xa5, 0x01, 0xff, 0xff, ...f, ...bad, ...encodeFrame(MSG.HELLO)]);
-  const { frames, parser } = parseAll(stream);
-  assert.equal(frames.length, 2);
-  assert.deepEqual([...frames[0][1]], [...payload]);
-  assert.equal(frames[1][0], MSG.HELLO);
-  assert.equal(parser.crcErrors, 2);
-});
-
-test('a false SYNC right before a frame costs that frame, as in link.c', () => {
-  // A5 FF FF reads the real SYNC as LEN's high byte; the parser recovers at the next frame
-  const f = encodeFrame(MSG.STOP);
-  const { frames } = parseAll(new Uint8Array([0xa5, 0xff, 0xff, ...f, ...f]));
-  assert.equal(frames.length, 1);
-});
-
-test('payload over 1,024 bytes is refused', () => {
-  assert.throws(() => encodeFrame(MSG.PCM, new Uint8Array(1025)));
+test('Link frames: CRC, round trip, noise, false SYNC, size limit', () => {
+  {
+    // CRC-16/CCITT-FALSE check value, same as test_link.c
+    assert.equal(crc16(0xffff, new TextEncoder().encode('123456789')), 0x29b1);
+  }
+  {
+    // Frame round trip, bad CRC dropped, noise skipped
+    const payload = Uint8Array.from({ length: 300 }, (_, i) => i & 0xff);
+    const f = encodeFrame(MSG.PCM, payload);
+    assert.equal(f.length, 306);
+    // Noise with a false SYNC and an impossible LEN, a good frame, a corrupted copy, an empty frame
+    const bad = f.slice();
+    bad[10] ^= 1;
+    const stream = new Uint8Array([0x00, 0xa5, 0x01, 0xff, 0xff, ...f, ...bad, ...encodeFrame(MSG.HELLO)]);
+    const { frames, parser } = parseAll(stream);
+    assert.equal(frames.length, 2);
+    assert.deepEqual([...frames[0][1]], [...payload]);
+    assert.equal(frames[1][0], MSG.HELLO);
+    assert.equal(parser.crcErrors, 2);
+  }
+  {
+    // A false SYNC right before a frame costs that frame, as in link.c
+    // A5 FF FF reads the real SYNC as LEN's high byte; the parser recovers at the next frame
+    const f = encodeFrame(MSG.STOP);
+    const { frames } = parseAll(new Uint8Array([0xa5, 0xff, 0xff, ...f, ...f]));
+    assert.equal(frames.length, 1);
+  }
+  {
+    // Payload over 1,024 bytes is refused
+    assert.throws(() => encodeFrame(MSG.PCM, new Uint8Array(1025)));
+  }
 });
 
 test('STATUS and HELLO_ACK codecs round trip', () => {
@@ -156,22 +159,25 @@ test('beat grid: closing mark at or past the end, no drift', () => {
   assert.ok(beatGrid(120, 1.6, total)[0] < 11025);
 });
 
-test('F-measure: perfect, shifted inside and outside ±70 ms', () => {
-  const ref = [1, 1.5, 2, 2.5, 3];
-  assert.equal(fMeasure(ref, ref).f, 1);
-  assert.equal(fMeasure(ref.map((t) => t + 0.06), ref).f, 1);
-  assert.equal(fMeasure(ref.map((t) => t + 0.08), ref).f, 0);
-  const half = fMeasure([1, 2, 3], ref);
-  assert.equal(half.hits, 3);
-  assert.equal(half.precision, 1);
-  assert.equal(half.recall, 0.6);
-});
-
-test('reference beats: seconds or sample indices', () => {
-  assert.equal(parseBeats('0.5\n1.0 1\n', 22050).unit, 'giây');
-  const s = parseBeats('11025\n22050\n', 22050);
-  assert.equal(s.unit, 'mẫu');
-  assert.deepEqual(s.times, [0.5, 1]);
+test('beat check: F-measure and reference units', () => {
+  {
+    // F-measure: perfect, shifted inside and outside ±70 ms
+    const ref = [1, 1.5, 2, 2.5, 3];
+    assert.equal(fMeasure(ref, ref).f, 1);
+    assert.equal(fMeasure(ref.map((t) => t + 0.06), ref).f, 1);
+    assert.equal(fMeasure(ref.map((t) => t + 0.08), ref).f, 0);
+    const half = fMeasure([1, 2, 3], ref);
+    assert.equal(half.hits, 3);
+    assert.equal(half.precision, 1);
+    assert.equal(half.recall, 0.6);
+  }
+  {
+    // Reference beats: seconds or sample indices
+    assert.equal(parseBeats('0.5\n1.0 1\n', 22050).unit, 'giây');
+    const s = parseBeats('11025\n22050\n', 22050);
+    assert.equal(s.unit, 'mẫu');
+    assert.deepEqual(s.times, [0.5, 1]);
+  }
 });
 
 test('foldMeans groups accents by place in the bar', () => {

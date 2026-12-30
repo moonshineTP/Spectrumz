@@ -73,27 +73,30 @@ function song() {
   return { sampleRate: 22050, meter: 4, firstDownbeat: 0, marks, pcm };
 }
 
-test('handshake reports the Board ảo', async (t) => {
-  const { session } = rig(t, 0);
-  const info = await session.hello();
-  assert.equal(info.ok, true);
-  assert.equal(info.bufferBytes, CAP * 2);
-});
-
-test('Play streams every sample in order and finishes with no Underrun', async (t) => {
-  const { session, board, heard } = rig(t, 2048);
-  await session.hello();
-  const s = song();
-  // Credit is never broken: track the highest Credit seen against the bytes sent
-  let worst = 0;
-  session.onStatus = (st, sent) => { if (st.state !== STATE.IDLE) worst = Math.max(worst, sent - st.credit); };
-  const fin = await session.play(buildSpz(s), new AbortController().signal);
-  assert.equal(fin.state, STATE.DONE);
-  assert.equal(fin.underruns, 0);
-  assert.deepEqual(board.marks, [...s.marks]);
-  assert.equal(heard.length, s.pcm.length);
-  assert.ok(heard.every((v, i) => v === s.pcm[i]));
-  assert.ok(worst <= 0, `sent past Credit by ${worst} bytes`);
+test('handshake, then Play streams every sample in order with no Underrun', async (t) => {
+  {
+    // Handshake reports the Board ảo
+    const { session } = rig(t, 0);
+    const info = await session.hello();
+    assert.equal(info.ok, true);
+    assert.equal(info.bufferBytes, CAP * 2);
+  }
+  {
+    // Play streams every sample in order and finishes with no Underrun
+    const { session, board, heard } = rig(t, 2048);
+    await session.hello();
+    const s = song();
+    // Credit is never broken: track the highest Credit seen against the bytes sent
+    let worst = 0;
+    session.onStatus = (st, sent) => { if (st.state !== STATE.IDLE) worst = Math.max(worst, sent - st.credit); };
+    const fin = await session.play(buildSpz(s), new AbortController().signal);
+    assert.equal(fin.state, STATE.DONE);
+    assert.equal(fin.underruns, 0);
+    assert.deepEqual(board.marks, [...s.marks]);
+    assert.equal(heard.length, s.pcm.length);
+    assert.ok(heard.every((v, i) => v === s.pcm[i]));
+    assert.ok(worst <= 0, `sent past Credit by ${worst} bytes`);
+  }
 });
 
 test('a PCM frame lost on the Link still ends Play, without done', async (t) => {
@@ -108,49 +111,37 @@ test('a PCM frame lost on the Link still ends Play, without done', async (t) => 
   assert.equal(fin.buffered, 0);
 });
 
-test('Stop during the send that uses up the Credit still ends Play', async (t) => {
-  const { session, board } = rig(t, 0); // the DAC never drains, so the Credit stays at one buffer
-  await session.hello();
-  const ac = new AbortController();
-  // Abort while the last PCM frame the Credit allows is on the wire
-  const write = session.t.write.bind(session.t);
-  let pcmFrames = 0;
-  session.t.write = async (b) => { if (b[1] === 0x04 && ++pcmFrames === (CAP * 2) / 1024) ac.abort(); return write(b); };
-  const run = session.play(buildSpz(song()), ac.signal);
-  // A hang here is the bug: the loop waits on a signal that was aborted before it listened
-  const outcome = await Promise.race([run.then(() => 'done', (e) => e.name), new Promise((r) => setTimeout(() => r('hang'), 1500))]);
-  assert.equal(outcome, 'AbortError');
-  await session.stop();
-});
-
-test('liveness: a quiet App sends HELLO and the Board ảo stays in Ready', async (t) => {
-  const { session, board } = rig(t, 0, FAST);
-  // Count the HELLOs that reach the Board
-  let hellos = 0;
-  const receive = board.receive.bind(board);
-  board.receive = (b) => { if (b[1] === 0x01) hellos++; receive(b); };
-  let lost = false;
-  session.onLost = () => { lost = true; };
-  assert.equal(board.scene, 'begin');
-  await session.hello();
-  assert.equal(board.scene, 'ready');
-  // Twice the silence window with no Play: only the liveness HELLOs keep the Link up
-  await new Promise((r) => setTimeout(r, 2 * FAST.silentMs));
-  assert.ok(hellos >= 4, `only ${hellos} HELLOs`);
-  assert.equal(board.scene, 'ready');
-  assert.equal(lost, false);
-});
-
-test('liveness: a silent Board makes the App report the Link lost', async (t) => {
-  const { session, board } = rig(t, 0, FAST);
-  await session.hello();
-  let lostAt = 0;
-  session.onLost = () => { lostAt = performance.now(); };
-  // The Board stops talking
-  const t0 = performance.now();
-  board.onBytes = null;
-  assert.ok(await until(() => lostAt > 0, 1000), 'onLost never fired');
-  assert.ok(lostAt - t0 >= FAST.silentMs - 20, `fired after only ${Math.round(lostAt - t0)} ms`);
+test('liveness: HELLOs keep a quiet Link up, and a silent Board is reported lost', async (t) => {
+  {
+    // Liveness: a quiet App sends HELLO and the Board ảo stays in Ready
+    const { session, board } = rig(t, 0, FAST);
+    // Count the HELLOs that reach the Board
+    let hellos = 0;
+    const receive = board.receive.bind(board);
+    board.receive = (b) => { if (b[1] === 0x01) hellos++; receive(b); };
+    let lost = false;
+    session.onLost = () => { lost = true; };
+    assert.equal(board.scene, 'begin');
+    await session.hello();
+    assert.equal(board.scene, 'ready');
+    // Twice the silence window with no Play: only the liveness HELLOs keep the Link up
+    await new Promise((r) => setTimeout(r, 2 * FAST.silentMs));
+    assert.ok(hellos >= 4, `only ${hellos} HELLOs`);
+    assert.equal(board.scene, 'ready');
+    assert.equal(lost, false);
+  }
+  {
+    // Liveness: a silent Board makes the App report the Link lost
+    const { session, board } = rig(t, 0, FAST);
+    await session.hello();
+    let lostAt = 0;
+    session.onLost = () => { lostAt = performance.now(); };
+    // The Board stops talking
+    const t0 = performance.now();
+    board.onBytes = null;
+    assert.ok(await until(() => lostAt > 0, 1000), 'onLost never fired');
+    assert.ok(lostAt - t0 >= FAST.silentMs - 20, `fired after only ${Math.round(lostAt - t0)} ms`);
+  }
 });
 
 test('liveness: a silent App sends a loading Board ảo back to Begin, stream dropped', async (t) => {
@@ -165,34 +156,6 @@ test('liveness: a silent App sends a loading Board ảo back to Begin, stream dr
   assert.equal(board.total, 0);
   // The App still hears STATUS: an idle Board under its Play ends the Play, no abort needed
   assert.equal(await run, 'BOARD_RESTART');
-});
-
-test('a Board that restarts mid-Play ends Play as BOARD_RESTART, and one HELLO brings it back', async (t) => {
-  const { session, board } = rig(t, 0); // never drains: the Board stays loading until it restarts
-  await session.hello();
-  const run = session.play(buildSpz(song()), new AbortController().signal).catch((e) => e.code ?? e.name);
-  assert.ok(await until(() => board.state === STATE.LOADING && board.received > 0, 1000));
-  // What RESET does to the Board ảo: song gone, silent DAC, Begin until a HELLO
-  board.dac.arm(0);
-  Object.assign(board, { state: STATE.IDLE, total: 0, received: 0, scene: 'begin' });
-  assert.equal(await run, 'BOARD_RESTART');
-  // The App says HELLO at once instead of waiting for liveness, and the Board is Ready again
-  await session.rehello();
-  assert.equal(board.scene, 'ready');
-});
-
-test('an IDLE STATUS still in flight when START leaves is not a restart', async (t) => {
-  const { session, board, heard } = rig(t, 2048);
-  await session.hello();
-  // The Board sends one more IDLE STATUS just before it handles START, as the wire may deliver it
-  const handle = board.handle.bind(board);
-  let stale = 0;
-  board.handle = (type, p) => { if (type === MSG.START) { board.tick(); stale++; } handle(type, p); };
-  const s = song();
-  const fin = await session.play(buildSpz(s), new AbortController().signal);
-  assert.equal(stale, 1);
-  assert.equal(fin.state, STATE.DONE);
-  assert.equal(heard.length, s.pcm.length);
 });
 
 test('liveness: a silent App lets a playing Board ảo play out its buffer, then Begin', async (t) => {
@@ -246,17 +209,35 @@ test('When sound starts: the stall rule cannot end Play during the wait before s
   assert.ok(span > 2 * STALL_MS, `the wait lasted only ${Math.round(span)} ms`);
 });
 
-test('Stop aborts Play and leaves the Board idle', async (t) => {
-  const { session, board } = rig(t, 64);
-  await session.hello();
-  const ac = new AbortController();
-  const run = session.play(buildSpz(song()), ac.signal);
-  await new Promise((r) => setTimeout(r, 40));
-  ac.abort();
-  await session.stop();
-  await assert.rejects(run, { name: 'AbortError' });
-  await new Promise((r) => setTimeout(r, 10));
-  assert.equal(board.state, STATE.IDLE);
+test('Stop ends Play, even while the last Credit is being used', async (t) => {
+  {
+    // Stop during the send that uses up the Credit still ends Play
+    const { session, board } = rig(t, 0); // the DAC never drains, so the Credit stays at one buffer
+    await session.hello();
+    const ac = new AbortController();
+    // Abort while the last PCM frame the Credit allows is on the wire
+    const write = session.t.write.bind(session.t);
+    let pcmFrames = 0;
+    session.t.write = async (b) => { if (b[1] === 0x04 && ++pcmFrames === (CAP * 2) / 1024) ac.abort(); return write(b); };
+    const run = session.play(buildSpz(song()), ac.signal);
+    // A hang here is the bug: the loop waits on a signal that was aborted before it listened
+    const outcome = await Promise.race([run.then(() => 'done', (e) => e.name), new Promise((r) => setTimeout(() => r('hang'), 1500))]);
+    assert.equal(outcome, 'AbortError');
+    await session.stop();
+  }
+  {
+    // Stop aborts Play and leaves the Board idle
+    const { session, board } = rig(t, 64);
+    await session.hello();
+    const ac = new AbortController();
+    const run = session.play(buildSpz(song()), ac.signal);
+    await new Promise((r) => setTimeout(r, 40));
+    ac.abort();
+    await session.stop();
+    await assert.rejects(run, { name: 'AbortError' });
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(board.state, STATE.IDLE);
+  }
 });
 
 test('Connect clears a song left behind by a page that closed or reloaded mid-Play', async (t) => {
@@ -348,34 +329,68 @@ async function sendAll(board, bytes) {
   assert.ok(await until(() => board.pcm >= bytes, 1000), 'PCM not all sent');
 }
 
-test('an IDLE still in flight after START, seen by the Credit wait, is not a restart', async (t) => {
-  const { session, board } = scripted(t);
-  await session.hello();
-  const run = session.play(shortSpz(), new AbortController().signal).then((s) => s.state, (e) => e.code ?? e.name);
-  await answerStop(board);
-  assert.ok(await until(() => board.started, 1000));
-  // The App now waits for Credit: a late IDLE from before START reaches that wait
-  await tick(5);
-  board.status({ state: STATE.IDLE });
-  await tick();
-  board.status({ state: STATE.LOADING, credit: 4000 });
-  assert.ok(await until(() => board.pcm >= 4000, 1000));
-  board.status({ state: STATE.PLAYING, credit: 4000, playPos: 1000, buffered: 2000 });
-  board.status({ state: STATE.DONE, credit: 4000, playPos: 2000 });
-  assert.equal(await run, STATE.DONE);
+test('a late IDLE around START is not a restart', async (t) => {
+  {
+    // An IDLE STATUS still in flight when START leaves is not a restart
+    const { session, board, heard } = rig(t, 2048);
+    await session.hello();
+    // The Board sends one more IDLE STATUS just before it handles START, as the wire may deliver it
+    const handle = board.handle.bind(board);
+    let stale = 0;
+    board.handle = (type, p) => { if (type === MSG.START) { board.tick(); stale++; } handle(type, p); };
+    const s = song();
+    const fin = await session.play(buildSpz(s), new AbortController().signal);
+    assert.equal(stale, 1);
+    assert.equal(fin.state, STATE.DONE);
+    assert.equal(heard.length, s.pcm.length);
+  }
+  {
+    // An IDLE still in flight after START, seen by the Credit wait, is not a restart
+    const { session, board } = scripted(t);
+    await session.hello();
+    const run = session.play(shortSpz(), new AbortController().signal).then((s) => s.state, (e) => e.code ?? e.name);
+    await answerStop(board);
+    assert.ok(await until(() => board.started, 1000));
+    // The App now waits for Credit: a late IDLE from before START reaches that wait
+    await tick(5);
+    board.status({ state: STATE.IDLE });
+    await tick();
+    board.status({ state: STATE.LOADING, credit: 4000 });
+    assert.ok(await until(() => board.pcm >= 4000, 1000));
+    board.status({ state: STATE.PLAYING, credit: 4000, playPos: 1000, buffered: 2000 });
+    board.status({ state: STATE.DONE, credit: 4000, playPos: 2000 });
+    assert.equal(await run, STATE.DONE);
+  }
 });
 
-test('a Board that goes idle after the last PCM ends Play as BOARD_RESTART', async (t) => {
-  const { session, board } = scripted(t);
-  await session.hello();
-  const run = session.play(shortSpz(), new AbortController().signal).then((s) => s.state, (e) => e.code ?? e.name);
-  await sendAll(board, 4000);
-  // Everything is sent; the App waits for done when the Board restarts
-  await tick();
-  board.status({ state: STATE.PLAYING, credit: 4000, playPos: 500, buffered: 3000 });
-  await tick();
-  board.status({ state: STATE.IDLE });
-  assert.equal(await run, 'BOARD_RESTART');
+test('a Board that restarts ends Play as BOARD_RESTART, before or after the last PCM', async (t) => {
+  {
+    // A Board that restarts mid-Play ends Play as BOARD_RESTART, and one HELLO brings it back
+    const { session, board } = rig(t, 0); // never drains: the Board stays loading until it restarts
+    await session.hello();
+    const run = session.play(buildSpz(song()), new AbortController().signal).catch((e) => e.code ?? e.name);
+    assert.ok(await until(() => board.state === STATE.LOADING && board.received > 0, 1000));
+    // What RESET does to the Board ảo: song gone, silent DAC, Begin until a HELLO
+    board.dac.arm(0);
+    Object.assign(board, { state: STATE.IDLE, total: 0, received: 0, scene: 'begin' });
+    assert.equal(await run, 'BOARD_RESTART');
+    // The App says HELLO at once instead of waiting for liveness, and the Board is Ready again
+    await session.rehello();
+    assert.equal(board.scene, 'ready');
+  }
+  {
+    // A Board that goes idle after the last PCM ends Play as BOARD_RESTART
+    const { session, board } = scripted(t);
+    await session.hello();
+    const run = session.play(shortSpz(), new AbortController().signal).then((s) => s.state, (e) => e.code ?? e.name);
+    await sendAll(board, 4000);
+    // Everything is sent; the App waits for done when the Board restarts
+    await tick();
+    board.status({ state: STATE.PLAYING, credit: 4000, playPos: 500, buffered: 3000 });
+    await tick();
+    board.status({ state: STATE.IDLE });
+    assert.equal(await run, 'BOARD_RESTART');
+  }
 });
 
 test('a pause with an empty buffer does not end Play, however long it lasts', async (t) => {
