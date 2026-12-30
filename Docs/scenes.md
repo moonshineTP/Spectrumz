@@ -1,7 +1,7 @@
 ---
 title: Scenes and Theme
 updated: 30-12-2026
-status: approved by the user on 29-12-2026 ("duyệt nhé"); written by the board session with the Frontend session and the host
+status: approved by the user on 29-12-2026 ("duyệt nhé")
 tags: [spectrumz, ui, ux, theme, scenes]
 ---
 
@@ -12,14 +12,14 @@ The Board's LCD and the App walk the same five **Scenes**. Each of the first thr
 | # | Scene | VN | Board LCD shows | App task that leaves it |
 |---|---|---|---|---|
 | 1 | **Begin** | Chờ | Dam Dam seen from behind, small and dozing: the body is still and only the head nods; Holly "z"s stream up from its head, grow, and land as the "z" of the wordmark | **Kết nối** (Connect) |
-| 2 | **Ready** | Sẵn sàng | same layout; only the face and neck turn to the front, so the cat looks over its shoulder; "● Đã kết nối" | **Chọn bài** (Convert), then **Nạp Spectrumz** (Play) |
+| 2 | **Ready** | Sẵn sàng | same layout; only the face and neck turn to the front, so the cat looks over its shoulder; "● Đã kết nối" | **Chọn bài** (Convert), then **Phát** (Play) |
 | 3 | **Hole** | Hố | the screen spirals into a black hole that becomes a loading ring; it lasts at least 3 s, longer if the Playout buffer needs it | none: the Board leaves it at max(START + 3 s, buffer full or stream ended) |
 | 4 | **Dance** | Nhảy | the hole opens like an iris onto Dam Dam dancing; notes rise from a glow line on the footer and fade | **Dừng** (Stop), or the song ends |
 | 5 | **Outro** | Hết bài | Dam Dam turns its back and sleeps on the stage, then a short Hole leads back to Ready | none: it lasts 3.6 s |
 
-User decisions of 29-12-2026 (verbatim, relayed by the Frontend session): "cho nó quay ngược người ngả lưng lên screen, nhảy kiểu du dương ấy, cho nó bí hiểm"; "kích thước nhỏ lại xíu, để title nằm xuống dưới tầm tỉ lệ vàng 1:1.61"; "cứ để chữ z to dần lên đến chữ z ở Spectrumz"; on Ready "chỉ quay mặt và cổ lại nhé, xong đến cảnh vòng xoáy và cho chờ nạp tầm 3 giây bắt buộc và đệm thêm nếu cần".
+User decisions of 29-12-2026 (verbatim): "cho nó quay ngược người ngả lưng lên screen, nhảy kiểu du dương ấy, cho nó bí hiểm"; "kích thước nhỏ lại xíu, để title nằm xuống dưới tầm tỉ lệ vàng 1:1.61"; "cứ để chữ z to dần lên đến chữ z ở Spectrumz"; on Ready "chỉ quay mặt và cổ lại nhé, xong đến cảnh vòng xoáy và cho chờ nạp tầm 3 giây bắt buộc và đệm thêm nếu cần".
 
-Second round, the same day (verbatim, relayed by the simulator session), which replaces the layout and motion of the first: the title is in the upper part, "thế thì chữ z sẽ đi một đoạn ngắn và liền mạch hơn"; "2-3 chữ z hiện lên liên tục"; "cảnh mèo ngủ không nên lắc thân. Chỉ gật gù đầu lên xuống nhẹ nhàng"; in Dance "những nốt nhạc trồi lên từ một đường gradient ở trên cái hộp đếm nhịp", "cái đường gradient chỉ nên dài ngang cái hộp thôi"; and finally "chốt. Spectrumz chia màn hình thành 1 phần nửa trên và 4 phần nửa dưới".
+Second round, the same day (verbatim), which replaces the layout and motion of the first: the title is in the upper part, "thế thì chữ z sẽ đi một đoạn ngắn và liền mạch hơn"; "2-3 chữ z hiện lên liên tục"; "cảnh mèo ngủ không nên lắc thân. Chỉ gật gù đầu lên xuống nhẹ nhàng"; in Dance "những nốt nhạc trồi lên từ một đường gradient ở trên cái hộp đếm nhịp", "cái đường gradient chỉ nên dài ngang cái hộp thôi"; and finally "chốt. Spectrumz chia màn hình thành 1 phần nửa trên và 4 phần nửa dưới".
 
 ### End of a song
 
@@ -68,30 +68,30 @@ Rules, from measured WCAG 2 contrast on Espresso: Snow 15.0, Sand 8.3, Holly 5.7
 - The cat never stands on Mocha: there the tabby shade drops to 1.99:1 and the stripe to 1.19:1. On Espresso every cat tone keeps the contrast it had on navy (outline 1.09, tabby shade 2.52, tabby 4.08).
 - The cat's tones stay in Palette slots 16–29 as now. Slots 8–11 are Snow and 12–15 Holly, each mixed with Espresso at 80, 60, 40 and 20 %, for the fading notes and the glow; no UI slot is left free.
 
-## Use cases
+## App tasks
 
 ```mermaid
 flowchart LR
   U((User))
-  U --> C[UC1 Kết nối Board]
-  U --> V[UC2 Chọn bài: Convert]
-  U --> P[UC3 Nạp Spectrumz: Play]
-  U --> S[UC4 Dừng]
+  U --> C[Kết nối Board]
+  U --> V[Chọn bài: Convert]
+  U --> P[Phát: nạp bài]
+  U --> S[Dừng]
   C -. Board: Begin to Ready .-> B1[(Board)]
   P -. Board: Ready to Hole to Dance .-> B1
   S -. Board: Dance to Ready .-> B1
-  X[UC5 Link lost] -. Board: any to Begin .-> B1
+  X[Link lost] -. Board: any to Begin .-> B1
 ```
 
-| UC | Trigger | Main flow | Ends in |
+| Task | Trigger | Main flow | Ends in |
 |---|---|---|---|
-| UC1 Kết nối | user presses **Kết nối Board** | Chrome picks the port, HELLO, HELLO_ACK | both sides in **Ready** |
-| UC2 Chọn bài | user drops an audio file | decode, Beat map, Meter; the App previews the dance on its LCD mirror | Spectrumz file held by the App; Board stays in **Ready** |
-| UC3 Nạp | user presses **Nạp Spectrumz** | START, BEATS, PCM within Credit | **Hole** for at least 3 s and until the Playout buffer is full, then **Dance** |
-| UC4 Dừng | user presses **Dừng**, or the song ends | STOP, or Board state done | **Ready** |
-| UC5 Link lost | cable pulled, tab closed | no frame for 3 s (a playing Board first plays out its buffer) | Board in **Begin**; App shows **Begin** with "mất kết nối Board" |
+| Kết nối | user presses **Kết nối Board** | Chrome picks the port, HELLO, HELLO_ACK | both sides in **Ready** |
+| Chọn bài | user drops an audio file | decode, Beat map, Meter; the App previews the dance on its LCD mirror | Spectrumz file held by the App; Board stays in **Ready** |
+| Phát | user presses **Phát** | START, BEATS, PCM within Credit | **Hole** for at least 3 s and until the Playout buffer is full, then **Dance** |
+| Dừng | user presses **Dừng**, or the song ends | STOP, or Board state done | **Ready** |
+| Link lost | cable pulled, tab closed | no frame for 3 s (a playing Board first plays out its buffer) | Board in **Begin**; App shows **Begin** with "mất kết nối Board" |
 
-Each scene keeps exactly one task. "Dùng Board ảo" is also a Connect: the in-page Board answers HELLO_ACK, so it lands in Ready too, and it is the offline path. A converted song survives a fall back to Begin, so after reconnecting the user can Nạp again without converting twice. The App's scene machine mirrors the Board's 1:1: HELLO_ACK → Ready, Nạp → Hole, STATUS state 2 → Dance, STOP → Ready, Link lost → Begin. Only "done" differs: the App adds the walk back of "End of a song" before Ready.
+Each scene keeps exactly one task. "Dùng Board ảo" is also a Connect: the in-page Board answers HELLO_ACK, so it lands in Ready too, and it is the offline path. A converted song survives a fall back to Begin, so after reconnecting the user can press Phát again without converting twice. The App's scene machine mirrors the Board's 1:1: HELLO_ACK → Ready, Phát → Hole, STATUS state 2 → Dance, STOP → Ready, Link lost → Begin. Only "done" differs: the App adds the walk back of "End of a song" before Ready.
 
 ## Sequence
 
@@ -106,7 +106,7 @@ sequenceDiagram
   B-->>A: HELLO_ACK
   Note over A,B: App Ready / Board Ready
   U->>A: drop audio (Convert)
-  U->>A: Nạp Spectrumz
+  U->>A: Phát
   A->>B: START, BEATS
   Note over B: Hole: spiral in, 600 ms
   loop until the buffer is full and 3 s have passed
@@ -139,7 +139,7 @@ stateDiagram-v2
   Outro --> Begin: link silent 3 s
 ```
 
-Liveness (docs/protocol.md, 10ff629): the App sends HELLO after 1 s without any frame, so the Link never goes quiet, even during the 2 s drain after the last PCM. HELLO moves the Board only from Begin to Ready. The App falls back to Begin, with "mất kết nối Board", after 3 s without HELLO_ACK or STATUS.
+Liveness (Docs/protocol.md): the App sends HELLO after 1 s without any frame, so the Link never goes quiet, even during the 2 s drain after the last PCM. HELLO moves the Board only from Begin to Ready. The App falls back to Begin, with "mất kết nối Board", after 3 s without HELLO_ACK or STATUS.
 
 ## Board LCD layout (240 × 320)
 
@@ -228,7 +228,7 @@ Both act in Dance only; the other Scenes ignore them. The rules live in `Src/cor
 | Tilt (F8) | turn rates below 2°/s are noise; the rest add up to an angle, held within ±30° and leaking back with a time constant of 3 s | the neck moves by 90 % of 72 × tan(angle), 37 px on the LCD at 30°; the feet, shadow and notes stay. The head always keeps 2 px to the edge of the screen |
 | Tilt past 20° | on at 20°, off at 15° | the startled face, `ART_HEAD_PANIC` |
 
-The pause here is the rule of the screen and of the kit demo, which has no Link. How a Board tells the App that it is paused (Board state 4 in STATUS) belongs to the Link protocol (`docs/protocol.md`); the Virtual Board does it.
+The pause here is the rule of the screen and of the kit demo, which has no Link. How a Board tells the App that it is paused (Board state 4 in STATUS) belongs to the Link protocol (`Docs/protocol.md`); the Virtual Board does it.
 
 The kit has no gravity sensor, so a kit held tilted lets Dam Dam stand up again, and turning it back then leans the cat the **other** way: the angle that leaked away is missing. After a turn of 30° in 1/3 s, held for a time *t* and turned back as fast, the upright kit shows −28° · (1 − e^(−(t + 0.33 s) / 3 s)):
 
@@ -256,13 +256,13 @@ HOLE_MIN_MS = 3000 (user: "chờ nạp tầm 3 giây bắt buộc và đệm th�
 1. The release starts at max(START + HOLE_MIN_MS, STATUS state 2).
 2. Dance is drawn under the iris from the first release frame, so the cat already dances while the iris opens.
 
-Ruled (fef1594, docs/protocol.md "When sound starts"): the Board sounds at max(buffer full or song fully arrived, START + 3 s). The 3 s are 66,150 silent DAC samples, so the wait is sample-exact; during it the Board reports state loading with Play position 0. State 2 and the release coincide, the music starts as the iris opens, and no protocol message changes, because Credit simply stops while the buffer is full. HOLE_MIN_MS = 3000 lives in Src/core/scene.h with the other scene constants.
+Ruled (Docs/protocol.md "When sound starts"): the Board sounds at max(buffer full or song fully arrived, START + 3 s). The 3 s are 66,150 silent DAC samples, so the wait is sample-exact; during it the Board reports state loading with Play position 0. State 2 and the release coincide, the music starts as the iris opens, and no protocol message changes, because Credit simply stops while the buffer is full. HOLE_MIN_MS = 3000 lives in Src/core/scene.h with the other scene constants.
 
 **Dừng** stays visible in Hole and cancels the load (Hole → Ready).
 
 Cost on the Board: the L8 prototype warps every pixel through polar tables (radius 76.8 KB + angle 153.6 KB in SDRAM, built once at boot), a full 240 × 320 remap per spiral frame. In the TouchGFX build, measure the spiral's frame time on the first flash. If it misses a frame, pre-render the spiral as N frames, or warp at half resolution.
 
-Shared constants: times and ratios, not pixels, live as `#define`s in `Src/core/scene.h` (simulator session), next to the pure `scene_pose(scene, t_ms)` that returns the rig and the flying "z"; every port draws from it. `App/tests/gen_vectors.c` prints them as a "consts" line, plus a "palette" line that prints `show_palette`, and `parity.test.mjs` asserts the App's tables match. That second line matters now: the frame hash covers Palette indices only, so an RGB change would otherwise slip past CI. The App scales radii by its stage: ring radius = 48/240 of the stage width.
+Shared constants: times and ratios, not pixels, live as `#define`s in `Src/core/scene.h`, next to the pure `scene_pose(scene, t_ms)` that returns the rig and the flying "z"; every port draws from it. `App/tests/gen_vectors.c` prints them as a "consts" line, plus a "palette" line that prints `show_palette`, and `parity.test.mjs` asserts the App's tables match. That second line matters now: the frame hash covers Palette indices only, so an RGB change would otherwise slip past CI. The App scales radii by its stage: ring radius = 48/240 of the stage width.
 
 ## App side
 
