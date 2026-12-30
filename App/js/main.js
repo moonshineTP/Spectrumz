@@ -9,7 +9,7 @@
 import { decodeMono, toS16, detectTempo, beatGrid, bassAccents, tempoOfMarks } from './convert.js';
 import { refuseReference, truthUrls, parseBeats, fMeasure, F_TARGET, TOLERANCE_S } from './check.js';
 import { estimateMeter } from './meter.js';
-import { SAMPLE_RATE, buildSpz, parseSpz, toWav, beatsText } from './spz.js';
+import { SAMPLE_RATE, HEADER_BYTES, buildSpz, parseSpz, toWav, beatsText } from './spz.js';
 import { STATE, songStill } from './link.js';
 import { SerialTransport, MockTransport } from './transport.js';
 import { MockBoard, WorkletDac, MOCK_CAP } from './board-mock.js';
@@ -227,7 +227,7 @@ function currentSpz() {
 function showMeter() {
   const s = app.song;
   const dur = s.pcm.length / s.sampleRate;
-  const bytes = 24 + 4 * s.marks.length + 2 * s.pcm.length; // header, marks, PCM
+  const bytes = HEADER_BYTES + 4 * s.marks.length + 2 * s.pcm.length; // header, marks, PCM
   $('facts').textContent = `${clock(dur)} · ${s.tempo.toFixed(1)} BPM · ${num(s.marks.length - 1)} Beat mark · ${size(bytes)}`;
   $('dbVal').textContent = s.meter ? `${s.firstDownbeat + 1}/${s.meter}` : '–';
   const auto = s.auto.meter ? `ước lượng: ${METER_LABEL[s.auto.meter] ?? s.auto.meter}, Downbeat ${s.auto.firstDownbeat + 1}` : 'ước lượng: không rõ Meter';
