@@ -1,4 +1,4 @@
-"""@brief Size ratchet: fail when a ref is bigger than its base in owned files, SLOC or tests.
+"""@brief Size ratchet: fail when a ref is bigger than its base in owned files, firmware SLOC or tests.
 
 Usage: python .github/budget.py <base-ref> <head-ref>
 """
@@ -7,7 +7,10 @@ import subprocess
 import sys
 
 # Gate targets of JDK-02, JDK-03 and JDK-06 (user, 30-12-2026): the goal, never enforced here
-TARGET = {"files": 60, "sloc": 6300, "tests": 126}
+TARGET = {"files": 60, "fw_sloc": 2600, "tests": 126}
+# JDK-03 is about what build.py puts on the kit (user, 30-12-2026): the App may grow.
+# core/player.c serves the PC preview only, and build.py leaves it out.
+FIRMWARE = re.compile(r"^Src/(core/(?!player\.)|port/metronome/|port/board/).*\.(c|h|cpp|hpp)$")
 BRANCH_TARGET = 10  # JDK-07
 CODE = (".c", ".h", ".cpp", ".hpp", ".js", ".mjs", ".py", ".html", ".css", ".sh")
 # Written by ST or by the IDE, never by the team
@@ -60,8 +63,8 @@ def sloc(path, text):
 
 
 def measure(ref):
-    """@brief Return the three gate numbers of one ref, plus the SLOC of its tests."""
-    total = {"files": 0, "sloc": 0, "tests": 0, "test_sloc": 0}
+    """@brief Return the three gate numbers of one ref, plus all SLOC and the SLOC of its tests."""
+    total = {"files": 0, "fw_sloc": 0, "tests": 0, "test_sloc": 0, "all_sloc": 0}
     for path, text in blobs(ref):
         if is_test(path):
             total["tests"] += len(re.findall(r"^\s*(?:test|it)\(|^static void test_\w+\(", text, flags=re.M))
@@ -69,7 +72,8 @@ def measure(ref):
             continue
         lines = sloc(path, owned(path, text))
         total["files"] += lines > 0
-        total["sloc"] += lines
+        total["all_sloc"] += lines
+        total["fw_sloc"] += lines if FIRMWARE.search(path) else 0
     return total
 
 
@@ -80,7 +84,8 @@ def main(base, head):
         mark = "GREW" if new[key] > old[key] else "ok"
         print(f"{key:9} base={old[key]:6} head={new[key]:6} target={TARGET[key]:6} {mark}")
     # Merging test functions lowers "tests" without removing a line, so the lines show beside it
-    print(f"{'test_sloc':9} base={old['test_sloc']:6} head={new['test_sloc']:6} info only")
+    for key in ("test_sloc", "all_sloc"):
+        print(f"{key:9} base={old[key]:6} head={new[key]:6} info only")
     heads = git("for-each-ref", "--format=%(refname)", "refs/remotes/origin").split()
     count = sum(1 for h in heads if not h.endswith(b"/HEAD"))
     print(f"{'branches':9} now={count:7} target={BRANCH_TARGET:6} info only")
