@@ -124,6 +124,6 @@ The words are, in order: `magic`; for each song `bpm, dances, ms, flips, missed,
 | `scene_draw.{h,c}` | the L8 drawing of the five Scenes |
 | `stage.h` | what the screen has to show now, whoever decides it |
 | `stage_demo.c`, `stage_live.c` | the two that decide: this script, or the App over the Link |
-| `uc1.{h,c}` | LCD bring-up, one step of the main loop, `demo_stats` |
+| `uc1.{h,c}` | LCD bring-up, one step of the screen task, `demo_stats` |
 | `gen_text.py`, `text_vi.h` | the Vietnamese lines as bitmaps, since BSP fonts are ASCII only |
 | `test_demo.c` | the PC test |

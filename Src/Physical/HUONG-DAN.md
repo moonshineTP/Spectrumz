@@ -122,4 +122,4 @@ Mở sẵn các file này trong CubeIDE. Mỗi câu dưới đây ứng với m�
 | Âm thanh phát đều nhờ đâu? | TIM7 gõ nhịp 22,048 Hz cho DAC, DMA đưa mẫu. Phát xong nửa nào thì nạp lại nửa đó | `refill()` trong `audio_out.c` |
 | Vì sao hình khớp tiếng? | Vị trí phát đọc từ bộ đếm DMA, nên hình đi theo mẫu đang ra loa | `audio_out_played()` trong `audio_out.c` |
 | Vì sao cần ampli và tụ? | DAC chỉ kéo được tải từ 5 kΩ, loa 8 Ω thì không. Tụ chặn mức 1.46 V một chiều | Bảng dây ở bước 3 |
-| Có dùng FreeRTOS không? | Chương trình chính không dùng. Âm thanh và UART chạy trong ngắt, vẽ hình chạy ở vòng lặp chính | `main.c`, mục mức ngắt trong [README của board](../port/board/README.md) |
+| Dùng FreeRTOS ở đâu? | Ba task: `report` gửi trạng thái, `input` đọc nút và con quay, `screen` vẽ. Vẽ lâu nhất nên ưu tiên thấp nhất. Âm thanh và UART vẫn ở trong ngắt | `StartScreen()`, `StartReport()`, `StartInput()` trong `freertos.c` |

@@ -1,7 +1,7 @@
 ---
 title: Board project for CubeMX and CubeIDE
 updated: 30-12-2026
-tags: [board, cubemx, cubeide, hal]
+tags: [board, cubemx, cubeide, hal, freertos]
 ---
 
 # Board project for CubeMX and CubeIDE
@@ -38,11 +38,28 @@ flowchart LR
 | `Src/core/board.{h,c}` | the Board's half of [the protocol](../../../Docs/protocol.md), in plain C, so the PC tests run it too |
 | `Core/Src/link_uart.c` | USART1 with DMA both ways |
 | `Core/Src/audio_out.c` | the DAC, paced by TIM7; `audio_out_volume` sets the level |
-| `Core/Src/board_port.c` | joins the three, and reports to the App from SysTick |
+| `Core/Src/board_port.c` | joins the three, and reports to the App |
+| `Core/Src/freertos.c` | the three tasks and the queue, created by CubeMX |
 
-- **Interrupt levels** follow the deadlines: sound 11, Link 12, SysTick 14, button and gyroscope 15. A drawing takes up to 34 ms and runs below them all, in the main loop.
+- **Interrupts** carry what cannot wait: the DAC's DMA on level 11, the Link on 12. Neither calls the kernel, so no task can delay them for longer than one of its short critical sections.
 - **Line errors do not stop reception.** By default the HAL aborts the DMA on a single noisy bit and loses all it held. We turn that interrupt off, so only the frame that was hit is dropped, by its CRC.
 - **Level.** The kit's 5V pin gives 100 mA, so the DAC moves by 96 codes at most around its middle, 1.46 V. At power-up it takes 1.4 s to get there, so that the speaker does not pop.
+
+## Tasks
+
+FreeRTOS 10.3.1 through CMSIS-RTOS V2, as the slides use it (ch.6 p18–36). Each task is a loop in `freertos.c` that calls one function and then sleeps.
+
+| Task | Priority | Each turn | Sleeps | Stack used, in Renode |
+|---|---|---|---|---|
+| `report` | High | `board_port_tick_1ms()`: STATUS to the App, restart of the DAC after an underrun | `osDelay(1)` | 112 of 1,024 B |
+| `input` | AboveNormal | `io_tick_1ms()`: debounces USER, reads the gyroscope every tenth time | `osDelayUntil()` | 384 of 1,024 B |
+| `screen` | Normal | `uc1_step()`: draws a frame if one is due | `osDelay(1)` | 708 of 2,048 B |
+
+- `screen` stands lowest because one drawing takes up to 34 ms. The kernel cuts into it whenever one of the other two is due.
+- A press of USER goes from `input` to `screen` through the queue `presses`, so none is lost while a frame is drawn.
+- `osDelayUntil()` waits for a given tick. The tilt is a sum of turn rates, 100 a second, and one late reading must not shift all that follow.
+- The Board's state is shared with interrupts, and an interrupt cannot wait for a mutex: `board_port.c` turns interrupts off for a few microseconds instead.
+- The heap has 10 KB, of which 5.6 KB stay free. A stack that overflows, or a heap that is too small, stops the kit with the red LED on.
 
 ## What `board.ioc` holds
 
@@ -51,22 +68,30 @@ flowchart LR
 | Clock | HSE 8 MHz, PLL to 180 MHz; APB1 45, APB2 90; LTDC 6 MHz | everything |
 | USART1 | PA9/PA10, 921,600 baud 8N1; RX `DMA2 Stream2` circular, TX `DMA2 Stream7`; level 12 | `link_uart.c` |
 | DAC channel 2 | PA5, triggered by TIM7 at 22,048 Hz, `DMA1 Stream6` circular; level 11 | the sound |
-| TIM3 | 100 Hz interrupt; level 15 | gyroscope, `io.c` |
+| FREERTOS | CMSIS_V2; tasks `screen`, `report`, `input`; queue `presses`; heap 10,240 B; hooks for idle, stack overflow and failed malloc | `freertos.c` |
 | EXTI0 | PA0, rising edge; level 15 | USER button, `io.c` |
-| SysTick | 1 ms; level 14 | time, Link reports |
+| TIM6 | 1 ms; level 14 | the HAL's time, because the kernel takes SysTick (ch.6 p21); it shares its interrupt with the DAC's underrun |
 | LTDC, FMC, DMA2D, SPI5, I2C3 | pins and HAL modules only | ST's BSP, which starts them itself |
 
 The last row has **Do Not Generate Function Call** ticked (Project Manager > Advanced Settings), because `BSP_LCD_Init()` and `BSP_GYRO_Init()` already do that work. PD6 and PC10 show orange in CubeMX: they are B2 and R2 of the 18-bit panel, which the RGB565 mode leaves out.
 
 ## Change the settings
 
-Edit `board.ioc`, save, then press **GENERATE CODE**. CubeMX rewrites `Core/` and keeps only what stands between `USER CODE BEGIN` and `USER CODE END`, so our lines in `main.c` and `stm32f4xx_it.c` live there. Files that CubeMX does not know, such as `link_uart.c`, stay as they are.
+Edit `board.ioc`, save, then press **GENERATE CODE**. CubeMX rewrites `Core/` and keeps only what stands between `USER CODE BEGIN` and `USER CODE END`, so our lines in `main.c`, `freertos.c` and `stm32f4xx_it.c` live there. Files that CubeMX does not know, such as `link_uart.c`, stay as they are.
 
 - Save open work first: one generation took 4 to 5 minutes on our machine, most of it in the CubeIDE project update.
 - Keep FMC's **Write recovery time** at 3 or more. With 2, CubeMX calls the FMC not ready and stops.
 - CubeIDE 2.x opens an `.ioc` in the separate STM32CubeMX application, unlike the slides' older version.
 
-## Checked on 30-12-2026
+## Checked on 30-12-2026, with FreeRTOS
+
+- Clean build in CubeIDE 2.2.0: 0 errors, 0 warnings.
+- Renode, scenarios K1 to K8 of `Sim/tools/run_uc1.py`: all pass, no Flip missed. The gyroscope is read 100.0 times a second.
+- Memory, in Renode after 18 s with tilts and presses: the table above; the main stack, which only interrupts use once the kernel runs, reached 328 B of 3.2 KB.
+
+Not yet on the kit: this build has run in Renode only, which has no model of the DAC. The sound and the Link need the kit.
+
+## Checked on 30-12-2026, before FreeRTOS
 
 - Clean build in CubeIDE 2.2.0: 0 errors, 0 warnings.
 - Regenerating over our code left `USER CODE`, `.cproject` and `.project` intact, and the result built again.

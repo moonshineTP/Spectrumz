@@ -9,7 +9,7 @@
  * Three contexts use one board_t. Each may interrupt the ones below it:
  *   1. audio  board_render(), the DAC's DMA callback;
  *   2. link   board_on_frame(), the UART's DMA callback;
- *   3. main   board_poll() and board_pause(), called with interrupts masked, and the readers
+ *   3. tasks  board_poll() and board_pause(), called with interrupts masked, and the readers
  *             board_played() and board_beat().
  */
 #ifndef CORE_BOARD_H

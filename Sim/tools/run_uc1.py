@@ -334,7 +334,7 @@ def k5(s: Script, renode: str) -> list:
     s.shot("end")
     got = s.run(renode)
     a = got["end"]
-    # A rate between two times, so boot does not count; Renode's TIM3 reads about 1 % above 100 Hz
+    # A rate between two times, so boot does not count
     hz = (a["gyro_reads"] - got["start"]["gyro_reads"]) / 60
     return [("zeroed, read at 100 Hz", a["gyro_ready"] == 1 and 98 <= hz <= 102, f"{hz:.1f} reads a second"),
             ("lean stays 0 px", a["lean"] == 0 and abs(a["max_mdeg"]) < 500,

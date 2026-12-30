@@ -155,7 +155,7 @@ flowchart LR
   | **App** | Chrome, GitHub Pages | Giải mã, tìm nhịp, tạo `.spz`, truyền theo Credit, Board ảo và chấm F-measure | `App/` |
   | **Lõi C11 dùng chung** | Board, Host SDL2, bộ test | Năm mô-đun `link`, `player`, `beat`, `show`, `scene` viết bằng C11 thuần không gọi HAL | `Src/core/` |
   | **Tài nguyên pixel** | Sinh khi biên dịch | `make_damdam.py` sinh tệp `damdam.h` cùng ảnh PNG đầu và thân cho TouchGFX | `Src/art/` |
-  | **Firmware Board** | STM32F429I-DISC1 | Project CubeMX, dựng và nạp bằng STM32CubeIDE: HAL cho USART1, DAC, DMA, TIM3/7 và nút `USER`; BSP của ST cho LCD và Gyro. App điều khiển Scene và truyền nhạc qua Link. TouchGFX và FreeRTOS chưa ghép ([hướng dẫn](Src/port/board/README.md)) | `Src/port/board/` |
+  | **Firmware Board** | STM32F429I-DISC1 | Project CubeMX, dựng và nạp bằng STM32CubeIDE: FreeRTOS với ba task `screen`, `report`, `input`; HAL cho USART1, DAC, DMA, TIM6/7 và nút `USER`; BSP của ST cho LCD và Gyro. App điều khiển Scene và truyền nhạc qua Link. TouchGFX chưa ghép ([hướng dẫn](Src/port/board/README.md)) | `Src/port/board/` |
   | **Xem trước và mô phỏng** | Host SDL2 và Renode | Kiểm thử hiển thị và mô phỏng tệp ELF độc lập với phần cứng | `Src/port/pc/`, `Sim/` |
 
 - **Ngân sách tài nguyên trên STM32F429I-DISC1:**

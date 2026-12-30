@@ -1,10 +1,10 @@
 /**
  * @file board_port.h
  * @brief Joins the core's board.h to the kit: USART1 brings the frames, the DAC takes the sound,
- *        the millisecond tick sends the reports.
+ *        the report task sends the reports.
  *
- * Interrupt levels, set in CubeMX, follow the three contexts of board.h: audio DMA 11, Link 12,
- * tick 14; the main loop is below them all.
+ * The three contexts of board.h are here: the audio DMA interrupt on level 11, the Link's on 12,
+ * and below every interrupt the tasks of freertos.c, report above input above screen.
  */
 #ifndef BOARD_PORT_H
 #define BOARD_PORT_H
@@ -17,7 +17,7 @@
 /** @brief Starts the Link and the sound; call once, after the MX_..._Init() functions. */
 void board_port_start(void);
 
-/** @brief Call once a millisecond, from SysTick: liveness, HELLO_ACK, STATUS and LOG. */
+/** @brief Call once a millisecond, from the report task: liveness, HELLO_ACK, STATUS and LOG. */
 void board_port_tick_1ms(void);
 
 /** @brief The Board's state, to read only. */

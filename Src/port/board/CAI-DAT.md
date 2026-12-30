@@ -68,7 +68,9 @@ Lệnh dài hơn `python -m http.server`, vì có máy Windows khai sai kiểu c
 | | Connectivity > USART1 | 921,600 baud, 8N1; DMA2 Stream2 (RX, Circular), DMA2 Stream7 (TX) |
 | | Analog > DAC | OUT2, Trigger **Timer 7**; DMA1 Stream6, Circular |
 | | Timers > TIM7 | Period 4082 − 1, tức 90 MHz / 4,082 = 22,048 Hz |
-| | System Core > NVIC | DAC 11, USART1 và DMA của nó 12, SysTick 14, TIM3 và EXTI0 15 |
+| | System Core > NVIC | DAC 11, USART1 và DMA của nó 12, TIM6 14, EXTI0 15 |
+| | System Core > SYS | Timebase Source **TIM6**, vì FreeRTOS giữ SysTick |
+| | Middleware > FREERTOS | CMSIS_V2; ba task `screen`, `report`, `input`; queue `presses` |
 | Clock Configuration | | HSE 8 MHz, SYSCLK 180 MHz, APB1 45, APB2 90 |
 
 **Chỉ xem, đừng bấm GENERATE CODE trước buổi vấn đáp.** Code sinh ra đã nằm trong repo, còn sinh lại mất 4 đến 5 phút và cần gói STM32F4 **1.28.3** (**Help > Manage embedded software packages**). Nếu thầy yêu cầu sinh lại thì cứ làm: code của nhóm nằm giữa `USER CODE BEGIN` và `USER CODE END` nên được giữ nguyên.

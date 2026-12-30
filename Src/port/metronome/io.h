@@ -24,16 +24,18 @@ typedef struct {
     bool panic;         /* tilted far enough for the startled face */
     bool changed;       /* lean or panic moved since the last io_take() */
     uint32_t change_ms; /* tick of the first such move */
-    uint32_t presses;   /* debounced button presses since start-up */
-    uint32_t press_ms;  /* tick at which the last one began, before its bounces */
 } io_input_t;
 
-/** @brief Starts the button, the gyroscope and the timer that samples it. After the LCD: both
- *         sit on SPI5, and the BSP talks to the LCD there only while it starts up. */
+/** @brief Starts the gyroscope. After the LCD: both sit on SPI5, and the BSP talks to the LCD there
+ *         only while it starts up. */
 void io_init(void);
 
 /** @brief The inputs now; clears the changed mark. */
 io_input_t io_take(void);
+
+/** @brief Takes the oldest waiting press of USER and the tick at which it began, before its bounces;
+ *         false when none waits. */
+bool io_next_press(uint32_t *began_ms);
 
 /** @brief WHO_AM_I of the gyroscope that answered, IO_NO_GYRO or IO_STUB_GYRO. */
 uint8_t io_gyro_id(void);
@@ -47,7 +49,8 @@ uint32_t io_gyro_reads(void);
 /** @brief STUB for the speaker (UC3): the green LED lights where the metronome would click. */
 void io_beat(bool on);
 
-/** @brief Call once a millisecond, from SysTick: steps the button's debouncing. */
+/** @brief Call once a millisecond, from the input task: debounces USER, and reads the gyroscope
+ *         every tenth time. */
 void io_tick_1ms(void);
 
 #endif

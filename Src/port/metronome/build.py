@@ -12,7 +12,8 @@ Options for the firmware; each adds its name to metronome:
     --stub-gyro   take the turn rate from io_stub_rate_mdps in RAM instead of the sensor
 --ide defaults to the environment variable CUBEIDE_DIR.
 The first form writes build/metronome.{elf,bin,map} with the GCC bundled in STM32CubeIDE, from the
-same sources as the CubeIDE project in ../board: main.c, HAL, BSP, start-up code and linker script.
+same sources as the CubeIDE project in ../board: main.c, FreeRTOS, HAL, BSP, start-up code and
+linker script.
 It adds what the project does not have: the options above and warnings as errors on our own code.
 The second form compiles test_demo.c with $CC (default gcc) and runs it.
 """
@@ -33,7 +34,7 @@ OPTIONS = {"measure": "DEMO_MEASURE", "hold_dance": "DEMO_HOLD_DANCE", "stub_gyr
 CPU = ["-mcpu=cortex-m4", "-mthumb", "-mfpu=fpv4-sp-d16", "-mfloat-abi=hard"]
 WARN = ["-Wall", "-Wextra"]
 BOARD = HERE.parent / "board"  # the CubeMX project
-EDITED = {"main.c", "stm32f4xx_it.c", "link_uart.c", "audio_out.c", "board_port.c"}  # files in Core/Src with code of ours
+EDITED = {"main.c", "freertos.c", "stm32f4xx_it.c", "link_uart.c", "audio_out.c", "board_port.c"}  # files in Core/Src with code of ours
 
 
 def run(cmd: list) -> subprocess.CompletedProcess:
@@ -72,6 +73,7 @@ def find_gcc(ide: Path) -> Path:
 def firmware(ide: Path, options: list, live: bool) -> int:
     """Compiles, links and converts the firmware; prints its size and where demo_stats lies."""
     hal, bsp = BOARD / "Drivers/STM32F4xx_HAL_Driver", BOARD / "Drivers/BSP"
+    rtos = BOARD / "Middlewares/Third_Party/FreeRTOS/Source"
     bindir = find_gcc(ide)
     tool = lambda n: shutil.which(f"arm-none-eabi-{n}", path=str(bindir))
 
@@ -81,10 +83,12 @@ def firmware(ide: Path, options: list, live: bool) -> int:
                               "scene_draw.c", "io.c")]
     ours += [SRC / "core" / f for f in ("beat.c", "show.c", "scene.c", "input.c", "link.c", "board.c")]
     theirs = [f for f in core if f.name not in EDITED]
-    theirs += [BOARD / "Core/Startup/startup_stm32f429zitx.s", *sorted((hal / "Src").glob("*.c")), *sorted(bsp.rglob("*.c"))]
+    theirs += [BOARD / "Core/Startup/startup_stm32f429zitx.s", *sorted((hal / "Src").glob("*.c")),
+               *sorted(bsp.rglob("*.c")), *sorted(rtos.rglob("*.c"))]
     include = [HERE, SRC, SRC / "core", BOARD / "Core/Inc", hal / "Inc",
                BOARD / "Drivers/CMSIS/Device/ST/STM32F4xx/Include", BOARD / "Drivers/CMSIS/Include",
-               bsp / "STM32F429I-Discovery", bsp / "Components/ili9341", BOARD / "Utilities/Fonts"]
+               bsp / "STM32F429I-Discovery", bsp / "Components/ili9341", BOARD / "Utilities/Fonts",
+               rtos / "include", rtos / "CMSIS_RTOS_V2", rtos / "portable/GCC/ARM_CM4F"]
     flags = CPU + ["-std=gnu11", "-g3", "-O2", "-ffunction-sections", "-fdata-sections",
                    "-DUSE_HAL_DRIVER", "-DSTM32F429xx",
                    # REVD: the BSP then looks for both gyroscopes, L3GD20 and I3G4250D.

@@ -13,7 +13,6 @@
 _Static_assert(BOARD_CAP * sizeof(int16_t) == 64u * 1024u, "the Playout buffer fills the CCM");
 
 static board_t board;
-static volatile bool up; /* SysTick runs before the Board does */
 
 /** @brief Starts the Link and the sound (see board_port.h). */
 void board_port_start(void)
@@ -21,7 +20,6 @@ void board_port_start(void)
     board_init(&board, RING);
     link_uart_start(&board.link);
     audio_out_start(&board);
-    up = true;
 }
 
 /** @brief A whole frame came in; the parser that holds it is board.link itself. */
@@ -34,12 +32,11 @@ void link_uart_on_frame(const link_t *link)
 /** @brief Reports to the App (see board_port.h). The only place that sends, so two frames never mix. */
 void board_port_tick_1ms(void)
 {
-    if (!up)
-        return;
     audio_out_check();
     uint8_t *out = link_uart_tx_buffer();
     const uint32_t played = audio_out_played(&board);
-    /* The Link and the sound change the same state: a few microseconds without them. */
+    /* The Link and the sound change the same state in their interrupts, where no mutex can wait:
+     * a few microseconds without them. */
     __disable_irq();
     const size_t n = board_poll(&board, HAL_GetTick(), played, out);
     __enable_irq();

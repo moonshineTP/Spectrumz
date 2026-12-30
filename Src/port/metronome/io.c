@@ -1,21 +1,20 @@
 /**
  * @file io.c
- * @brief USER button on EXTI0, gyroscope on SPI5 sampled by TIM3, and the stubs (see io.h).
+ * @brief USER button on EXTI0, gyroscope on SPI5, and the stubs (see io.h).
  *
- * CubeMX sets up the pins, TIM3 and the interrupt levels (gpio.c, tim.c): the Link on level 12,
- * the millisecond tick on 14, TIM3 and EXTI0 on 15. The tick stays above TIM3, so the HAL's SPI
- * timeouts keep counting while TIM3 waits for the sensor.
+ * The input task (freertos.c) steps both. It stands above the screen task, because drawing a frame
+ * can take tens of milliseconds: a short press is never missed, and the turn rates are summed at
+ * an even 100 Hz. While it waits for the sensor, no interrupt has to wait with it.
  *
- * The inputs run in interrupts, because drawing a frame can take tens of milliseconds: a short
- * press is never missed, and the turn rates are summed at an even 100 Hz.
+ * Presses reach the screen task through the queue "presses", which CubeMX creates in freertos.c.
  */
 #include "io.h"
 
 #include <stddef.h>
 
+#include "cmsis_os2.h"
 #include "input.h"
 #include "main.h"
-#include "tim.h"
 #ifndef IO_STUB_GYRO_RATE
 #include "stm32f429i_discovery_gyroscope.h"
 #endif
@@ -27,7 +26,9 @@
  * sensor's Z reads positive. With the sign the other way round the cat leaned against the kit. */
 #define GYRO_SIGN (+1)
 
-/* Written by the interrupts below, read by io_take(). */
+extern osMessageQueueId_t pressesHandle; /* freertos.c: the tick at which each press began */
+
+/* Written by the input task, read by the screen task through io_take(). */
 static volatile io_input_t now;
 static tilt_t tilt;
 static button_t button;
@@ -59,19 +60,30 @@ void HAL_GPIO_EXTI_Callback(uint16_t pin)
     }
 }
 
-/** @brief Steps the button's debouncing (see io.h). */
-void io_tick_1ms(void)
+/** @brief One millisecond of debouncing; a press that has settled goes into the queue. */
+static void button_1ms(void)
 {
     if (!button_armed)
         return;
     const bool raw = HAL_GPIO_ReadPin(B1_GPIO_Port, B1_Pin) == GPIO_PIN_SET;
     if (button_step(&button, raw, 1)) {
-        now.presses += 1;
-        now.press_ms = button_edge_ms;
+        const uint32_t began = button_edge_ms;
+        osMessageQueuePut(pressesHandle, &began, 0, 0);
     }
-    /* Released and settled: sleep until the next edge. */
-    if (!raw && !button.down)
-        button_armed = false;
+    /* Released and settled: sleep until the next edge. An edge that came after the last look at the
+     * pin and before the disarming would arm nothing, so the two are done with interrupts off. */
+    if (!raw && !button.down) {
+        __disable_irq();
+        if (HAL_GPIO_ReadPin(B1_GPIO_Port, B1_Pin) == GPIO_PIN_RESET)
+            button_armed = false;
+        __enable_irq();
+    }
+}
+
+/** @brief The next press the screen has not seen yet (see io.h). */
+bool io_next_press(uint32_t *began_ms)
+{
+    return osMessageQueueGet(pressesHandle, began_ms, NULL, 0) == osOK;
 }
 
 /* ------------------------------------------------------------------ gyroscope, F8 */
@@ -140,12 +152,10 @@ static bool gyro_find_zero(int32_t raw, int32_t *zero)
 }
 #endif
 
-/** @brief TIM3 at 100 Hz: one reading, one step of the tilt; the first second only finds the zero. */
-void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *t)
+/** @brief 100 times a second: one reading, one step of the tilt; the first second only finds the zero. */
+static void gyro_10ms(void)
 {
     static int32_t zero;
-    if (t != &htim3)
-        return;
     const int32_t raw = gyro_read();
     gyro_reads += 1;
 #ifndef IO_STUB_GYRO_RATE
@@ -170,15 +180,24 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *t)
 void io_init(void)
 {
     gyro_id = gyro_start();
-    if (gyro_id == IO_NO_GYRO)
+}
+
+/** @brief One turn of the input task (see io.h). */
+void io_tick_1ms(void)
+{
+    static uint32_t ms;
+    button_1ms();
+    if (++ms < GYRO_PERIOD_MS)
         return;
-    HAL_TIM_Base_Start_IT(&htim3);
+    ms = 0;
+    if (gyro_id != IO_NO_GYRO)
+        gyro_10ms();
 }
 
 /** @brief The inputs now (see io.h). */
 io_input_t io_take(void)
 {
-    /* One consistent copy: no interrupt may write between two fields. */
+    /* One consistent copy: the input task may not write between two fields. */
     __disable_irq();
     const io_input_t copy = now;
     now.changed = false;

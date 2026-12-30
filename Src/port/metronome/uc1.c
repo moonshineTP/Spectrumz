@@ -4,7 +4,8 @@
  *        for, and hands the USER button to it. The App directs the stage over the Link; built
  *        with STAGE_DEMO, a script and a silent metronome (demo.h) do.
  *
- * main.c of the CubeMX project (Src/port/board/) calls uc1_init() once and uc1_step() for ever.
+ * main.c of the CubeMX project (Src/port/board/) calls uc1_init() once; the screen task in its
+ * freertos.c then calls uc1_step() for ever.
  * The BSP starts SDRAM, the ILI9341 and the LTDC. Scenes are drawn in L8; each new frame is
  * expanded through a 32-entry RGB565 table into one of two SDRAM buffers, which LTDC layer 0
  * scans and swaps at vertical blank. The kit's button and gyroscope reach the Dance through io.h.
@@ -17,6 +18,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "cmsis_os2.h"
 #include "stm32f429i_discovery_lcd.h"
 
 #include "input.h"
@@ -124,10 +126,10 @@ static void present(uint32_t fb)
     /* Stage the address, ask for a reload at vertical blank. */
     HAL_LTDC_SetAddress_NoReload(&LtdcHandler, fb, 0);
     HAL_LTDC_Reload(&LtdcHandler, LTDC_RELOAD_VERTICAL_BLANKING);
-    /* VBR clears once the LTDC took the address; SysTick wakes the sleep every millisecond. */
+    /* VBR clears once the LTDC took the address; look again every millisecond. */
     const uint32_t t0 = HAL_GetTick();
     while ((LtdcHandler.Instance->SRCR & LTDC_SRCR_VBR) && HAL_GetTick() - t0 < VBLANK_WAIT_MS)
-        __WFI();
+        osDelay(1);
 }
 
 /** @brief Notes that the Flip at p is on the panel since tick now; a Dance's first call has *next 0. */
@@ -164,7 +166,7 @@ static uint32_t last; /* tick of the last step */
 /** @brief Starts the display, the inputs and the stage (see uc1.h). */
 void uc1_init(void)
 {
-    /* The main loop sleeps between frames; without the debug bit, SWD could then read demo_stats
+    /* The idle task sleeps between frames; without the debug bit, SWD could then read demo_stats
      * only when it happens to catch the core awake. */
     HAL_DBGMCU_EnableDBGSleepMode();
 
@@ -182,12 +184,12 @@ void uc1_init(void)
     demo_stats.magic = 0x44314355u; /* "UC1D" in memory order */
 }
 
-/** @brief One turn of the main loop (see uc1.h). */
+/** @brief One turn of the screen task (see uc1.h). */
 void uc1_step(void)
 {
     static tempo_stats_t run;
     static uint32_t drawn, back = 1, next_flip, shown_at;
-    static uint32_t presses, waiting_ms;
+    static uint32_t waiting_ms;
     static bool waiting;    /* an input the panel does not show yet, since waiting_ms */
     static show_in_t in;    /* what the Dance is drawn with */
     static show_in_t shown; /* what it was drawn with last */
@@ -197,17 +199,19 @@ void uc1_step(void)
 
     const uint32_t now = HAL_GetTick();
     const io_input_t kit = io_take();
-    for (; presses != kit.presses; ++presses)
-        if (stage_press(now)) {
-            /* From here on the old Flip stays, so the press has reached the panel. */
-            if (stage.paused)
-                demo_stats.resumes += 1;
-            else
-                demo_stats.pauses += 1;
-            stage.paused = !stage.paused;
-            if (now - kit.press_ms > demo_stats.worst_press_ms)
-                demo_stats.worst_press_ms = now - kit.press_ms;
-        }
+    for (uint32_t began; io_next_press(&began);) {
+        demo_stats.presses += 1;
+        if (!stage_press(now))
+            continue;
+        /* From here on the old Flip stays, so the press has reached the panel. */
+        if (stage.paused)
+            demo_stats.resumes += 1;
+        else
+            demo_stats.pauses += 1;
+        stage.paused = !stage.paused;
+        if (now - began > demo_stats.worst_press_ms)
+            demo_stats.worst_press_ms = now - began;
+    }
 
     /* A Dance that just ended goes into the statistics, under the song it belonged to. */
     const stage_t before = stage;
@@ -246,7 +250,6 @@ void uc1_step(void)
         waiting = false;
     demo_stats.gyro_ready = io_gyro_ready();
     demo_stats.gyro_reads = io_gyro_reads();
-    demo_stats.presses = kit.presses;
     demo_stats.mdeg = kit.mdeg;
     demo_stats.lean = kit.lean;
     const int32_t size = kit.mdeg < 0 ? -kit.mdeg : kit.mdeg;
@@ -260,10 +263,8 @@ void uc1_step(void)
     if (open_dance || now - drawn >= FRAME_MS)
         frame = scene_draw(stage.scene, stage.t_ms, stage.beat ? &stage.at : NULL, stage.meter, &in,
                            stage.tag, stage.arc_q16);
-    if (frame == NULL) {
-        __WFI(); /* nothing new: sleep until the next tick */
-        return;
-    }
+    if (frame == NULL)
+        return; /* nothing new: the task sleeps until the next tick */
 
     /* Into the back buffer, on to the panel, and swap. */
     expand(fbs[back], frame);

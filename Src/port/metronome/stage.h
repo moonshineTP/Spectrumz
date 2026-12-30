@@ -2,7 +2,7 @@
  * @file stage.h
  * @brief What the LCD has to show now, whoever decides it.
  *
- * The main loop (uc1.c) draws a stage_t and never asks where it came from. Two files can answer,
+ * The screen task (uc1.c) draws a stage_t and never asks where it came from. Two files can answer,
  * and one define picks the one that is compiled:
  *   stage_live.c  the App, over the Link (the product);
  *   stage_demo.c  with STAGE_DEMO: the script of demo.c, for a kit without an App.
