@@ -458,26 +458,33 @@ function showBoardInfo(info) {
 }
 
 /**
+ * Lets go of the Link in the page state: drops the references, stops Play and clears its view.
+ */
+function dropLink() {
+  app.session = null;
+  app.serialPort = null;
+  app.board = null;
+  app.play?.abort();
+  showLink(null);
+  $('boardInfo').hidden = true;
+  resetStats();
+  updatePlayButtons();
+}
+
+/**
  * Closes the Link, if any.
  * @param {boolean} [quiet] leave the status line alone
  */
 async function disconnect(quiet = false) {
   const s = app.session;
-  app.session = null;
-  app.serialPort = null;
-  app.board = null;
-  app.play?.abort();
+  dropLink();
   if (s) {
     // Leave the Board idle before letting go of the cable
     try { await s.stop(); } catch { /* already gone */ }
     await s.close();
     log('Đã ngắt Link.');
   }
-  showLink(null);
-  $('boardInfo').hidden = true;
-  resetStats();
   if (!quiet) say('linkMsg', 'Đã ngắt Link.');
-  updatePlayButtons();
 }
 
 /**
@@ -486,18 +493,11 @@ async function disconnect(quiet = false) {
  */
 function lostLink(why) {
   const s = app.session;
-  app.session = null;
-  app.serialPort = null;
-  app.board = null;
-  app.play?.abort();
+  dropLink();
   // Release the port too, or the next Connect finds it still open
   s?.close().catch(() => {});
-  showLink(null);
-  $('boardInfo').hidden = true;
-  resetStats();
   say('linkMsg', why, 'err');
   log(why, 'err');
-  updatePlayButtons();
 }
 
 /* ------------------------------------------------------------ Play */
