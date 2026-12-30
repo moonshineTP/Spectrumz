@@ -115,6 +115,8 @@ typedef struct {
     bool drawn, valid;
     uint32_t beat, flip;
     show_in_t in;
+    char tag[5]; /* the Song tag on the LED sign over the cat, up to 4 of A-Z and 0-9; "" for no sign.
+                  * The caller sets it before the Dance's first frame. */
 } show_t;
 
 /**
@@ -188,6 +190,11 @@ bool show_update(show_t *s, show_fb_t fb, const beat_pos_t *p, uint8_t meter);
  * kit does. While in->stall rises to 255 a cat caught in the air falls to the ground and the head
  * sinks to its lowest slack. At 255 the glaring face comes on, and the glow and the notes go out.
  * The caller keeps passing the beat position where the song stands, and the Dance goes on from it.
+ *
+ * With s->tag set, an LED sign hangs over the cat (user, 30-12-2026): "<tag>.SPZ" in small LEDs
+ * comes in from the right one letter per beat, and rays from its bottom turn 33/1024 of a turn per
+ * beat, with glints that change every beat. Only the beat position moves it, so it redraws on a
+ * Flip like the rest. A glare puts its light out and keeps the text where it stands.
  * @param in inputs, or NULL for none: then every frame is exactly show_update's.
  */
 bool show_update_in(show_t *s, show_fb_t fb, const beat_pos_t *p, uint8_t meter, const show_in_t *in);
@@ -198,7 +205,8 @@ bool show_update_in(show_t *s, show_fb_t fb, const beat_pos_t *p, uint8_t meter,
  * @param rig the pose in pixels at SHOW_ZOOM, with body.lean 0 (scene_pose of SCENE_OUTRO).
  * @param meter Meter of the song that ended; an unknown one has the two dots of its two Nodes.
  * @param back the cat has turned its back.
+ * @param sign the Dance had an LED sign (a Song tag): it hangs there dark, with no light.
  */
-void show_after(show_fb_t fb, const show_rig_t *rig, uint8_t meter, bool back);
+void show_after(show_fb_t fb, const show_rig_t *rig, uint8_t meter, bool back, bool sign);
 
 #endif

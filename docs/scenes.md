@@ -154,6 +154,8 @@ Liveness (docs/protocol.md, 10ff629): the App sends HELLO after 1 s without any 
 | Dam Dam | Dance | 2.7 screen pixels per art pixel, 90 % of zoom 3 (172 × 194), x 34–206, head top y 65, feet y 259: 27 px above the footer, the height the user chose on the kit on 30-12-2026. Rigs still count in zoom-3 pixels and are scaled when drawn, so an art pixel is 2 or 3 pixels wide. Shadow rx 47, ry 5 on y 259 | art tones: `ART_HEAD`, `ART_BODY`; `ART_HEAD_PANIC` and `ART_HEAD_SULK` replace the head only |
 | Ring | Hole | centre (120, 160), radius 48, 6 px wide; arc = min(t / 3 s, buffered / buffer bytes) | Stone track, Holly arc, Snow percent |
 | Footer, beat dots, Flips | Dance | half-width footer (FOOT_W 120); one dot per Node of the Dance, lit on the Node the cat is at and Holly only on a known Downbeat. An unknown Meter shows the two dots of its two Nodes, never Holly (user, 30-12-2026) | Mocha, Snow / Holly / Stone, Sand / Ash |
+| LED sign | Dance, Outro | hangs on two cables from the top edge: case x 60–179, y 6–26, as wide as the footer box. 56 × 7 LEDs of 1 px at pitch 2 show "<Song tag>.SPZ" coming in from the right, one letter per beat, with 8 dark columns between two passes. 2 px of black stay above and below the text, and the whole name fits (user, 30-12-2026). The highest hop, in 4/4, reaches y 45. No tag, no sign | name Snow, ".SPZ" Holly, unlit LEDs Espresso on Ink, case Mocha |
+| Sign light | Dance | from the middle of the sign's bottom (120, 27), behind everything else: rays 30° apart that turn 33/1024 of a turn per beat and dim with distance, about 60 glints that change every beat, and at y 27–36 the floor's glow line turned over. A glare puts the light out and keeps the text; in the Outro the sign hangs dark | Mocha and the Snow fade ramp, glints Snow |
 | Glow line | Dance | x 60–179, y 276–285, exactly as long as the footer box and resting on it; brightest at the centre, 3 steps dimmer at both ends, fading upward | Holly and its fade ramp |
 | Notes | Dance | one per beat, out of the glow near one end, alternating left and right, over the shadow and behind the cat. Each hops during its first beat, leaps outward beside the cat, then slows; it lives 3 beats and starts fading halfway | a beamed pair in Holly on a Downbeat, an eighth note in Snow on other beats, all Snow when the Meter is unknown |
 
@@ -213,7 +215,7 @@ Nodes, in pixels at zoom 3. `*` marks the strong beats, one at the head of each 
 
 `p(t) = ½ · [2·P1 + (P2 − P0)·t + (2·P0 − 5·P1 + 4·P2 − P3)·t² + (3·P1 − P0 − 3·P2 + P3)·t³]`
 
-The jump is a second curve on body y alone, `−4 · hop · t · (1 − t)`: a parabola that is 0 on both beats. Everything is integer math with one rounding at the end, so the kit, Renode and the App draw the same frame. The head stays inside the art's slack as before.
+The jump is a second curve on body y alone, `−4 · hop · t · (1 − t)`: a parabola that is 0 on both beats. Everything is integer math with one rounding at the end, so the kit, Renode and the App draw the same frame. The LED sign and its light move by the same beat position and by nothing else: they redraw on a Flip like the cat, and a pause freezes them. The head stays inside the art's slack as before.
 
 ## Button and Tilt
 

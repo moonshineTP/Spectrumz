@@ -480,6 +480,215 @@ static void fall_rig(show_rig_t *rig, uint8_t stall)
         rig->body.y = (int16_t)(rig->body.y - rig->body.y * way / all);
 }
 
+/* ------------------------------------------------------------------ the LED sign (user, 30-12-2026) */
+
+#define SIGN_X SHOW_GLOW_X          /* as wide as the footer box */
+#define SIGN_W SHOW_GLOW_W
+#define SIGN_Y 6                    /* the case hangs on two cables from the top edge */
+#define SIGN_H 21                   /* 2 px of rim, 2 px of black, the 13 px text, 2 and 2 again */
+#define SIGN_CABLE_L (SIGN_X + 22)
+#define SIGN_CABLE_R (SIGN_X + SIGN_W - 24)
+#define SIGN_COLS 56                /* LEDs across: over 9 letters, each 5 x 7 in 6 columns */
+#define SIGN_ROWS 7
+#define SIGN_PITCH 2                /* px from one LED to the next; each LED is 1 px: small text (user, 30-12-2026) */
+#define SIGN_LED 1
+#define SIGN_LX (SIGN_X + 4)        /* 2 px of black between the rim and the text, on every side */
+#define SIGN_LY (SIGN_Y + 4)
+#define SIGN_GAP 8                  /* dark columns between two passes of the text */
+#define SIGN_STEP 6                 /* columns the text moves per beat: one letter */
+#define LAMP_X (SIGN_X + SIGN_W / 2) /* the light comes from the middle of the sign's bottom */
+#define LAMP_Y (SIGN_Y + SIGN_H)
+#define RAY_N 12                    /* rays round a full turn, 30 degrees apart */
+#define RAY_HALF 896                /* half a ray's width in Q16 of a turn: 4.9 degrees */
+#define RAY_TURN 2112               /* Q16 of a turn the rays turn per beat: 33/1024 */
+#define RAY_END SHOW_GLOW_Y         /* the rays stop above the floor's glow */
+#define RAY_NEAR 120                /* px from the lamp: every ray pixel lit, then every other one */
+#define RAY_FAR 190                 /* px from the lamp: one ray pixel in four from here on */
+#define RAY_CORE 80                 /* the middle of a ray is brighter this close to the lamp */
+#define GLITTER 60                  /* Snow glints per beat */
+#define GLITTER_NEAR 110            /* farther glints are one step dimmer */
+_Static_assert(SIGN_LX + (SIGN_COLS - 1) * SIGN_PITCH + SIGN_LED <= SIGN_X + SIGN_W - 4, "the LEDs leave 2 px of black on the right");
+_Static_assert(SIGN_LY + (SIGN_ROWS - 1) * SIGN_PITCH + SIGN_LED == SIGN_Y + SIGN_H - 4, "the text leaves 2 px of black below");
+_Static_assert(SIGN_COLS >= 7 * 6 - 1, "seven letters fit on the sign at once");
+
+/* 5 x 7 LED font: one byte per column, bit 0 on top; digits, then A to Z, then '.'. */
+static const uint8_t SIGN_FONT[37][5] = {
+    {0x3E, 0x51, 0x49, 0x45, 0x3E}, {0x00, 0x42, 0x7F, 0x40, 0x00}, {0x42, 0x61, 0x51, 0x49, 0x46},
+    {0x21, 0x41, 0x45, 0x4B, 0x31}, {0x18, 0x14, 0x12, 0x7F, 0x10}, {0x27, 0x45, 0x45, 0x45, 0x39},
+    {0x3C, 0x4A, 0x49, 0x49, 0x30}, {0x01, 0x71, 0x09, 0x05, 0x03}, {0x36, 0x49, 0x49, 0x49, 0x36},
+    {0x06, 0x49, 0x49, 0x29, 0x1E}, {0x7E, 0x11, 0x11, 0x11, 0x7E}, {0x7F, 0x49, 0x49, 0x49, 0x36},
+    {0x3E, 0x41, 0x41, 0x41, 0x22}, {0x7F, 0x41, 0x41, 0x22, 0x1C}, {0x7F, 0x49, 0x49, 0x49, 0x41},
+    {0x7F, 0x09, 0x09, 0x09, 0x01}, {0x3E, 0x41, 0x49, 0x49, 0x7A}, {0x7F, 0x08, 0x08, 0x08, 0x7F},
+    {0x00, 0x41, 0x7F, 0x41, 0x00}, {0x20, 0x40, 0x41, 0x3F, 0x01}, {0x7F, 0x08, 0x14, 0x22, 0x41},
+    {0x7F, 0x40, 0x40, 0x40, 0x40}, {0x7F, 0x02, 0x0C, 0x02, 0x7F}, {0x7F, 0x04, 0x08, 0x10, 0x7F},
+    {0x3E, 0x41, 0x41, 0x41, 0x3E}, {0x7F, 0x09, 0x09, 0x09, 0x06}, {0x3E, 0x41, 0x51, 0x21, 0x5E},
+    {0x7F, 0x09, 0x19, 0x29, 0x46}, {0x46, 0x49, 0x49, 0x49, 0x31}, {0x01, 0x01, 0x7F, 0x01, 0x01},
+    {0x3F, 0x40, 0x40, 0x40, 0x3F}, {0x1F, 0x20, 0x40, 0x20, 0x1F}, {0x3F, 0x40, 0x38, 0x40, 0x3F},
+    {0x63, 0x14, 0x08, 0x14, 0x63}, {0x07, 0x08, 0x70, 0x08, 0x07}, {0x61, 0x51, 0x49, 0x45, 0x43},
+    {0x00, 0x60, 0x60, 0x00, 0x00},
+};
+
+/** @brief Column col (0..4) of ch's LED letter, bit 0 on top; 0 for a character the font lacks. */
+static uint8_t sign_column(char ch, int col)
+{
+    /* Digits first, then letters, then the dot; anything else is a blank. */
+    const int i = ch >= '0' && ch <= '9' ? ch - '0' : ch >= 'A' && ch <= 'Z' ? 10 + ch - 'A' : ch == '.' ? 36 : -1;
+    return i < 0 ? 0 : SIGN_FONT[i][col];
+}
+
+/** @brief Characters of the Song tag, at most 4. */
+static int tag_length(const char *tag)
+{
+    int n = 0;
+    while (n < 4 && tag[n])
+        ++n;
+    return n;
+}
+
+/** @brief How far the sign has come at p: scaled steps per beat, split evenly over its Flips; 0 off the map. */
+static uint32_t sign_travel(const beat_pos_t *p, uint32_t per_beat)
+{
+    /* Only the beat position moves it, so a pause freezes it and it redraws only on a Flip. */
+    if (!p)
+        return 0;
+    return per_beat * p->beat + (p->flips ? per_beat * p->flip / p->flips : 0);
+}
+
+/** @brief sin(2 pi turn) in Q14 for turn in Q16 of a cycle, between the table's 256 steps too. */
+static int32_t sin_fine(uint32_t turn)
+{
+    /* isin at the step below and the one above, and the straight line between them. */
+    const uint32_t i = (turn >> 8) & 0xFFu, f = turn & 0xFFu;
+    const int32_t a = isin(i << 8), b = isin(((i + 1u) & 0xFFu) << 8);
+    return a + (b - a) * (int32_t)f / 256;
+}
+
+/** A wedge of directions from the lamp, by its two edges' cos and sin in Q14; an edge at or past
+ *  the horizontal is open, and the wedge then runs to that side of the screen. */
+typedef struct {
+    bool right_open, left_open;
+    int32_t rc, rs, lc, ls; /* the right edge (the smaller direction) and the left one */
+} wedge_t;
+
+/**
+ * @brief The wedge of directions lo..hi, in Q16 of a turn: 0 points right, a quarter down.
+ * @return false when it does not reach below the lamp at all.
+ */
+static bool wedge_of(int32_t lo, int32_t hi, wedge_t *w)
+{
+    /* Below the lamp the directions run from 0 (right) to a half turn (left). */
+    if (hi <= 0 || lo >= 32768)
+        return false;
+    /* Each edge's cos and sin once per ray, so a row costs two divisions. */
+    w->right_open = lo <= 0;
+    w->left_open = hi >= 32768;
+    w->rc = w->right_open ? 0 : sin_fine((uint32_t)lo + 16384u);
+    w->rs = w->right_open ? 1 : sin_fine((uint32_t)lo);
+    w->lc = w->left_open ? 0 : sin_fine((uint32_t)hi + 16384u);
+    w->ls = w->left_open ? 1 : sin_fine((uint32_t)hi);
+    return true;
+}
+
+/** @brief The columns x0..x1 that wedge w covers dy rows below the lamp (dy >= 1); false for none. */
+static bool wedge_row(const wedge_t *w, int32_t dy, int *x0, int *x1)
+{
+    /* The x of a direction a is LAMP_X + dy cos a / sin a; an open edge is the screen's side. */
+    *x0 = w->left_open ? 0 : LAMP_X + dy * w->lc / w->ls;
+    *x1 = w->right_open ? SHOW_W - 1 : LAMP_X + dy * w->rc / w->rs;
+    *x0 = *x0 < 0 ? 0 : *x0;
+    *x1 = *x1 > SHOW_W - 1 ? SHOW_W - 1 : *x1;
+    return *x0 <= *x1;
+}
+
+/** @brief One ray of light from the lamp, centre at direction c: dimmer with distance, brighter in its middle near the lamp. */
+static void draw_ray(show_fb_t fb, int32_t c)
+{
+    /* The ray and its middle as wedges; a ray that points up draws nothing. */
+    wedge_t ray, core;
+    if (!wedge_of(c - RAY_HALF, c + RAY_HALF, &ray))
+        return;
+    const bool has_core = wedge_of(c - RAY_HALF / 2, c + RAY_HALF / 2, &core);
+    for (int y = LAMP_Y; y < RAY_END; ++y) {
+        const int32_t dy = y - LAMP_Y + 1;
+        int x0, x1, m0 = 1, m1 = 0;
+        if (!wedge_row(&ray, dy, &x0, &x1))
+            continue;
+        /* The brighter middle only near the lamp. */
+        if (has_core && dy < RAY_CORE)
+            wedge_row(&core, dy, &m0, &m1);
+        for (int x = x0; x <= x1; ++x) {
+            /* Every pixel near the lamp, then every other one, then one in four. */
+            const int32_t dx = x - LAMP_X, r2 = dx * dx + dy * dy;
+            const bool on = r2 < RAY_NEAR * RAY_NEAR ? true
+                          : r2 < RAY_FAR * RAY_FAR    ? ((x + y) & 1) == 0
+                                                      : (x & 1) == 0 && (y & 1) == 0;
+            if (on)
+                fb[y][x] = x >= m0 && x <= m1 && r2 < RAY_CORE * RAY_CORE ? SHOW_FADE_SNOW + 3 : FLOOR;
+        }
+    }
+}
+
+/**
+ * @brief The sign's light, behind everything else: rays turning with the beat, glints that change
+ *        every beat, and a white glow under the sign, the floor's glow turned over.
+ */
+static void sign_light(show_fb_t fb, const beat_pos_t *p)
+{
+    /* Rays 30 degrees apart, turned by the beat position; each one also tried a turn back, so a
+     * ray across the right-hand horizontal is drawn whole. */
+    const uint32_t turn = sign_travel(p, RAY_TURN) & 0xFFFFu;
+    for (int i = 0; i < RAY_N; ++i) {
+        const int32_t c = (int32_t)((turn + (uint32_t)i * 65536u / RAY_N) & 0xFFFFu);
+        draw_ray(fb, c);
+        draw_ray(fb, c - 65536);
+    }
+    /* Glints from a small LCG seeded by the beat, under the sign's glow and above the floor's. */
+    uint32_t g = (p ? p->beat : 0u) * 2654435761u + 12345u;
+    for (int i = 0; i < GLITTER; ++i) {
+        g = g * 1664525u + 1013904223u;
+        const int x = (int)((g >> 8) % SHOW_W);
+        g = g * 1664525u + 1013904223u;
+        const int y = LAMP_Y + SHOW_GLOW_H + (int)((g >> 8) % (RAY_END - LAMP_Y - SHOW_GLOW_H));
+        const int32_t dx = x - LAMP_X, dy = y - LAMP_Y + 1;
+        fb[y][x] = dx * dx + dy * dy < GLITTER_NEAR * GLITTER_NEAR ? THEME_SNOW : SHOW_FADE_SNOW + 1;
+    }
+    /* The glow under the sign: show_glow's rows upside down, Holly turned to Snow. */
+    for (int y = 0; y < SHOW_GLOW_H; ++y)
+        for (int x = SIGN_X; x < SIGN_X + SIGN_W; ++x) {
+            const int slot = show_glow(x, SHOW_GLOW_Y + SHOW_GLOW_H - 1 - y);
+            if (slot >= 0)
+                fb[LAMP_Y + y][x] = (uint8_t)(slot == THEME_HOLLY ? THEME_SNOW : slot - SHOW_FADE_HOLLY + SHOW_FADE_SNOW);
+        }
+}
+
+/**
+ * @brief The sign itself: two cables, the case, and the LEDs. Lit, they show "<tag>.SPZ" coming in
+ *        from the right, one letter per beat: the tag in Snow, ".SPZ" in Holly. Unlit, every LED is out.
+ */
+static void sign_case(show_fb_t fb, const char *tag, const beat_pos_t *p, bool lit)
+{
+    /* The cables, the case's rim and its black face. */
+    for (int y = 0; y < SIGN_Y; ++y) {
+        fb[y][SIGN_CABLE_L] = fb[y][SIGN_CABLE_R] = THEME_ASH;
+        fb[y][SIGN_CABLE_L + 1] = fb[y][SIGN_CABLE_R + 1] = THEME_STONE;
+    }
+    fill_rect(fb, SIGN_X, SIGN_Y, SIGN_W, SIGN_H, FLOOR);
+    fill_rect(fb, SIGN_X + 2, SIGN_Y + 2, SIGN_W - 4, SIGN_H - 4, THEME_INK);
+    /* The text and SIGN_GAP dark columns make one pass; column c shows the pass SIGN_COLS
+     * columns behind the travel, so the text enters on the right. */
+    const int n = tag_length(tag), chars = n + 4;
+    const uint32_t len = (uint32_t)(chars * 6 + SIGN_GAP), at0 = sign_travel(p, SIGN_STEP) % len;
+    for (int c = 0; c < SIGN_COLS; ++c) {
+        const uint32_t at = (at0 + (uint32_t)c + len - SIGN_COLS % len) % len;
+        const int ch = (int)(at / 6), col = (int)(at % 6);
+        const char letter = ch < n ? tag[ch] : ".SPZ"[ch < chars ? ch - n : 0];
+        const uint8_t bits = lit && ch < chars && col < 5 ? sign_column(letter, col) : 0;
+        for (int r = 0; r < SIGN_ROWS; ++r)
+            fill_rect(fb, SIGN_LX + c * SIGN_PITCH, SIGN_LY + r * SIGN_PITCH, SIGN_LED, SIGN_LED,
+                      (bits >> r & 1u) ? (ch < n ? THEME_SNOW : THEME_HOLLY) : THEME_ESPRESSO);
+    }
+}
+
 /** @brief Redraws fb on a Flip; returns true when fb changed (see show.h). */
 bool show_update(show_t *s, show_fb_t fb, const beat_pos_t *p, uint8_t meter)
 {
@@ -524,6 +733,13 @@ bool show_update_in(show_t *s, show_fb_t fb, const beat_pos_t *p, uint8_t meter,
     show_note_t notes[SHOW_NOTES];
     show_notes(p, meter, notes);
     fill_rect(fb, 0, 0, SHOW_W, SHOW_H, BG);
+    /* With a Song tag the LED sign hangs over the cat, behind everything else; a glare puts its
+     * light out with the floor's glow, and its text stands where it is. */
+    if (s->tag[0]) {
+        if (!glare)
+            sign_light(fb, p);
+        sign_case(fb, s->tag, p, true);
+    }
     if (!glare)
         draw_glow(fb);
     fill_rect(fb, FOOT_X, FOOT_Y, FOOT_W, FOOT_H, FLOOR);
@@ -543,10 +759,13 @@ bool show_update_in(show_t *s, show_fb_t fb, const beat_pos_t *p, uint8_t meter,
 }
 
 /** @brief Draws the Dance stage once the music is over (see show.h). */
-void show_after(show_fb_t fb, const show_rig_t *rig, uint8_t meter, bool back)
+void show_after(show_fb_t fb, const show_rig_t *rig, uint8_t meter, bool back, bool sign)
 {
-    /* The stage of show_update_in without what the music brings: glow, notes and Flips. */
+    /* The stage of show_update_in without what the music brings: glow, notes and Flips; the sign
+     * still hangs there, dark. */
     fill_rect(fb, 0, 0, SHOW_W, SHOW_H, BG);
+    if (sign)
+        sign_case(fb, "", NULL, false);
     fill_rect(fb, FOOT_X, FOOT_Y, FOOT_W, FOOT_H, FLOOR);
     int16_t sx, sy, srx, sry;
     show_shadow(rig, &sx, &sy, &srx, &sry);

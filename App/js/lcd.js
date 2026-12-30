@@ -341,6 +341,8 @@ export class SceneDrawer {
    * @param {string} [tag] Song tag, still on the loading frame the iris opens over
    */
   dance(fb, t, p, meter, input = null, tag = '') {
+    // The Song tag goes up on the LED sign before the Dance's first frame, as scene_draw does
+    if (!this.show.drawn) this.show = createShow(tag);
     // The show frame redraws only on a Flip or a new input, as on the Board; a stall keeps it stiff
     showUpdateIn(this.show, this.showFb, this.art, p, meter, input);
     fb.set(this.showFb);
@@ -363,10 +365,11 @@ export class SceneDrawer {
    * @param {Uint8Array} fb framebuffer
    * @param {number} t ms since the song ended
    * @param {number} meter M or 0 of the song that ended: its bar dots stay, unlit
+   * @param {string} [tag] its Song tag: the LED sign hangs there dark, behind the z's
    */
-  nap(fb, t, meter) {
+  nap(fb, t, meter, tag = '') {
     const p = scenePose(SCENE.OUTRO, t);
-    rasterizeAfter(fb, this.art, p.rig, meter, t >= K.OUTRO_TURN_MS);
+    rasterizeAfter(fb, this.art, p.rig, meter, t >= K.OUTRO_TURN_MS, !!tag);
     for (const z of p.z) if (z.on) glyph(fb, 'z', z.x, z.y, z.zoomQ6 * 4, z.slot);
   }
 
@@ -379,9 +382,9 @@ export class SceneDrawer {
    */
   outro(fb, t, meter, tag = '') {
     const u = t - K.OUTRO_SLEEP_MS;
-    if (u < 0) this.nap(fb, t, meter);
+    if (u < 0) this.nap(fb, t, meter, tag);
     else if (u < K.SPIRAL_MS) {
-      this.nap(this.src, K.OUTRO_SLEEP_MS, meter);
+      this.nap(this.src, K.OUTRO_SLEEP_MS, meter, tag);
       this.spiral(fb, this.src, u);
     } else this.loading(fb, sceneOutroRingQ16(t), tag);
   }
@@ -389,12 +392,27 @@ export class SceneDrawer {
 
 /* ---------------------------------------------------------------- canvas */
 
-/** Shows the scene frames on the 240 x 320 canvas through the Palette, like the LTDC CLUT. */
+const CANVAS_ZOOM = 3; // canvas pixels per LCD pixel
+
+/**
+ * Shows the 240 x 320 scene frames on the canvas through the Palette, like the LTDC CLUT. The page
+ * shows the canvas at any size, seldom a whole multiple of 240, and picking the nearest pixel would
+ * then drop some of the LED sign's 1 px dots. So every LCD pixel becomes a hard block of
+ * CANVAS_ZOOM, and the browser scales that smoothly: edges stay sharp and no dot is lost.
+ */
 export class LcdMirror {
-  /** @param {HTMLCanvasElement} canvas 240 x 320 canvas */
+  /** @param {HTMLCanvasElement} canvas the page's LCD; its pixel size is set here */
   constructor(canvas) {
+    canvas.width = SHOW_W * CANVAS_ZOOM;
+    canvas.height = SHOW_H * CANVAS_ZOOM;
     this.ctx = canvas.getContext('2d');
-    this.img = this.ctx.createImageData(SHOW_W, SHOW_H);
+    this.ctx.imageSmoothingEnabled = false;
+    // The frame at its own size, before it is blown up
+    this.frame = document.createElement('canvas');
+    this.frame.width = SHOW_W;
+    this.frame.height = SHOW_H;
+    this.frameCtx = this.frame.getContext('2d');
+    this.img = this.frameCtx.createImageData(SHOW_W, SHOW_H);
     this.px = new Uint32Array(this.img.data.buffer); // RGBA bytes seen as one u32 per pixel
     this.fb = new Uint8Array(SHOW_W * SHOW_H);
     this.drawer = null;
@@ -452,6 +470,7 @@ export class LcdMirror {
     else if (clock.scene === SCENE.OUTRO) d.outro(this.fb, t, live.meter, tag);
     else d.dance(this.fb, t, live.p, live.meter, live.input ?? null, tag);
     for (let i = 0; i < this.fb.length; i++) this.px[i] = this.lut[this.fb[i]];
-    this.ctx.putImageData(this.img, 0, 0);
+    this.frameCtx.putImageData(this.img, 0, 0);
+    this.ctx.drawImage(this.frame, 0, 0, SHOW_W * CANVAS_ZOOM, SHOW_H * CANVAS_ZOOM);
   }
 }

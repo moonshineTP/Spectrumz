@@ -273,7 +273,6 @@ select, input[type="file"] {
   display: block;
   width: 336px;
   height: 448px;
-  image-rendering: pixelated;
   border-radius: 4px;
   background: var(--espresso);
 }

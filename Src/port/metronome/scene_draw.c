@@ -182,11 +182,12 @@ static void draw_ready(show_fb_t fb, uint32_t t_ms)
 }
 
 /** @brief The nap that ends a song: the cat on the Dance stage, then from behind, asleep. There is
- *         no title here, so the z's leave at the top of the screen. */
-static void draw_nap(show_fb_t fb, uint32_t t_ms, uint8_t meter)
+ *         no title here, so the z's leave at the top of the screen, in front of the dark LED sign
+ *         that a song with a tag leaves hanging. */
+static void draw_nap(show_fb_t fb, uint32_t t_ms, uint8_t meter, const char *tag)
 {
     const scene_pose_t p = scene_pose(SCENE_OUTRO, t_ms);
-    show_after(fb, &p.rig, meter, t_ms >= SCENE_OUTRO_TURN_MS);
+    show_after(fb, &p.rig, meter, t_ms >= SCENE_OUTRO_TURN_MS, tag && tag[0]);
     draw_z(fb, &p);
 }
 
@@ -339,10 +340,10 @@ const uint8_t *scene_draw(scene_t s, uint32_t t_ms, const beat_pos_t *p, uint8_t
         if (entered)
             swallowed = false;
         if (t_ms < SCENE_OUTRO_SLEEP_MS) {
-            draw_nap(canvas, t_ms, meter);
+            draw_nap(canvas, t_ms, meter, tag);
         } else if (t_ms < SCENE_OUTRO_SLEEP_MS + SCENE_SPIRAL_MS) {
             if (!swallowed)
-                draw_nap(spare, SCENE_OUTRO_SLEEP_MS, meter);
+                draw_nap(spare, SCENE_OUTRO_SLEEP_MS, meter, tag);
             swallowed = true;
             spiral(canvas, &spare[0][0], t_ms - SCENE_OUTRO_SLEEP_MS);
         } else {
@@ -356,6 +357,9 @@ const uint8_t *scene_draw(scene_t s, uint32_t t_ms, const beat_pos_t *p, uint8_t
     /* Dance: the core draws it on each Flip and each input; the opening adds the hole's rim. */
     if (entered) {
         show = (show_t){0};
+        /* The Song tag goes up on the LED sign before the first frame. */
+        for (int i = 0; tag && i < 4 && tag[i]; ++i)
+            show.tag[i] = tag[i];
         open = false;
         loading(*(show_fb_t *)W.loaded, 65535u, tag);
     }

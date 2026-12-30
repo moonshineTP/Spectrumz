@@ -212,7 +212,7 @@ void show_shadow(const show_rig_t *rig, int16_t *cx, int16_t *cy, int16_t *rx, i
 | Tầng kiểm chứng | Phạm vi kiểm thử | Kết quả |
 |---|---|---|
 | **Đơn vị C11:** `test_link`, `test_core`, `test_scene`, `test_input` | CRC `0x29B1`, tách khung, bất biến Credit, `k` và `j` tại mép nhịp, mỗi phách đúng một nút, cổ liền ở Meter 2 tới 7, 4 Scene, cung vòng nạp Q0.16, nút `USER`, độ nghiêng và luật `1.2 s` | **Đạt:** 40 ca gồm 3 link, 12 core, 6 scene, 19 input |
-| **App và đối chiếu JS–C:** `App/tests/*.test.mjs` | Tệp `.spz`, luật chờ `3 s`, F-measure, mã băm từng khung `240 × 320` giữa JS và lõi C, Board ảo | **Đạt:** 101/101 test trên Windows và trên CI |
+| **App và đối chiếu JS–C:** `App/tests/*.test.mjs` | Tệp `.spz`, luật chờ `3 s`, F-measure, mã băm từng khung `240 × 320` giữa JS và lõi C, Board ảo | **Đạt:** 104/104 test trên Windows và trên CI |
 | **CI GitHub Actions:** `windows-msys2`, `arm-core`, `app` | Biên dịch sạch trên Windows, biên dịch lõi cho Cortex-M4F với `-Werror`, thực thi 81 test Node | **3/3 job xanh** |
 | **Demo UC1 trên kit thật:** `Src/port/metronome/` | Bốn Scene và các Dance theo bài nhịp gõ không tiếng, vẽ bằng BSP/LTDC; nút `USER` và Gyro; số đo đọc qua SWD | **Đạt `N4`** ngày 30-12-2026: ít nhất `6.000 Flip/s` ở Meter 2 tới 7, sót `0/452`; Gyro không trôi sau `69 s` yên; chờ ghép Link, DAC và TouchGFX |
 

@@ -491,6 +491,179 @@ function drawCat(fb, art, px, head = art.head) {
   for (let r = 0; r < ART_HEAD_H; r++) artRow(fb, head[r], r, hx, hy);
 }
 
+/* ---------------------------------------------------------------- the LED sign (user, 30-12-2026) */
+
+const SIGN_X = SHOW_K.GLOW_X, SIGN_W = SHOW_K.GLOW_W;            // as wide as the footer box
+const SIGN_Y = 6, SIGN_H = 21;                                   // on two cables from the top; 2 + 2 px around the text
+const SIGN_CABLE_L = SIGN_X + 22, SIGN_CABLE_R = SIGN_X + SIGN_W - 24;
+const SIGN_COLS = 56, SIGN_ROWS = 7, SIGN_PITCH = 2, SIGN_LED = 1; // 1 px LEDs 2 px apart: small text, over 9 letters
+const SIGN_LX = SIGN_X + 4, SIGN_LY = SIGN_Y + 4;                // 2 px of black between the rim and the text
+const SIGN_GAP = 8, SIGN_STEP = 6;                               // dark columns between passes; columns per beat
+const LAMP_X = SIGN_X + SIGN_W / 2, LAMP_Y = SIGN_Y + SIGN_H;    // the light comes from the sign's bottom middle
+const RAY_N = 12, RAY_HALF = 896, RAY_TURN = 2112;               // 30 degrees apart; Q16 half width and turn per beat
+const RAY_END = SHOW_K.GLOW_Y, RAY_NEAR = 120, RAY_FAR = 190, RAY_CORE = 80; // ray rows end; dither and core radii
+const GLITTER = 60, GLITTER_NEAR = 110;                          // glints per beat; farther ones are dimmer
+
+/** 5 x 7 LED font (SIGN_FONT): one byte per column, bit 0 on top; digits, then A to Z, then '.'. */
+const SIGN_FONT = [
+  '3E5149453E', '00427F4000', '4261514946', '2141454B31', '1814127F10', '2745454539', '3C4A494930', '0171090503',
+  '3649494936', '064949291E', '7E1111117E', '7F49494936', '3E41414122', '7F4141221C', '7F49494941', '7F09090901',
+  '3E4149497A', '7F0808087F', '00417F4100', '2040413F01', '7F08142241', '7F40404040', '7F020C027F', '7F0408107F',
+  '3E4141413E', '7F09090906', '3E4151215E', '7F09192946', '4649494931', '01017F0101', '3F4040403F', '1F2040201F',
+  '3F4038403F', '6314081463', '0708700807', '6151494543', '0060600000',
+].map((g) => g.match(/../g).map((h) => parseInt(h, 16)));
+
+/**
+ * Column col (0..4) of ch's LED letter, bit 0 on top (sign_column); 0 for a character the font lacks.
+ * @param {string} ch one character
+ * @param {number} col 0..4
+ * @returns {number} the column's 7 bits
+ */
+function signColumn(ch, col) {
+  const c = ch.charCodeAt(0);
+  const i = c >= 48 && c <= 57 ? c - 48 : c >= 65 && c <= 90 ? 10 + c - 65 : ch === '.' ? 36 : -1;
+  return i < 0 ? 0 : SIGN_FONT[i][col];
+}
+
+/**
+ * How far the sign has come at p (sign_travel): steps per beat, split evenly over its Flips; 0
+ * off the map. Only the beat position moves it, so a pause freezes it.
+ * @param {import('./beat.js').BeatPos | null} p beat position
+ * @param {number} perBeat steps per beat
+ * @returns {number} steps
+ */
+function signTravel(p, perBeat) {
+  if (!p) return 0;
+  return perBeat * p.beat + (p.flips ? Math.floor((perBeat * p.flip) / p.flips) : 0);
+}
+
+/**
+ * sin(2 pi turn) in Q14 for turn in Q16, between the table's 256 steps too (sin_fine).
+ * @param {number} turn Q16 of a cycle, non-negative
+ * @returns {number} Q14
+ */
+function sinFine(turn) {
+  // isin at the step below and the one above, and the straight line between them
+  const i = (turn >>> 8) & 0xff, f = turn & 0xff;
+  const a = isin(i << 8), b = isin(((i + 1) & 0xff) << 8);
+  return a + Math.trunc(((b - a) * f) / 256);
+}
+
+/**
+ * The wedge of directions lo..hi from the lamp, Q16 of a turn, 0 pointing right and a quarter
+ * down (wedge_of): each edge's cos and sin once, or open at the horizontal.
+ * @param {number} lo smaller direction
+ * @param {number} hi larger direction
+ * @returns {{rightOpen: boolean, leftOpen: boolean, rc: number, rs: number, lc: number, ls: number} | null} null when it misses the space below the lamp
+ */
+function wedgeOf(lo, hi) {
+  if (hi <= 0 || lo >= 32768) return null;
+  const rightOpen = lo <= 0, leftOpen = hi >= 32768;
+  return {
+    rightOpen, leftOpen,
+    rc: rightOpen ? 0 : sinFine(lo + 16384), rs: rightOpen ? 1 : sinFine(lo),
+    lc: leftOpen ? 0 : sinFine(hi + 16384), ls: leftOpen ? 1 : sinFine(hi),
+  };
+}
+
+/**
+ * The columns a wedge covers dy rows below the lamp (wedge_row).
+ * @param {NonNullable<ReturnType<typeof wedgeOf>>} w the wedge
+ * @param {number} dy rows below the lamp, 1 and up
+ * @returns {[number, number] | null} x0 and x1, or null for none
+ */
+function wedgeRow(w, dy) {
+  // The x of a direction a is LAMP_X + dy cos a / sin a; an open edge is the screen's side
+  const x0 = Math.max(0, w.leftOpen ? 0 : LAMP_X + Math.trunc((dy * w.lc) / w.ls));
+  const x1 = Math.min(SHOW_W - 1, w.rightOpen ? SHOW_W - 1 : LAMP_X + Math.trunc((dy * w.rc) / w.rs));
+  return x0 <= x1 ? [x0, x1] : null;
+}
+
+/**
+ * One ray of light from the lamp, centre at direction c (draw_ray): dimmer with distance,
+ * brighter in its middle near the lamp.
+ * @param {Uint8Array} fb framebuffer
+ * @param {number} c centre direction, Q16 of a turn, may be negative
+ */
+function drawRay(fb, c) {
+  const ray = wedgeOf(c - RAY_HALF, c + RAY_HALF);
+  if (!ray) return;
+  const core = wedgeOf(c - RAY_HALF / 2, c + RAY_HALF / 2);
+  for (let y = LAMP_Y; y < RAY_END; y++) {
+    const dy = y - LAMP_Y + 1;
+    const span = wedgeRow(ray, dy);
+    if (!span) continue;
+    // The brighter middle only near the lamp
+    const [m0, m1] = (core && dy < RAY_CORE && wedgeRow(core, dy)) || [1, 0];
+    for (let x = span[0]; x <= span[1]; x++) {
+      // Every pixel near the lamp, then every other one, then one in four
+      const dx = x - LAMP_X, r2 = dx * dx + dy * dy;
+      const on = r2 < RAY_NEAR * RAY_NEAR ? true : r2 < RAY_FAR * RAY_FAR ? ((x + y) & 1) === 0 : (x & 1) === 0 && (y & 1) === 0;
+      if (on) fb[y * SHOW_W + x] = x >= m0 && x <= m1 && r2 < RAY_CORE * RAY_CORE ? SHOW_K.FADE_SNOW + 3 : FLOOR;
+    }
+  }
+}
+
+/**
+ * The sign's light, behind everything else (sign_light): rays turning with the beat, glints that
+ * change every beat, and the white glow under the sign, the floor's glow turned over.
+ * @param {Uint8Array} fb framebuffer
+ * @param {import('./beat.js').BeatPos | null} p beat position
+ */
+function signLight(fb, p) {
+  // Rays 30 degrees apart, turned by the beat position; each also tried a turn back
+  const turn = signTravel(p, RAY_TURN) % 65536;
+  for (let i = 0; i < RAY_N; i++) {
+    const c = (turn + Math.floor((i * 65536) / RAY_N)) % 65536;
+    drawRay(fb, c);
+    drawRay(fb, c - 65536);
+  }
+  // Glints from a small LCG seeded by the beat, under the sign's glow and above the floor's
+  let g = (Math.imul(p ? p.beat : 0, 2654435761 | 0) + 12345) >>> 0;
+  for (let i = 0; i < GLITTER; i++) {
+    g = (Math.imul(g, 1664525) + 1013904223) >>> 0;
+    const x = (g >>> 8) % SHOW_W;
+    g = (Math.imul(g, 1664525) + 1013904223) >>> 0;
+    const y = LAMP_Y + SHOW_K.GLOW_H + ((g >>> 8) % (RAY_END - LAMP_Y - SHOW_K.GLOW_H));
+    const dx = x - LAMP_X, dy = y - LAMP_Y + 1;
+    fb[y * SHOW_W + x] = dx * dx + dy * dy < GLITTER_NEAR * GLITTER_NEAR ? THEME.SNOW : SHOW_K.FADE_SNOW + 1;
+  }
+  // The glow under the sign: showGlow's rows upside down, Holly turned to Snow
+  for (let y = 0; y < SHOW_K.GLOW_H; y++)
+    for (let x = SIGN_X; x < SIGN_X + SIGN_W; x++) {
+      const slot = showGlow(x, SHOW_K.GLOW_Y + SHOW_K.GLOW_H - 1 - y);
+      if (slot >= 0) fb[(LAMP_Y + y) * SHOW_W + x] = slot === THEME.HOLLY ? THEME.SNOW : slot - SHOW_K.FADE_HOLLY + SHOW_K.FADE_SNOW;
+    }
+}
+
+/**
+ * The sign itself (sign_case): two cables, the case, the LEDs. Lit, they show "<tag>.SPZ"
+ * coming in from the right, one letter per beat, the tag in Snow and ".SPZ" in Holly; unlit,
+ * every LED is out.
+ * @param {Uint8Array} fb framebuffer
+ * @param {string} tag Song tag, up to 4 characters
+ * @param {import('./beat.js').BeatPos | null} p beat position
+ * @param {boolean} lit the LEDs are on
+ */
+function signCase(fb, tag, p, lit) {
+  // The cables, the case's rim and its black face
+  for (let y = 0; y < SIGN_Y; y++) {
+    fb[y * SHOW_W + SIGN_CABLE_L] = fb[y * SHOW_W + SIGN_CABLE_R] = THEME.ASH;
+    fb[y * SHOW_W + SIGN_CABLE_L + 1] = fb[y * SHOW_W + SIGN_CABLE_R + 1] = THEME.STONE;
+  }
+  fillRect(fb, SIGN_X, SIGN_Y, SIGN_W, SIGN_H, FLOOR);
+  fillRect(fb, SIGN_X + 2, SIGN_Y + 2, SIGN_W - 4, SIGN_H - 4, THEME.INK);
+  // The text and SIGN_GAP dark columns make one pass; column c shows it SIGN_COLS columns behind
+  const n = Math.min(tag.length, 4), chars = n + 4, len = chars * 6 + SIGN_GAP, at0 = signTravel(p, SIGN_STEP) % len;
+  for (let c = 0; c < SIGN_COLS; c++) {
+    const at = (at0 + c + len - (SIGN_COLS % len)) % len, ch = Math.floor(at / 6), col = at % 6;
+    const letter = ch < n ? tag[ch] : '.SPZ'[ch < chars ? ch - n : 0];
+    const bits = lit && ch < chars && col < 5 ? signColumn(letter, col) : 0;
+    for (let r = 0; r < SIGN_ROWS; r++)
+      fillRect(fb, SIGN_LX + c * SIGN_PITCH, SIGN_LY + r * SIGN_PITCH, SIGN_LED, SIGN_LED, (bits >> r) & 1 ? (ch < n ? THEME.SNOW : THEME.HOLLY) : THEME.ESPRESSO);
+  }
+}
+
 /**
  * The kit's inputs as show_update_in reads them (show_in_t): none, or all zeros, is
  * show_update's frame; lean wraps like an int16_t, stall like a uint8_t (stall_step's 0..255).
@@ -504,10 +677,11 @@ export function showIn(input) {
 
 /**
  * What the framebuffer shows now (show_t), from all zeros: nothing drawn yet.
- * @returns {{drawn: boolean, valid: boolean, beat: number, flip: number, in: {lean: number, panic: boolean, stall: number}}}
+ * @param {string} [tag] the Song tag on the LED sign over the cat, up to 4 characters; '' for no sign
+ * @returns {{drawn: boolean, valid: boolean, beat: number, flip: number, in: {lean: number, panic: boolean, stall: number}, tag: string}}
  */
-export function createShow() {
-  return { drawn: false, valid: false, beat: 0, flip: 0, in: showIn(null) };
+export function createShow(tag = '') {
+  return { drawn: false, valid: false, beat: 0, flip: 0, in: showIn(null), tag: String(tag).slice(0, 4) };
 }
 
 /**
@@ -531,7 +705,7 @@ export function showUpdateIn(s, fb, art, p, meter, input = null) {
   if (s.drawn && same && s.valid === valid && (!valid || (s.beat === p.beat && s.flip === p.flip))) return false;
   Object.assign(s, { drawn: true, valid, in: now });
   if (valid) Object.assign(s, { beat: p.beat, flip: p.flip });
-  rasterize(fb, art, p, meter, now);
+  rasterize(fb, art, p, meter, now, s.tag ?? '');
   return true;
 }
 
@@ -543,8 +717,9 @@ export function showUpdateIn(s, fb, art, p, meter, input = null) {
  * @param {import('./beat.js').BeatPos | null} p beat position, null outside the Beat map
  * @param {number} meter M or 0
  * @param {{lean?: number, panic?: boolean, stall?: number} | null} [input] the kit's inputs; none draws show_update's frame
+ * @param {string} [tag] show_t's Song tag: the LED sign over the cat; '' for none
  */
-export function rasterize(fb, art, p, meter, input = null) {
+export function rasterize(fb, art, p, meter, input = null, tag = '') {
   // A Meter without a Dance of its own counts as unknown, as in show_update_in
   meter = knownMeter(meter);
   const a = compileArt(art);
@@ -567,6 +742,12 @@ export function rasterize(fb, art, p, meter, input = null) {
   px.body.lean = clamp(px.body.lean, -room - off, room - off);
   // Background, the glow line on the footer, the shadow, the notes over it, then the cat in front
   fillRect(fb, 0, 0, SHOW_W, SHOW_H, BG);
+  // With a Song tag the LED sign hangs over the cat, behind everything else; a glare puts its
+  // light out with the floor's glow, and its text stands where it is
+  if (tag) {
+    if (!sulk) signLight(fb, p);
+    signCase(fb, tag, p, true);
+  }
   // A stall takes the glow and the notes away
   for (let y = SHOW_K.GLOW_Y; !sulk && y < SHOW_K.GLOW_Y + SHOW_K.GLOW_H; y++)
     for (let x = 0; x < SHOW_W; x++) {
@@ -618,10 +799,12 @@ function barDots(fb, meter, lit) {
  * @param {ReturnType<typeof showRig>} rig pose in ZOOM pixels with body.lean 0 (scenePose of SCENE.OUTRO)
  * @param {number} meter M or 0
  * @param {boolean} back the cat has turned its back
+ * @param {boolean} [sign] the Dance had an LED sign (a Song tag): it hangs there dark, with no light
  */
-export function rasterizeAfter(fb, art, rig, meter, back) {
+export function rasterizeAfter(fb, art, rig, meter, back, sign = false) {
   const a = compileArt(art), s = showShadow(rig);
   fillRect(fb, 0, 0, SHOW_W, SHOW_H, BG);
+  if (sign) signCase(fb, '', null, false);
   fillRect(fb, FOOT_X, FOOT_Y, FOOT_W, FOOT_H, FLOOR);
   ellipse(fb, s.cx, s.cy, s.rx, s.ry, SHADOW);
   // A header without the back view keeps the front layers

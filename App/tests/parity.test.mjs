@@ -327,6 +327,43 @@ test('show_update_in remembers what it drew: no redraw, and a stall stays stiff'
   assert.ok(redraws > 0 && skips > 0);
 });
 
+test('the LED sign: every Meter, tag, position and stall draws the same frame as the C core', () => {
+  const fb = new Uint8Array(SHOW_W * SHOW_H), frames = new Set();
+  for (const [meter, tag, n, stall, ret, fnv] of tagged.sign.map(([m, t, ...rest]) => [Number(m), t, ...rest.map(Number)])) {
+    // A fresh show_t with the tag set, as the caller does before the Dance's first frame
+    assert.equal(ret, 1);
+    const p = new BeatLocator({ marks, sampleRate: 22050, meter, firstDownbeat: 0 }).locate(n);
+    assert.equal(showUpdateIn(createShow(tag), fb, art, p, meter, { lean: 0, panic: false, stall }), true);
+    assert.equal(frameHash(fb), fnv, `sign M=${meter} tag=${tag} n=${n} stall=${stall}`);
+    frames.add(fnv);
+  }
+  // 7 Meters, 3 tags, 5 positions, 3 stalls, and no two cases alike by accident
+  assert.equal(tagged.sign.length, 7 * 3 * 5 * 3);
+  assert.ok(frames.size > 7 * 3 * 3 * 2, `${frames.size} different frames`);
+});
+
+test('the LED sign moves Flip by Flip only: one show_t through 40 positions in a row', () => {
+  const fb = new Uint8Array(SHOW_W * SHOW_H), s = createShow('PINE');
+  let redraws = 0;
+  for (const [n, ret, beat, flip, fnv] of num(tagged.signseq)) {
+    const p = new BeatLocator({ marks, sampleRate: 22050, meter: 4, firstDownbeat: 0 }).locate(n);
+    assert.deepEqual([p.beat, p.flip], [beat, flip], `position at n=${n}`);
+    assert.equal(+showUpdateIn(s, fb, art, p, 4, null), ret, `redraw at n=${n}`);
+    assert.equal(frameHash(fb), fnv, `frame at n=${n}`);
+    redraws += ret;
+  }
+  assert.ok(redraws > 5 && redraws < 40, `${redraws} redraws`);
+});
+
+test('the Outro keeps the LED sign hanging dark, no light', () => {
+  const fb = new Uint8Array(SHOW_W * SHOW_H);
+  for (const [meter, back, t, fnv] of num(tagged.signafter)) {
+    rasterizeAfter(fb, art, scenePose(SCENE.OUTRO, t).rig, meter, !!back, true);
+    assert.equal(frameHash(fb), fnv, `signafter M=${meter} t=${t}`);
+  }
+  assert.equal(tagged.signafter.length, 8);
+});
+
 test('show_in_t: no input is the plain frame, lean wraps like C, the extra faces fit', () => {
   assert.deepEqual(showIn(null), { lean: 0, panic: false, stall: 0 });
   // int16_t lean and uint8_t stall wrap like C

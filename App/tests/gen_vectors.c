@@ -41,6 +41,10 @@
  *   showin   meter n lean panic stall ret fnv: show_update_in from a fresh show_t, stall 0..255
  *   showseq  seq meter n lean panic stall ret fnv: show_update_in on one show_t that keeps
  *            what it drew, so the no-redraw rule and a stall's stiffness show
+ * Last, the LED sign (a show_t with a Song tag):
+ *   sign     meter tag n stall ret fnv: show_update_in from a fresh show_t
+ *   signseq  n ret beat flip fnv: one show_t with tag PINE at Meter 4, 40 positions in a row
+ *   signafter meter back t fnv: show_after with the dark sign
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -172,7 +176,7 @@ static void print_scenes(show_fb_t fb)
         for (size_t i = 0; i < sizeof at / sizeof at[0]; ++i) {
             const scene_pose_t p = scene_pose(SCENE_OUTRO, at[i]);
             const bool back = at[i] >= SCENE_OUTRO_TURN_MS;
-            show_after(fb, &p.rig, meters[m], back);
+            show_after(fb, &p.rig, meters[m], back, false);
             printf("after %u %d %u %u\n", meters[m], back, at[i], fnv1a(fb));
         }
 }
@@ -431,6 +435,62 @@ static void print_inputs(const uint32_t *marks, show_fb_t fb)
     }
 }
 
+/** @brief Copies a Song tag of up to 4 characters into s, as the caller of show_update_in does. */
+static void set_tag(show_t *s, const char *tag)
+{
+    for (int i = 0; i < 4 && tag[i]; ++i)
+        s->tag[i] = tag[i];
+}
+
+/**
+ * @brief The LED sign: show_update_in with a Song tag from a fresh show_t, for every Meter with a
+ *        Dance and the unknown one, tags of 3 and 4 characters and one with digits, outside and
+ *        inside the Beat map, running, falling and glaring; then one show_t over 40 Play positions
+ *        in a row, so the scroll and the rays move Flip by Flip; then show_after with the dark sign.
+ */
+static void print_sign(const uint32_t *marks, show_fb_t fb)
+{
+    static const char *const tags[] = {"PURR", "RAY", "R2D2"};
+    static const uint8_t meters[] = {0, 2, 3, 4, 5, 6, 7};
+    static const uint8_t stalls[] = {0, 128, STALL_DONE};
+    const uint32_t ns[] = {0, marks[20] + 777, marks[31] + 5000, marks[N_MARKS / 2] + 3333, marks[N_MARKS - 1] + 2000};
+    for (size_t mi = 0; mi < sizeof meters; ++mi)
+        for (size_t ti = 0; ti < sizeof tags / sizeof tags[0]; ++ti)
+            for (size_t ni = 0; ni < sizeof ns / sizeof ns[0]; ++ni)
+                for (size_t si = 0; si < sizeof stalls; ++si) {
+                    beat_map_t map = {marks, N_MARKS, 22050, meters[mi], 0};
+                    uint32_t cursor = 0;
+                    beat_pos_t p = {0};
+                    const bool ok = beat_locate(&map, ns[ni], &cursor, &p);
+                    show_t sh = {0};
+                    set_tag(&sh, tags[ti]);
+                    const show_in_t in = {0, false, stalls[si]};
+                    const bool r = show_update_in(&sh, fb, ok ? &p : NULL, map.meter, &in);
+                    printf("sign %u %s %u %u %d %u\n", map.meter, tags[ti], ns[ni], stalls[si], r, fnv1a(fb));
+                }
+    /* One show_t through 40 positions 1,500 samples apart: a redraw on each new Flip only */
+    beat_map_t map = {marks, N_MARKS, 22050, 4, 0};
+    show_t sh = {0};
+    set_tag(&sh, "PINE");
+    uint32_t cursor = 0;
+    for (uint32_t k = 0; k < 40; ++k) {
+        const uint32_t n = marks[10] + k * 1500u;
+        beat_pos_t p = {0};
+        const bool ok = beat_locate(&map, n, &cursor, &p);
+        const bool r = show_update_in(&sh, fb, ok ? &p : NULL, map.meter, NULL);
+        printf("signseq %u %d %u %u %u\n", n, r, p.beat, p.flip, fnv1a(fb));
+    }
+    /* The Outro with the dark sign, at the turn and in the nap */
+    static const uint32_t at[] = {0, 300, 1300, 2200};
+    for (size_t m = 0; m < 2; ++m)
+        for (size_t i = 0; i < sizeof at / sizeof at[0]; ++i) {
+            const scene_pose_t pose = scene_pose(SCENE_OUTRO, at[i]);
+            const bool back = at[i] >= SCENE_OUTRO_TURN_MS;
+            show_after(fb, &pose.rig, m ? 4 : 0, back, true);
+            printf("signafter %u %d %u %u\n", m ? 4u : 0u, back, at[i], fnv1a(fb));
+        }
+}
+
 /** @brief Prints one vector line per sampled Play position for every Meter and Downbeat. */
 int main(int argc, char **argv)
 {
@@ -493,7 +553,8 @@ int main(int argc, char **argv)
             }
         }
     }
-    /* The kit's inputs last, so every line above keeps its place */
+    /* The kit's inputs, then the LED sign, so every line above keeps its place */
     print_inputs(marks, fb);
+    print_sign(marks, fb);
     return 0;
 }
