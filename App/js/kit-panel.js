@@ -297,7 +297,6 @@ export function mountKitPanel(el, board, { onPlug } = {}) {
   let deg = 0;          // the kit's physical angle, degrees, clockwise +
   let drag = null;      // {x, from, sign, to} while the pointer holds the kit
   let keyDir = 0;       // -1 or 1 while an arrow key is held
-  let pulled = false;   // the user pulled the plug: the kit has no power
   let level = KNOB_START; // the amplifier's knob, 0 (off) to 1
   let last = performance.now();
 
@@ -332,7 +331,6 @@ export function mountKitPanel(el, board, { onPlug } = {}) {
   // In real-board mode, the physical USB cable controls power and Link.
   $('.kp-plug').addEventListener('click', () => {
     if (mode === 'board') return;
-    pulled = !!board?.plugged;
     if (board) board.setPlugged(!board.plugged);
     else onPlug?.();
   });
@@ -438,7 +436,7 @@ export function mountKitPanel(el, board, { onPlug } = {}) {
     stage.classList.toggle('kp-idle', mode === 'idle');
     stage.classList.toggle('kp-hw', isHw);
     stage.classList.toggle('kp-unplugged', !pluggedIn);
-    stage.classList.toggle('kp-dark', isMock && (pulled || !board.running));
+    stage.classList.toggle('kp-dark', isMock && !board.running);
     stage.classList.toggle('kp-sounding', isMock ? board.sounding && level > 0 : (isHw && liveSounding));
     knob.title = isHw ? 'Đang nối Board cứng: vặn núm trên ampli thật' : 'Vặn núm, lăn chuột, hoặc phím ↑ ↓';
     drawWait();
@@ -471,7 +469,6 @@ export function mountKitPanel(el, board, { onPlug } = {}) {
       drag = null;
       keyDir = 0;
       hand = null;
-      if (board || mode === 'board') pulled = false;
       // The new Board ảo's sound comes through the same amplifier
       board?.dac.setVolume(knobGain(level));
     },
