@@ -1,5 +1,4 @@
 % Spectrumz: báo cáo tiền khả thi. Dựng từ thư mục này: latexmk -pdf -outdir=build prefeasibility.tex
-% Mọi số liệu, hợp đồng và tiêu chí đối chiếu trực tiếp với Report/spec/spec.pdf (SoT).
 \documentclass[a4paper,10pt]{article}
 \input{../common/style}
 \input{../common/team}
@@ -32,13 +31,13 @@
 \begin{minipage}[c]{0.88\textwidth}
 \spzwordmark[0.055cm]\hfill{\small \coursecode{} \coursename, nhóm \teamname}\\[3pt]
 {\large Máy phát nhạc nhúng có chú mèo \damdam{} nhảy theo nhịp}\\[2pt]
-{\footnotesize Giảng viên hướng dẫn: \lecturer. Cập nhật và đóng băng ngày \docdate{} theo kiến trúc Spectrumz hiện hành (đủ F7 nút nhấn và F8 cảm biến); đặc tả chi tiết ở \texttt{Report/spec/spec.pdf}.}
+{\footnotesize Giảng viên hướng dẫn: \lecturer. \docdate. Đánh giá khả thi trước khi hiện thực.}
 \end{minipage}
 \end{keybox}
 
-\textbf{Kết luận trước.} Dự án Spectrumz khả thi trên kit STM32F429I-DISC1 sẵn có với nhóm bốn thành viên. App trên trình duyệt Chrome đảm nhận phần nặng nhưng không gấp: giải mã nhạc về PCM 22.05~kHz một kênh và tính trước Beat map của cả bài. Board STM32F429I-DISC1 giữ trọn phần thời gian thực có hạn chót theo mẫu: nhận luồng qua cổng COM ảo ST-LINK ở 921{,}600 baud (dư 2.08 lần băng thông), điều khiển luồng bằng Credit, phát ra loa qua DAC 12 bit dùng DMA vòng và lật khung hình \damdam{} hai lớp trên TouchGFX từ 6 Flip/s trở lên.
+\textbf{Kết luận trước.} Dự án Spectrumz khả thi trên kit STM32F429I-DISC1 sẵn có với nhóm bốn thành viên. App trên trình duyệt Chrome đảm nhận phần nặng nhưng không gấp: giải mã nhạc về PCM 22.05~kHz một kênh và tính trước Beat map của cả bài. Board STM32F429I-DISC1 giữ trọn phần thời gian thực có hạn chót theo mẫu: nhận luồng qua cổng COM ảo ST-LINK ở 921{,}600 baud (dư 2.08 lần băng thông), điều khiển luồng bằng Credit, phát ra loa qua DAC 12 bit dùng DMA vòng và lật khung hình \damdam{} hai lớp trên LCD từ 6 Flip/s trở lên.
 
-\textbf{Ba điểm tựa chính:} (1) \emph{Chia việc theo hạn chót:} việc có hạn chót tính bằng mẫu chạy trên Board, xử lý ngoại tuyến đặt ở App; (2) \emph{Một lõi số nguyên, ba nơi chạy:} Board, bản xem trước PC và App dùng chung luật lật khung nguyên nên ra đúng cùng một khung hình; (3) \emph{Credit biến Board thành đồng hồ chủ:} đệm 64~KB trong CCM không bao giờ tràn và độ lệch đồng hồ giữa máy tính với vi điều khiển không dồn vào đệm.
+\textbf{Ba điểm tựa chính:} (1) \emph{Chia việc theo hạn chót:} việc có hạn chót tính bằng mẫu chạy trên Board, xử lý ngoại tuyến đặt ở App; (2) \emph{Một lõi số nguyên, ba nơi chạy:} Board, bản xem trước PC và App dùng chung luật lật khung nguyên nên ra đúng cùng một Flip và tư thế; (3) \emph{Credit biến Board thành đồng hồ chủ:} đệm 64~KB trong CCM không bao giờ tràn và độ lệch đồng hồ giữa máy tính với vi điều khiển không dồn vào đệm.
 
 \section{Sứ mệnh, bài toán và cơ chế cốt lõi}
 Nghe nhạc trên bàn làm việc thường thiếu phản hồi thị giác gắn trực tiếp với phách của bài hát. Spectrumz ghép tiếng nhạc và chú mèo pixel \damdam{} vào cùng một mạch thời gian thực, chạy trọn trên một sợi cáp USB duy nhất.
@@ -51,7 +50,7 @@ Vì Board không phải tự dò nhịp trên dòng âm thanh thô, bài toán n
 \[ \varphi = \frac{\text{into}}{\text{span}}, \qquad k = \left\lceil \frac{f\cdot\text{span}}{f_s} \right\rceil, \qquad j = \left\lfloor \frac{\text{into}\cdot k}{\text{span}} \right\rfloor = \lfloor \varphi k \rfloor, \qquad f = 6~\text{Hz}. \]
 Nhờ làm tròn lên, tốc độ lật luôn thỏa $f \le R_{\text{Flip}} < f + B/60$, tức từ 6 tới dưới 9 Flip/s với mọi tempo $B \le 180$ nhịp/phút. Lần lật $j = 0$ luôn rơi đúng đầu nhịp, giữ cú nhún khớp tiếng trống.
 
-\begin{table}[H]\centering\caption{Thuật ngữ cốt lõi dùng thống nhất với bản đặc tả}\label{tab:pf-terms}
+\begin{table}[H]\centering\caption{Thuật ngữ cốt lõi}\label{tab:pf-terms}
 \begin{dtab}\begin{tabularx}{\textwidth}{L{2.7cm}L{1.1cm}Y}
 \toprule\hrow \hd{Thuật ngữ} & \hd{Ký hiệu} & \hd{Nghĩa}\\\midrule
 App & & trang web Spectrumz chạy trên Chrome, giải mã nhạc và lập Beat map\\
@@ -64,26 +63,26 @@ Playout buffer, Credit & $C$, $K$ & vòng đệm $C = 32{,}768$ mẫu (64~KB) tr
 \end{tabularx}\end{dtab}\end{table}
 
 \section{Ranh giới App--Board và tiêu chí thành công}
-Để vi điều khiển tập trung đúng vào nội dung môn học (ngoại vi, DMA, FreeRTOS, TouchGFX) thay vì gánh giải mã định dạng nhạc, ranh giới công việc được kẻ theo một câu hỏi duy nhất: tác vụ nào có hạn chót tính bằng mẫu thì ở Board, phần còn lại ở App (Bảng~\ref{tab:pf-boundary}).
+Để vi điều khiển tập trung đúng vào nội dung môn học (ngoại vi, DMA, FreeRTOS, LTDC) thay vì gánh giải mã định dạng nhạc, ranh giới công việc được kẻ theo một câu hỏi duy nhất: tác vụ nào có hạn chót tính bằng mẫu thì ở Board, phần còn lại ở App (Bảng~\ref{tab:pf-boundary}).
 
 \begin{table}[H]\centering\caption{Phân công giữa App và Board}\label{tab:pf-boundary}
 \begin{dtab}\begin{tabularx}{\textwidth}{L{5.2cm}L{1.6cm}Y}
 \toprule\hrow \hd{Tác vụ} & \hd{Nơi chạy} & \hd{Lý do}\\\midrule
 Giải mã mp3, flac, ogg, wav về 22.05~kHz mono & App & Web Audio API của Chrome hỗ trợ sẵn \cite{w3c:webaudio}\\
 \srow Tìm tempo, nhịp đầu và rải Beat mark & App & phân tích cả bài từ hai phía chính xác ngay từ ô nhịp đầu \cite{npm:wabd}\\
-Chọn hoặc ước lượng Meter & App & người dùng chọn Meter từ 2 tới 7; bộ ước lượng bass $<200$~Hz đang hoàn thiện\\
+Ước lượng Meter & App & App tự tìm Meter từ 2 tới 7 và Downbeat đầu từ bass $<200$~Hz; không rõ thì Board không nhấn Downbeat\\
 \srow Cấp Credit và phát mẫu DAC đúng $1/f_s$ & Board & chỉ Board biết đệm còn trống và nắm hạn chót 11.6~ms mỗi nửa đệm\\
 Tính Beat phase, chọn Flip và dời ảnh mèo & Board & phải khóa theo mẫu đang ra loa, không theo mẫu vừa gửi\\
 \srow Nút nhấn \texttt{USER} (\texttt{PA0}) và Gyro \texttt{SPI5} & Board & F7 tạm dừng/phát tiếp (20 lần bấm: 10 dừng, 10 phát tiếp, $\le 100$~ms); F8 tích phân suy giảm + deadzone nghiêng mèo theo kit ($\le 100$~ms, 0 trôi trong 60~s yên)\\
 \bottomrule
 \end{tabularx}\end{dtab}\end{table}
 
-Mạch âm thanh chưa chốt: nối thẳng hay qua lọc RC sẽ quyết định sau khi nghe và đo ở bàn thử. Chân 5~V của kit chỉ cấp dưới 100~mA cho mạch ngoài (UM1670, mục 7.4 \cite{st:um1670}); nếu vượt, nhóm giới hạn âm lượng hoặc cấp nguồn rời và phát biểu lại N5. Bảng~\ref{tab:pf-goal} khóa sáu tiêu chí nghiệm thu đo được cho toàn hệ thống.
+Mạch âm thanh (nối thẳng hay qua lọc RC) được chọn theo phép nghe và đo ở bàn thử. Chân 5~V của kit chỉ cấp dưới 100~mA cho mạch ngoài (UM1670, mục 7.4 \cite{st:um1670}); nếu vượt, nhóm giới hạn âm lượng hoặc cấp nguồn rời và phát biểu lại N5. Bảng~\ref{tab:pf-goal} khóa sáu tiêu chí nghiệm thu đo được cho toàn hệ thống.
 
-\begin{table}[H]\centering\caption{Sáu tiêu chí thành công đo được (đồng bộ với bản đặc tả)}\label{tab:pf-goal}
+\begin{table}[H]\centering\caption{Sáu tiêu chí thành công đo được}\label{tab:pf-goal}
 \begin{dtab}\begin{tabularx}{\textwidth}{L{0.7cm}L{2.2cm}L{4.5cm}Y}
 \toprule\hrow \hd{Mã} & \hd{Tiêu chí} & \hd{Ngưỡng đạt} & \hd{Cách kiểm chứng}\\\midrule
-N1 & Bám nhịp & F-measure $\ge 0.80$ trong cửa sổ $\pm 70$~ms & chấm Beat map trên bộ bài nhịp gõ tổng hợp và nhạc thật có đáp án chuẩn\\
+N1 & Bám nhịp & F-measure $\ge 0.80$ trong cửa sổ $\pm 70$~ms & chấm bộ dò trên bài nhịp gõ tổng hợp (mốc phách biết trước); nhạc thật soát trên dải lệch phách\\
 \srow N2 & Liền mạch & 0 Underrun trong 10 phút phát & đọc bộ đếm Underrun trong STATUS\\
 N3 & Khớp hình, tiếng & Flip $j=0$ lệch tiếng trống trong $\pm 40$~ms & quay 240 khung/s cả loa lẫn LCD (tính cả 1 khung quét $\approx 16$~ms)\\
 \srow N4 & Mượt & $\ge 6$ Flip/s ở mọi tempo & chứng minh theo luật lật và kiểm bằng unit test lõi\\
@@ -106,9 +105,9 @@ Khi người dùng bấm Play, App lần lượt gửi \texttt{HELLO}, \texttt{S
 \begin{dtab}\begin{tabularx}{\textwidth}{L{4.0cm}YL{2.6cm}L{2.3cm}}
 \toprule\hrow \hd{Chặng} & \hd{Dữ liệu} & \hd{Chu kỳ / Hạn chót} & \hd{Ngữ cảnh chạy}\\\midrule
 App $\to$ Link (Web Serial) & khung \texttt{A5}, tải tối đa 1{,}024~B, CRC-16 & theo Credit, tối đa 91.6~KB/s & Chrome (Host)\\
-\srow USART1 $\to$ Playout buffer & byte nối tiếp qua DMA vòng, tách khung & liên tục; STATUS mỗi 20~ms & DMA + luồng Link\\
+\srow USART1 $\to$ Playout buffer & byte nối tiếp qua DMA vòng, tách khung & liên tục; STATUS mỗi 20~ms & DMA + ngắt UART\\
 Playout buffer $\to$ DAC PA5 & nửa đệm $H = 256$ mẫu đổi 16 $\to$ 12 bit & mỗi 11.6~ms ($f_s = 22.05$~kHz) & TIM7 + callback DMA\\
-\srow Beat phase $\to$ TouchGFX & vị trí đầu, thân và bóng từ \texttt{show\_place} & $\ge 6$ Flip/s, quét $\approx 60$~Hz & luồng GUI + LTDC\\
+\srow Beat phase $\to$ LCD & khung hình của một Flip, đổi sang RGB565 & $\ge 6$ Flip/s, quét $\approx 60$~Hz & luồng \texttt{screen} + LTDC\\
 \bottomrule
 \end{tabularx}\end{dtab}\end{table}
 
@@ -119,9 +118,9 @@ Vì UART không có cơ chế điều khiển luồng phần cứng, Board tự 
 \[ K = \min\bigl(2(r + C),\; 2T\bigr), \qquad \text{App chỉ gửi khi } s + \text{len} \le K \;\Rightarrow\; w - r \le C. \]
 Bất biến $w - r \le C$ đảm bảo Playout buffer không bao giờ tràn, ngay cả khi gói STATUS đến trễ hoặc thất lạc. Quan trọng hơn, vì $r$ do đồng hồ DAC của Board quyết định, Board trở thành đồng hồ chủ và mọi sai lệch thạch anh giữa máy tính với vi điều khiển không tích tụ trong đệm. Với $C = 32{,}768$ mẫu (64~KB), đệm nạp đầy sau $0.72$~s và chịu được trình duyệt khựng tới $1.49$~s mà không cạn tiếng.
 
-Ở ngõ ra âm thanh, TIM7 ($f_{\text{TIM}} = 90$~MHz, $A + 1 = 4{,}082$) kích DAC 12 bit trên chân PA5 đều đặn, cho tỉ số tín hiệu trên nhiễu lượng tử xấp xỉ 74~dB \cite{it4210:ch5}. DMA chạy vòng trên bộ đệm $2H = 512$ mẫu nên CPU chỉ xử lý một lần mỗi 11.6~ms; thời gian ngắt sẽ được đo trực tiếp bằng bộ đếm chu kỳ DWT trên bàn thử.
+Ở ngõ ra âm thanh, TIM7 ($f_{\text{TIM}} = 90$~MHz, $A + 1 = 4{,}082$) kích DAC 12 bit trên chân PA5 đều đặn, cho tỉ số tín hiệu trên nhiễu lượng tử xấp xỉ 74~dB \cite{it4210:ch5}. DMA chạy vòng trên bộ đệm $2H = 512$ mẫu nên CPU chỉ xử lý một lần mỗi 11.6~ms; thời gian ngắt được đo trực tiếp bằng bộ đếm chu kỳ DWT.
 
-\section{Khả thi hiển thị: \damdam{} hai lớp và TouchGFX}
+\section{Khả thi hiển thị: \damdam{} hai lớp qua LTDC}
 Thay vì lưu hàng chục ảnh toàn khung tốn flash và vẽ thẳng thanh ghi LTDC, Spectrumz tổ chức \damdam{} thành pixel art $64 \times 72$ gồm hai lớp đầu--thân chồng nhau 14 hàng ở cổ, khi nhảy vẽ ở cỡ 2.7 lần, tức $172 \times 194$ điểm ảnh. Mọi chuyển động nằm trong vùng chồng nên cổ mèo không bao giờ hở. Điệu nhảy do Meter quyết định, mỗi nhịp trong ô là một nút tư thế: Vô Tư ($M = 2$), Du Dương ($M = 3$), Hào Hứng ($M = 4$, Hình~\ref{fig:pf-cat}); $M = 5, 6, 7$ ghép từ nhóm 2 và 3.
 
 \begin{figure}[H]\centering
@@ -129,18 +128,18 @@ Thay vì lưu hàng chục ảnh toàn khung tốn flash và vẽ thẳng thanh 
 \caption{Một ô nhịp Hào Hứng ($M = 4$, 3 Flip/nhịp) do lõi C11 vẽ trên bản xem trước PC; chấm đỏ chỉ Downbeat.}\label{fig:pf-cat}
 \end{figure}
 
-Trên Board, giao diện dựng bằng TouchGFX theo Chương 6 học phần \cite{it4210:ch6}: \texttt{Model::tick()} đọc $n$, gọi lõi \texttt{beat\_locate}, \texttt{show\_rig}, \texttt{show\_place}, rồi View dời hai \texttt{Image} đầu--thân trong \texttt{handleTickEvent()}. Cách tách \emph{độ chia -- lấy mẫu -- khung hình} ở Bảng~\ref{tab:pf-grid} cho thấy sàn 6 Flip/s giữ đúng nhịp mà vẫn dư tải cho DMA2D và LTDC.
+Trên Board, luồng \texttt{screen} đọc $n$, gọi lõi \texttt{beat\_locate} và \texttt{show\_rig}, vẽ một khung chỉ số màu, đổi sang RGB565 vào khung ẩn rồi cho LTDC đổi khung ở vertical blank. Lõi vẽ từng hàng vì nghiêng kit thì mỗi hàng của thân trượt một đoạn riêng. Cách tách \emph{độ chia -- lấy mẫu -- khung hình} ở Bảng~\ref{tab:pf-grid} cho thấy sàn 6 Flip/s giữ đúng nhịp và CPU chỉ phải vẽ khi tới một Flip.
 
 \begin{table}[H]\centering\caption{Ba lớp khái niệm ở hình ảnh và chuyển động của \damdam{}}\label{tab:pf-grid}
 \begin{dtab}\begin{tabularx}{\textwidth}{L{1.8cm}YY}
 \toprule\hrow \hd{Lớp} & \hd{Ở hình ảnh} & \hd{Ở chuyển động}\\\midrule
 Độ chia & pixel art $64 \times 72$, khi nhảy phóng 2.7 lần thành $172 \times 194$ điểm ảnh & $k$ lần Flip mỗi nhịp, sàn $f = 6$~Hz ($6\text{–}9$ Flip/s)\\
-\srow Lấy mẫu & độ lệch đầu--thân tính bằng số nguyên, kẹp trong vùng chồng 14 hàng & lệnh dời ảnh chờ lượt quét kế, tối đa 1 khung ($\approx 16$~ms ở 60~Hz)\\
-Khung hình & LCD $240 \times 320$ RGB565 (150~KB/khung, 300~KB đệm đôi trong SDRAM) & TouchGFX vẽ vùng đổi bằng DMA2D, LTDC quét độc lập\\
+\srow Lấy mẫu & độ lệch đầu--thân tính bằng số nguyên, kẹp trong vùng chồng 14 hàng & khung mới chờ lượt quét kế, tối đa 1 khung ($\approx 16$~ms ở 60~Hz)\\
+Khung hình & LCD $240 \times 320$ RGB565 (150~KB/khung, 300~KB đệm đôi trong SDRAM) & CPU vẽ khung chỉ số màu rồi đổi sang RGB565, LTDC quét độc lập\\
 \bottomrule
 \end{tabularx}\end{dtab}\end{table}
 
-Nhờ độ trễ quét tối đa $\approx 16$~ms nhỏ hơn nửa ngưỡng $\pm 40$~ms của tiêu chí N3, đồng bộ hình--tiếng đạt yêu cầu mà không cần nội suy khung hay xoay ảnh TextureMapper (vốn làm nhòe nét pixel).
+Nhờ độ trễ quét tối đa $\approx 16$~ms nhỏ hơn nửa ngưỡng $\pm 40$~ms của tiêu chí N3, đồng bộ hình--tiếng đạt yêu cầu mà không cần nội suy khung.
 
 \section{Ngân sách tài nguyên và phán quyết tiền khả thi}
 Đặt toàn bộ nhu cầu của Spectrumz cạnh năng lực thật của STM32F429I-DISC1 \cite{st:um1670}, chỉ đường truyền UART là tài nguyên cần theo sát nhưng vẫn còn hệ số dư 2.08 lần. Bảng~\ref{tab:pf-budget} và Bảng~\ref{tab:pf-verdict} tổng hợp ngân sách và đánh giá khả thi cho từng phân hệ.
@@ -149,9 +148,9 @@ Nhờ độ trễ quét tối đa $\approx 16$~ms nhỏ hơn nửa ngưỡng $\p
 \begin{dtab}\begin{tabularx}{\textwidth}{L{2.5cm}L{3.0cm}Y}
 \toprule\hrow \hd{Tài nguyên} & \hd{Phần cứng có} & \hd{Spectrumz sử dụng}\\\midrule
 Link UART & 92{,}160 B/s & PCM 44{,}100 B/s cộng 0.6\% đầu khung; còn dư 2.08 lần\\
-\srow CPU & Cortex-M4F 180~MHz & tách khung UART, tính số nguyên và tick TouchGFX nhẹ; thời gian ISR DAC đo trên bàn thử\\
-SRAM / CCM & 192~KB SRAM + 64~KB CCM & Playout buffer 64~KB đặt trọn trong CCM; đệm DMA và ngăn xếp FreeRTOS nằm trong SRAM chính (chưa đo \texttt{.map})\\
-\srow SDRAM & 8~MB ngoài qua FMC & 300~KB đệm đôi RGB565 cho TouchGFX (dưới 4\% dung lượng)\\
+\srow CPU & Cortex-M4F 180~MHz & tách khung UART, tính số nguyên, vẽ khung hình và đổi sang RGB565; thời gian ISR DAC đo trên bàn thử\\
+SRAM / CCM & 192~KB SRAM + 64~KB CCM & Playout buffer 64~KB đặt trọn trong CCM; đệm DMA và ngăn xếp FreeRTOS nằm trong SRAM chính\\
+\srow SDRAM & 8~MB ngoài qua FMC & 300~KB đệm đôi RGB565 cho LTDC (dưới 4\% dung lượng)\\
 \bottomrule
 \end{tabularx}\end{dtab}\end{table}
 
@@ -160,19 +159,19 @@ SRAM / CCM & 192~KB SRAM + 64~KB CCM & Playout buffer 64~KB đặt trọn trong 
 \toprule\hrow \hd{Phân hệ} & \hd{Mức} & \hd{Cơ sở đánh giá}\\\midrule
 App (giải mã, Beat map, Board ảo) & \vG & dùng Web Audio, \texttt{web-audio-beat-detector} và Web Serial chuẩn \cite{w3c:webaudio,npm:wabd,wicg:serial}\\
 \srow Lõi C11 (\texttt{link, player, beat, show, scene}) & \vG & C11 thuần không gọi HAL, chỉ dùng số nguyên, có thể kiểm độc lập trên máy tính trước khi nạp Board\\
-Truyền dẫn ST-LINK VCP + Credit & \vA & tốc độ lý thuyết dư 2.08 lần; cần đo thông lượng thực tế trên cổng COM ảo ở bàn thử\\
-\srow Phát tiếng TIM7 + DAC + DMA vòng & \vA & dùng đúng mô hình HAL của Chương 5; cần hoàn thiện firmware và lọc RC ngõ ra PA5\\
-Hiển thị TouchGFX hai lớp & \vA & template STM32F429I-DISCO cấu hình sẵn LTDC/SDRAM/FreeRTOS; cần ghép Designer\\
+Truyền dẫn ST-LINK VCP + Credit & \vA & tốc độ lý thuyết dư 2.08 lần; mức đánh giá phụ thuộc phép đo thông lượng thực trên cổng COM ảo\\
+\srow Phát tiếng TIM7 + DAC + DMA vòng & \vA & dùng đúng mô hình HAL của Chương 5; phần phải làm là firmware và lọc RC ngõ ra PA5\\
+Hiển thị hai lớp qua LTDC & \vA & BSP của ST khởi động LTDC, SDRAM và ILI9341; phần phải làm là raster và tráo khung\\
 \bottomrule
 \end{tabularx}\end{dtab}\end{table}
 
 \section{Kế hoạch triển khai, phân công và sổ rủi ro}
-Nhóm bốn thành viên chia bốn mũi việc độc lập nhờ hợp đồng lõi C11 và Board ảo: mũi App có thể chạy kiểm thử giao thức mà không cần chờ phần cứng, còn mũi Firmware kiểm trực tiếp từng ngoại vi trên kit. Bảng~\ref{tab:pf-plan} và Bảng~\ref{tab:pf-risk} khóa phân công và phương án giảm thiểu rủi ro trước buổi vấn đáp.
+Nhóm bốn thành viên chia bốn mũi việc độc lập nhờ hợp đồng lõi C11 và Board ảo: mũi App có thể chạy kiểm thử giao thức mà không cần chờ phần cứng, còn mũi Firmware kiểm trực tiếp từng ngoại vi trên kit. Bảng~\ref{tab:pf-plan} và Bảng~\ref{tab:pf-risk} nêu phân công và phương án giảm thiểu rủi ro.
 
-\begin{table}[H]\centering\caption{Phân công bốn Use Case song song (đồng bộ với bảng phân rã công việc)}\label{tab:pf-plan}
+\begin{table}[H]\centering\caption{Phân công bốn Use Case song song}\label{tab:pf-plan}
 \begin{dtab}\begin{tabularx}{\textwidth}{L{3.2cm}YL{3.8cm}}
 \toprule\hrow \hd{Use Case / Chủ trì} & \hd{Phạm vi chính} & \hd{Điều kiện hoàn thành}\\\midrule
-UC1 · Hoạt họa \& App (Hưng) & Dam Dam 2 lớp, Dance theo Meter 2--7, 4 Scene, App, Board ảo, F7 nút \texttt{USER} \texttt{PA0} và F8 Gyro \texttt{SPI5} & N4 ($\ge 6$ Flip/s), 20 bấm: 10 dừng, 10 phát tiếp, 0 trôi Gyro 60~s\\
+UC1 · Hoạt họa \& App (Hưng) & Dam Dam 2 lớp, Dance theo Meter 2--7, 5 Scene, App, Board ảo, F7 nút \texttt{USER} \texttt{PA0} và F8 Gyro \texttt{SPI5} & N4 ($\ge 6$ Flip/s), 20 bấm: 10 dừng, 10 phát tiếp, 0 trôi Gyro 60~s\\
 \srow UC2 · File \texttt{.spz} (Duy) & giải mã 22.05~kHz mono, dò nhịp 44.1~kHz, ước lượng Meter, gói \texttt{SPZ1} & N1 ($F \ge 0.80$), đọc--ghi \texttt{.spz} toàn vẹn\\
 UC3 · Mạch \& Firmware (Minh) & mạch âm thanh PA5, USART1 DMA + Credit CCM, TIM7/DAC DMA, nền LCD/FreeRTOS & N5 một cáp, N6 3.0--3.5~s, đo dòng 5~V $< 100$~mA (UM1670 §7.4)\\
 \srow UC4 · Kiểm thử \& Đo (Tùng) & unit/parity tests C--JS, CI, đo VCP, trôi clock, 10 phút 0 Underrun, quay 240 fps & N2 (0 Underrun), N3 ($\pm 40$~ms), CI xanh\\
@@ -182,15 +181,14 @@ UC3 · Mạch \& Firmware (Minh) & mạch âm thanh PA5, USART1 DMA + Credit CCM
 \begin{table}[H]\centering\caption{Sổ rủi ro kỹ thuật, xếp theo tích xác suất $P$ và tác động $I$}\label{tab:pf-risk}
 \begin{dtab}\begin{tabularx}{\textwidth}{L{4.8cm}L{1.1cm}Y}
 \toprule\hrow \hd{Rủi ro} & \hd{$P \times I$} & \hd{Giảm thiểu và phương án dự phòng}\\\midrule
-Firmware phát tiếng (USART1/DAC DMA) chậm tiến độ & 0.25 & dựng trên nền HAL tối giản trước khi ghép vào TouchGFX; Board ảo làm dự phòng trình diễn\\
-\srow Khó khăn cài đặt TouchGFX Designer & 0.16 & dùng gói X-CUBE-TOUCHGFX chuẩn ST; bản xem trước PC và Board ảo chạy cùng lõi C/JS\\
-Ampli ù, rè hoặc sinh mã CubeMX lỗi & 0.12 & mass chung một điểm, lọc RC ở PA5; lưu toàn bộ mã nguồn trước mỗi lần sinh mã\\
-\srow Cổng COM ảo ST-LINK hụt băng thông & 0.10 & đo ngay buổi ghép đầu (ngưỡng $\ge 52.9$~KB/s); giao thức giữ nguyên nếu chuyển sang USB CDC\\
-Ước lượng Meter tự động chưa đạt ngưỡng & 0.08 & người dùng chọn trực tiếp Meter từ 2 tới 7 trong App\\
+Firmware phát tiếng (USART1/DAC DMA) chậm tiến độ & 0.25 & dựng trên nền HAL tối giản trước khi chia luồng FreeRTOS; Board ảo làm dự phòng trình diễn\\
+\srow Ampli ù, rè hoặc sinh mã CubeMX lỗi & 0.12 & mass chung một điểm, lọc RC ở PA5; lưu toàn bộ mã nguồn trước mỗi lần sinh mã\\
+Cổng COM ảo ST-LINK hụt băng thông & 0.10 & đo ngay buổi ghép đầu (ngưỡng $\ge 52.9$~KB/s); giao thức giữ nguyên nếu chuyển sang USB CDC\\
+\srow App không xác định được Meter & 0.08 & App báo ``không rõ'', Board nhảy Hào Hứng, không nhấn Downbeat, nhạc vẫn phát đủ\\
 \bottomrule
 \end{tabularx}\end{dtab}\end{table}
 
-\textbf{Kết luận.} Spectrumz đủ điều kiện kỹ thuật và nguồn lực để chuyển sang giai đoạn đặc tả chi tiết và hiện thực. Toàn bộ công thức đầy đủ, định dạng gói tin, bản đồ mã nguồn và danh sách đo kiểm bàn thử được khóa chính thức trong bản đặc tả \texttt{Report/spec/spec.pdf}.
+\textbf{Kết luận.} Spectrumz đủ điều kiện kỹ thuật và nguồn lực để chuyển sang giai đoạn đặc tả chi tiết và hiện thực. Toàn bộ công thức đầy đủ, định dạng gói tin, bản đồ mã nguồn và danh sách đo kiểm bàn thử được khóa chính thức trong bản đặc tả.
 
 \input{../common/refs}
 \end{document}

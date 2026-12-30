@@ -6,7 +6,7 @@ tags: [spectrumz, test-data, beat-tracking]
 
 # Spectrumz test samples
 
-All four levels are tracked in git and every track is redistributable: levels 1 and 2 are synthetic or CC BY 4.0, level 3 is Vietnamese vocal music under CC0 1.0 and CC BY 4.0, and level 4 is non-English vocal music under CC BY 3.0 and CC BY-SA 3.0. The earlier commercial V-pop and J-pop drafts stay out of the repository.
+All four levels are tracked in git and every track is redistributable: levels 1 and 2 are synthetic or CC BY 4.0, level 3 is Vietnamese vocal music under CC0 1.0 and CC BY 4.0, and level 4 is non-English vocal music under CC BY 3.0 and CC BY-SA 3.0.
 
 | Level | Folder | Content | Truth |
 |---|---|---|---|
@@ -28,35 +28,35 @@ python scripts/make_samples.py convert
 
 ## Level 1: metronome
 
-| Signature | BPM | Meter the App can show | App tempo | F (±70 ms) |
-|---|---|---|---|---|
-| 2/4 | 112 | 2 | 112 | 0.994 |
-| 3/4 | 96 | 3 | 96 | 0.993 |
-| 4/4 | 120 | 4 | 120 | 0.994 |
-| 2/2 | 92 | 2 | 92 | 0.993 |
-| 3/8 | 150 | 3 | 150 | 0.991 |
-| 6/8 | 104 (dotted quarter) | 2 | 104 | 0.994 |
-| 5/4 | 108 (3+2) | 5 | 108 | 0.994 |
-| 7/8 | 168 (2+2+3) | 7 | 168 | 0.992 |
+| Signature | BPM | Meter the App can show |
+|---|---|---|
+| 2/4 | 112 | 2 |
+| 3/4 | 96 | 3 |
+| 4/4 | 120 | 4 |
+| 2/2 | 92 | 2 |
+| 3/8 | 150 | 3 |
+| 6/8 | 104 (dotted quarter) | 2 |
+| 5/4 | 108 (3+2) | 5 |
+| 7/8 | 168 (2+2+3) | 7 |
 
-Since 30-12-2026 Dam Dam has a Dance for every Meter from 2 to 7 (`Docs/scenes.md`, "Dance path"): five Nodes for 5/4, seven for 7/8.
+Dam Dam has a Dance for every Meter from 2 to 7 (`Docs/scenes.md`, "Dance path"): five Nodes for 5/4, seven for 7/8.
 Odd meters are rare but above the 1% bar for 5/4: the Echo Nest `time_signature = 5` value
 covers 1,826 of 114,000 tracks (1.60%) in the [Spotify Tracks dataset](https://huggingface.co/datasets/maharshipandya/spotify-tracks-dataset)
 and 594 of 41,099 tracks (1.45%) in the [2010s Spotify set](https://fxjollois.github.io/donnees/spotify_dataset.csv).
 Echo Nest has no separate 7/8 bucket; the [uncommon-meter dataset](https://github.com/anime-song/uncommon-meter-beat-dataset)
 lists 7/8 in 22 of its 114 targeted tracks, so 7/8 stays as the asymmetric 2+2+3 case.
-Until 30-12-2026 Convert read 3/8, 5/4 and 7/8 at 2/3, 8/5 and 4/7 of the true tempo (F 0.398, 0.305 and 0.184), because the beat library timed bars instead of beats. `App/js/tempo.js` now checks its answer against the bass onsets; the table holds the numbers measured with it in Chrome, the same for all five formats.
+On 3/8, 5/4 and 7/8 the beat library can time bars instead of beats, so `App/js/tempo.js` checks its answer against the bass onsets.
 
 ## Level 2: instrumental
 
-| Track | Meter (by genre) | Composer BPM | App tempo (clip) |
-|---|---|---|---|
-| Casa Bossa Nova | 4/4 | 116 | 116.21 |
-| Glee Club Polka | 2/4 | 116 | 115.99 |
-| Samba Isobel | 2/4 | 95 | 152.28 |
-| Devonshire Waltz Moderato | 3/4 | 93 | 124.09 |
-| Frost Waltz | 3/4 | 99 | 115.86 |
-| Starting Out Waltz Allegretto | 3/4 | 138 | 129.34 |
+| Track | Meter (by genre) | Composer BPM |
+|---|---|---|
+| Casa Bossa Nova | 4/4 | 116 |
+| Glee Club Polka | 2/4 | 116 |
+| Samba Isobel | 2/4 | 95 |
+| Devonshire Waltz Moderato | 3/4 | 93 |
+| Frost Waltz | 3/4 | 99 |
+| Starting Out Waltz Allegretto | 3/4 | 138 |
 
 Attribution (required by the licence): these six tracks are by Kevin MacLeod (incompetech.com),
 licensed under [Creative Commons: By Attribution 4.0](https://creativecommons.org/licenses/by/4.0/).

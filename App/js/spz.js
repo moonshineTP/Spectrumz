@@ -13,7 +13,7 @@ export const HEADER_BYTES = 24;   // magic + START payload
 /**
  * @typedef {object} Song
  * @property {number} sampleRate Hz
- * @property {number} meter M = 2, 3 or 4; 0 when unknown
+ * @property {number} meter M = 2 to 7 beats per bar; 0 when unknown
  * @property {number} firstDownbeat index into marks of the first Downbeat
  * @property {Uint32Array} marks Beat marks, ascending sample indices
  * @property {Int16Array} pcm mono samples

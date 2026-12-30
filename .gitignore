@@ -1,6 +1,8 @@
 # Scratch, trash, local agent state and helper scripts
 .tmp/
 tmp/
+# Personal working notes; the shared source of truth is Report/
+/specs/
 .trash/
 .jidoka/
 renders/

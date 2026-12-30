@@ -18,7 +18,7 @@ Play position & $n$ & chỉ số mẫu đang phát ra loa ($n = r - 2H + d$, v�
 \srow Beat phase & $\varphi$ & vị trí của $n$ bên trong nhịp hiện tại, từ 0 tới 1\\
 Flip & $f$, $k$, $j$ & một lần đổi khung hình của Dam Dam; ít nhất $f = 6$ Flip mỗi giây, $k$ Flip mỗi nhịp, đánh số $j$\\
 \srow Dance & & điệu nhảy lặp theo từng ô nhịp, do Meter quyết định: Vô Tư ($M=2$), Du Dương ($M=3$), Hào Hứng ($M=4$); $M=5, 6, 7$ ghép từ nhóm 2 và 3\\
-Scene & & bốn màn hình đồng bộ giữa App và Board: \texttt{Begin} (chờ nối), \texttt{Ready} (chờ bài), \texttt{Hole} (nạp 3~s), \texttt{Dance} (đang phát)\\
+Scene & & năm màn hình đồng bộ giữa App và Board: \texttt{Begin} (chờ nối), \texttt{Ready} (chờ bài), \texttt{Hole} (nạp 3~s), \texttt{Dance} (đang phát), \texttt{Outro} (hết bài)\\
 \srow Playout buffer & $C$ & vòng đệm trong RAM của Board giữ PCM đã tới mà chưa phát, $C$ mẫu\\
 Credit & $K$ & tổng số byte PCM, tính từ lúc bắt đầu bài, mà Board còn nhận được lúc này\\
 \srow STATUS & & bản tin Board gửi App mỗi 20~ms, mang Credit, Play position, số Underrun và số byte trong đệm\\
