@@ -3,11 +3,12 @@
  * @brief Convert: one Source file into the parts of one Spectrumz file (ADR 0002).
  *
  * Libraries first (ADR 0005): the Web Audio API decodes and resamples, and
- * web-audio-beat-detector (MIT) finds tempo and first beat. This file only glues them
- * and lays the Beat marks on a grid.
+ * web-audio-beat-detector (MIT) finds tempo and first beat, which tempo.js checks for bars
+ * of 3, 5 or 7 beats. This file only glues them and lays the Beat marks on a grid.
  */
 
 import { SAMPLE_RATE } from './spz.js';
+import { correctTempo } from './tempo.js';
 
 /** Pinned so a library update never changes a Beat map silently. */
 export const DETECTOR_URL = 'https://cdn.jsdelivr.net/npm/web-audio-beat-detector@8.2.39/+esm';
@@ -59,13 +60,14 @@ function asBuffer(mono, rate = SAMPLE_RATE) {
 }
 
 /**
- * Tempo and first beat from web-audio-beat-detector's guess().
+ * Tempo and first beat from web-audio-beat-detector's guess(), corrected by tempo.js.
  * @param {Float32Array} mono 22,050 Hz samples
+ * @param {(buf: AudioBuffer) => Promise<object>} [guess] stands in for the library in tests
  * @returns {Promise<{bpm: number, tempo: number, offset: number}>} bpm rounded, tempo exact, offset in s
  */
-export async function detectTempo(mono) {
+export async function detectTempo(mono, guess) {
   // Loaded on first use, so the rest of the App works offline
-  const { guess } = await import(DETECTOR_URL);
+  guess ??= (await import(DETECTOR_URL)).guess;
   // The library skips sampleRate/4 - 1 samples after each peak; at 22,050 Hz that is not an
   // integer, so every later read lands between samples and it finds a single peak. Analyse a
   // 44,100 Hz copy instead (each sample twice; its 240 Hz low-pass removes the images), scaled
@@ -77,7 +79,8 @@ export async function detectTempo(mono) {
   for (let i = 0; i < mono.length; i++) copy[2 * i] = copy[2 * i + 1] = mono[i] / peak;
   try {
     const r = await guess(asBuffer(copy, 2 * SAMPLE_RATE));
-    return { bpm: r.bpm, tempo: r.tempo ?? r.bpm, offset: r.offset };
+    // Fix the tempo if the library timed bars instead of beats
+    return correctTempo({ bpm: r.bpm, tempo: r.tempo ?? r.bpm, offset: r.offset }, mono, SAMPLE_RATE);
   } catch (e) {
     // The library's own wording means it saw no regular peaks
     if (/detectable beats/.test(e.message)) throw new Error('không tìm thấy nhịp đều (bài cần trống hoặc bass rõ)');

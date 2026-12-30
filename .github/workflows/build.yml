@@ -8,9 +8,9 @@ name: Build and test
 on:
   push:
     branches: [main]
-    paths: ["Src/**", "App/**", ".github/workflows/build.yml"]
+    paths: ["Src/**", "App/**", "Samples/**", ".github/workflows/build.yml"]
   pull_request:
-    paths: ["Src/**", "App/**", ".github/workflows/build.yml"]
+    paths: ["Src/**", "App/**", "Samples/**", ".github/workflows/build.yml"]
   workflow_dispatch:
 
 jobs:

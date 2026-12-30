@@ -7,6 +7,7 @@
  */
 
 import { decodeMono, toS16, detectTempo, beatGrid, bassAccents, tempoOfMarks } from './convert.js';
+import { refuseReference, truthUrls } from './check.js';
 import { estimateMeter } from './meter.js';
 import { SAMPLE_RATE, buildSpz, parseSpz, toWav, beatsText } from './spz.js';
 import { STATE } from './link.js';
@@ -185,8 +186,7 @@ function setSong(song) {
   $('song').hidden = false;
   $('songName').textContent = song.name;
   $('meter').value = song.choice;
-  $('refFile').disabled = false;
-  $('checkOut').textContent = '';
+  resetCheck(song);
   showMeter();
   updatePlayButtons();
 }
@@ -536,25 +536,63 @@ function frame(now) {
 /* ------------------------------------------------------------ beat check */
 
 /**
- * Scores the current Beat map against a reference beat file.
- * @param {File} file reference
+ * Clears the check for a new Song. A level 1 sample is scored at once against its truth.
+ * @param {object} song Song
  */
-async function checkBeats(file) {
-  const s = app.song;
-  const ref = parseBeats(await file.text(), s.sampleRate);
+async function resetCheck(song) {
+  $('refFile').disabled = false;
+  $('refFile').value = '';
+  $('checkHint').textContent = 'mỗi dòng một mốc, theo giây hoặc chỉ số mẫu';
+  $('checkOut').replaceChildren();
+  for (const url of truthUrls(song.name)) {
+    // Offline or not there: try the next place, else the picker still works
+    const text = await fetch(url).then((r) => (r.ok ? r.text() : null)).catch(() => null);
+    if (text === null) continue;
+    // Too late if another Song was loaded or a file was picked meanwhile
+    if (app.song !== song || $('refFile').value) return;
+    showCheck(text, song, `Đáp án ${url.split('/').pop()} (tìm theo tên file): `);
+    $('checkBox').open = true;
+    return;
+  }
+}
+
+/**
+ * Scores a Song's Beat map against a reference, or says why the file cannot be one.
+ * @param {string} text reference file contents
+ * @param {object} song Song
+ * @param {string} [source] where the reference came from, when the user did not pick it
+ */
+function showCheck(text, song, source = '') {
+  const refused = refuseReference(text, song.marks, song.sampleRate);
+  if (refused) {
+    const why = document.createElement('p');
+    why.className = 'msg err';
+    why.textContent = refused;
+    $('checkOut').replaceChildren(why);
+    return;
+  }
+  const ref = parseBeats(text, song.sampleRate);
   // Only marks inside the music count; the closing mark is bookkeeping
-  const est = Array.from(s.marks).filter((m) => m < s.pcm.length).map((m) => m / s.sampleRate);
+  const est = Array.from(song.marks).filter((m) => m < song.pcm.length).map((m) => m / song.sampleRate);
   const r = fMeasure(est, ref.times);
   const pass = r.f >= F_TARGET;
-  $('checkOut').innerHTML = '';
   const badge = document.createElement('span');
   badge.className = `verdict ${pass ? 'pass' : 'fail'}`;
   badge.textContent = `F = ${r.f.toFixed(3)} · ${pass ? 'đạt' : 'chưa đạt'}`;
   const txt = document.createElement('span');
-  txt.textContent = `precision ${r.precision.toFixed(3)}, recall ${r.recall.toFixed(3)}; ${r.hits} khớp trên ${est.length} Beat mark và ${ref.times.length} nhịp đáp án (đọc theo ${ref.unit}), cửa sổ ±${TOLERANCE_S * 1000} ms.`;
+  txt.textContent = `${source}precision ${r.precision.toFixed(3)}, recall ${r.recall.toFixed(3)}; ${r.hits} khớp trên ${est.length} Beat mark và ${ref.times.length} nhịp đáp án (đọc theo ${ref.unit}), cửa sổ ±${TOLERANCE_S * 1000} ms.`;
   // A short window shows one line of it; the whole text stays on hover
   txt.title = txt.textContent;
-  $('checkOut').append(badge, txt);
+  $('checkOut').replaceChildren(badge, txt);
+}
+
+/**
+ * Scores the current Beat map against the reference file the user picked.
+ * @param {File} file reference
+ */
+async function checkBeats(file) {
+  const s = app.song;
+  showCheck(await file.text(), s);
 }
 
 /* ------------------------------------------------------------ wiring */
