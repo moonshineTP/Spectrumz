@@ -105,8 +105,9 @@ Mạch âm thanh chưa chốt: nối thẳng hay qua lọc RC sẽ quyết đị
 | Chân header và STM32F429 | Kết nối ngoại vi | Ghi chú kỹ thuật |
 |---|---|---|
 | `P2-21`, `PA5` / `DAC_OUT2` | Ngõ vào mạch khuếch đại, dự kiến `PAM8403` chưa xác nhận | Tín hiệu `0–3 V` 12-bit, SNR $\approx 74\text{ dB}$; tránh chân `P2-22` `PA4` VSYNC ngay cạnh |
-| `P1-63`, `P1-64`, `P2-11`, `P2-29`, `P2-63`, `P2-64` | `GND` mạch khuếch đại | Nối chung mass một điểm để giảm nhiễu nền |
-| `P1-1`, `P1-2`, nguồn `5V` | `5V` / `VCC` mạch khuếch đại | Giới hạn dưới `100 mA` theo UM1670 mục 7.4; đo dòng ở bàn thử trước khi chốt cấp nguồn trực tiếp hay nguồn rời |
+| `P2-64`, `GND` | `GND` cạnh ngõ vào mạch khuếch đại | Mass của tín hiệu âm thanh, đi cặp với dây `P2-21` |
+| `P1-64`, `GND` | `5V−` mạch khuếch đại | Dây về của nguồn, đi cặp với dây `5V`; bỏ dây này nếu module chỉ có một chân `GND` |
+| `P1-1`, `P1-2`, nguồn `5V` | `5V+` / `VCC` mạch khuếch đại | Giới hạn dưới `100 mA` theo UM1670 mục 7.4; đo dòng ở bàn thử trước khi chốt cấp nguồn trực tiếp hay nguồn rời |
 | `OUT+`, `OUT−` mạch khuếch đại | Hai cực loa thụ động `4–8 Ω` | Ngõ ra kéo loa |
 | `PA0` và `SPI5` gồm `PF7/8/9`, `PC1` | Nút `USER` và cảm biến Gyro `L3GD20`/`I3G4250D` trên kit | `F7`: nút `USER` tạm dừng/phát tiếp (`20` lần nhấn: `10` dừng, `10` phát tiếp, `≤ 100 ms`); `F8`: Gyro tích phân suy giảm kèm vùng chết nghiêng thân mèo (`≤ 100 ms`, `0` trôi trong `60 s` yên) |
 | `PA9`, `PA10` của `USART1` | Cổng COM ảo ST-LINK | Nối sẵn trên bo qua cầu hàn `SB11`, `SB15`, cấu hình `921,600` baud 8N1 |
