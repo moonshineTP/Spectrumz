@@ -33,8 +33,29 @@ test('songTag: a name with no letter or digit still gets a word', () => {
   for (const name of ['', '   ', '???', '.mp3', undefined, null]) assert.equal(songTag(name), 'SONG', String(name));
 });
 
-test('songTag: the six built-in songs have six different words', () => {
-  assert.equal(new Set(BUILT_IN.map((b) => songTag(b.name))).size, BUILT_IN.length);
+// The songs we show, as of 30-12-2026, and their words. A written list on purpose: a song added
+// to Samples/ later may share a word, and that is no reason for this test to fail.
+const OUR_SONGS = {
+  'metro-2-2-92bpm': 'FOG', 'metro-2-4-112bpm': 'JAM', 'metro-3-4-96bpm': 'SOLO', 'metro-3-8-150bpm': 'HORN',
+  'metro-4-4-120bpm': 'REEL', 'metro-5-4-108bpm': 'BEAT', 'metro-6-8-104bpm': 'AIR', 'metro-7-8-168bpm': 'SWAY',
+  'casa-bossa-nova': 'RIFF', 'devonshire-waltz-moderato': 'DART', 'frost-waltz': 'SOFT',
+  'glee-club-polka': 'MOON', 'samba-isobel': 'VALE', 'starting-out-waltz-allegretto': 'GLEN',
+  '01-trang-sach-cu-linh-huong-linux': 'ASH', '02-chu-nhat-hoa-nguoi-la-linh-huong-linux': 'SPIN',
+  '03-ben-em-nhung-anh-nho-ai-linh-huong-linux': 'LOOM', '04-quan-nho-dem-mua-linh-huong-linux': 'BOP',
+  '05-ca-phe-sang-pho-co-linh-huong-linux': 'ZAP', '06-den-vang-goc-pho-linh-huong-linux': 'DAWN',
+  '07-anh-nen-dem-dong-linh-huong-linux': 'OPAL', '08-mo-cua-don-xuan-sang-linh-huong-linux': 'ORB',
+  '09-phao-hoa-dem-giao-thua-linh-huong-linux': 'HARP', '10-gio-mua-dong-bac-ve-linh-huong-linux': 'BELL',
+  '01-personne-a-part-moi-udigrudi': 'BLUE', '02-en-tu-mente-loon-attic': 'WOOL',
+  '03-chantagem-emocional-grupo-sequencial': 'PAW', '04-3376-ft-stuf-smokesempai-3376': 'MIST',
+  '05-icarus-part-2-naban': 'JOY', '06-obrazovanie-russian-rednecks': 'ARC',
+  'Nhịp 2/4 · Vô Tư': 'FUNK', 'Nhịp 3/4 · Du Dương': 'RAY', 'Nhịp 4/4 · Hào Hứng': 'PURR',
+  'Nhịp 5/4 · 3 + 2': 'LILY', 'Nhịp 6/8 · 3 + 3': 'SEA', 'Nhịp 7/8 · 2 + 2 + 3': 'ROSE',
+};
+
+test('songTag: every song we show has a word of its own', () => {
+  for (const [name, word] of Object.entries(OUR_SONGS)) assert.equal(songTag(name), word, name);
+  assert.equal(new Set(Object.values(OUR_SONGS)).size, 36);
+  for (const b of BUILT_IN) assert.ok(OUR_SONGS[b.name], `${b.name} is not in the list`);
 });
 
 test('songTag: every word is in use and none is common', () => {

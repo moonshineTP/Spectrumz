@@ -8,6 +8,9 @@
 
 export const TAG_MAX = 4;     // letters of a tag, and the bytes START keeps for it
 const NO_NAME = 'SONG';       // a name with no letter or digit in it
+// FNV-1a's own start, moved by 118: the first start that gives every song of Samples/ and every
+// built-in song, 36 names on 30-12-2026, a word of its own. Other songs may still share one.
+const HASH_START = 0x811c9dc5 + 118;
 const EXTENSION = /\.(mp3|wav|flac|ogg|m4a|aac|opus|webm|spz)$/i;
 
 /** The words, 128 of them. */
@@ -51,8 +54,9 @@ export function songTag(name) {
   const words = String(name ?? '').trim().replace(EXTENSION, '').normalize('NFC').toLowerCase()
     .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
   if (!words) return NO_NAME;
-  // FNV-1a over the UTF-8 bytes, then one word out of the list
-  let h = 0x811c9dc5;
+  // FNV-1a over the UTF-8 bytes. The word comes from the top 7 bits: every step mixes upwards,
+  // so the low 7 bits never see the rest of the hash
+  let h = HASH_START;
   for (const b of new TextEncoder().encode(words)) h = Math.imul(h ^ b, 0x01000193) >>> 0;
-  return SONG_WORDS[h % SONG_WORDS.length];
+  return SONG_WORDS[h >>> 25];
 }
