@@ -39,6 +39,7 @@ const app = {
   stallAt: 0,        // when the previous STATUS came, ms
   pausedMsg: false,  // the Play card says the Board paused
   play: null,        // AbortController of the running Play
+  converting: false, // a dropped file is on its way to becoming the Song
   map: null,         // Beat map the Board got with this Play
   locator: null,     // BeatLocator over app.map
   lcd: new LcdMirror($('lcd')),
@@ -152,14 +153,25 @@ function checkSupport() {
 /* ------------------------------------------------------------ Convert */
 
 /**
+ * Holds the other ways to change or play a Song while a file is being read: whichever ended last
+ * would win, and the Board could play one song under the picture of another.
+ * @param {boolean} on a file is being read
+ */
+function setConverting(on) {
+  app.converting = on;
+  $('drop').classList.toggle('busy', on);
+  for (const b of $('builtin').querySelectorAll('button')) b.disabled = on;
+  updatePlayButtons();
+}
+
+/**
  * Convert: a Source file or a saved Spectrumz file becomes the current Song.
  * @param {File} file what the user dropped
  */
 async function loadFile(file) {
   // The Board plays the song it got in START: a new one waits until this Play ends
   if (app.play) { say('convertMsg', 'Đang phát: bấm Dừng trước khi đổi bài.', 'err'); return; }
-  const drop = $('drop');
-  drop.classList.add('busy');
+  setConverting(true);
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
     const isSpz = bytes.length >= 4 && String.fromCharCode(...bytes.subarray(0, 4)) === 'SPZ1';
@@ -175,7 +187,7 @@ async function loadFile(file) {
       : needsNetwork(e) ? 'Cần mạng để Convert: bộ dò nhịp tải từ mạng. Không có mạng vẫn dùng được bài có sẵn và file .spz.'
       : `Không Convert được: ${e.message}`, 'err');
   } finally {
-    drop.classList.remove('busy');
+    setConverting(false);
   }
 }
 
@@ -562,7 +574,7 @@ function lostLink(why) {
 
 /** Enables Play and Stop to match the Song, the Link and the running Play. */
 function updatePlayButtons() {
-  $('playBtn').disabled = !(app.song && app.session) || !!app.play;
+  $('playBtn').disabled = !(app.song && app.session) || !!app.play || app.converting;
   $('stopBtn').disabled = !app.play;
 }
 
