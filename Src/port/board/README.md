@@ -1,6 +1,6 @@
 ---
 title: Board project for CubeMX and CubeIDE
-updated: 30-12-2026
+updated: 31-12-2026
 tags: [board, cubemx, cubeide, hal]
 ---
 
@@ -34,12 +34,6 @@ The last row has **Do Not Generate Function Call** ticked (Project Manager > Adv
 
 Edit `board.ioc`, save, then press **GENERATE CODE**. CubeMX rewrites `Core/` and keeps only what stands between `USER CODE BEGIN` and `USER CODE END`, so our lines in `main.c` and `stm32f4xx_it.c` live there. Files that CubeMX does not know, such as `link_uart.c`, stay as they are.
 
-- Save open work first: one generation took 4 to 5 minutes on our machine, most of it in the CubeIDE project update.
+- Save open work first: a generation takes minutes and can crash a Host.
 - Keep FMC's **Write recovery time** at 3 or more. With 2, CubeMX calls the FMC not ready and stops.
 - CubeIDE 2.x opens an `.ioc` in the separate STM32CubeMX application, unlike the slides' older version.
-
-## Checked on 30-12-2026
-
-- Clean build in CubeIDE 2.2.0: 0 errors, 0 warnings.
-- Regenerating over our code left `USER CODE`, `.cproject` and `.project` intact, and the result built again.
-- On the kit, before the DAC was added: all Scenes ran, two whole Dances missed no Flip, and USART1 carried frames both ways at 921,600 baud without a CRC error.

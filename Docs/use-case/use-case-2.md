@@ -1,7 +1,6 @@
 ---
 title: "Use Case 2: Spectrumz File Pipeline (Convert, Beat Map, Meter & SPZ1)"
-updated: 30-12-2026
-status: baseline-audited
+updated: 31-12-2026
 owner: Nguyễn Khắc Duy (202400100)
 tags: [spectrumz, use-case, uc2, spz, audio, beat-tracking]
 ---
@@ -28,24 +27,25 @@ flowchart LR
   GRID --> SPZ
 ```
 
-## Work Package Status (Observed in Repo on 30-12-2026)
+## Work Packages
 
-| WP | Module & Functions | Implemented Behavior | Open Gaps / Audit Notes |
+| WP | Module & Functions | Behaviour | Notes |
 |---|---|---|---|
-| `WP2.1` | `App/js/convert.js` (`decodeMono`, `toS16`) | Uses Chrome `OfflineAudioContext(1, 1, 22050)` to decode and resample; plain channel average to mono; clipped `Int16Array`. | Verified via 4-level `Samples/` codecs (`wav/mp3/flac/ogg/m4a`). |
-| `WP2.2` | `App/js/convert.js` (`detectTempo`, `beatGrid`, `tempoOfMarks`) | Pins `web-audio-beat-detector@8.2.39`; doubles samples to `44,100 Hz` and normalizes to full scale (avoids fractional `sampleRate/4 - 1` skip bug at `22,050 Hz` and `< 0.25` silence gate); generates drift-free grid plus one closing mark `≥ total`; `App/js/tempo.js` re-checks the tempo on the bass onsets for Meters 3, 5 and 7. | Requires internet CDN import on first `Convert` (`DETECTOR_URL`). |
-| `WP2.3` | `App/js/convert.js` (`bassAccents`), `App/js/meter.js` (`foldMeans`, `estimateMeter`) | Low-pass biquad at `200 Hz` (`Q = 1/√2`), mean-square energy in `[-10 ms, +60 ms]` around each mark; `foldMeans()` tested in Node. | **`estimateMeter()` is still a stub returning `{meter: 0, firstDownbeat: 0}`**, and `METERS = [2, 3, 4]` has not been expanded or reconciled with `M = 2..7`. |
-| `WP2.4` | `App/js/spz.js` (`buildSpz`, `parseSpz`, `spzSections`, `toWav`, `beatsText`) | Exact 24-byte `SPZ1` header (bytes `4..23` reused verbatim as `START` payload), ascending `u32` Beat marks, `s16le` PCM; WAV and `.beats.txt` export for `Src/port/pc`. | Round-trip tested in `App/tests/` (`131/131` Node tests pass on `main`). |
+| `WP2.1` | `App/js/convert.js` (`decodeMono`, `toS16`) | Uses Chrome `OfflineAudioContext(1, 1, 22050)` to decode and resample; plain channel average to mono; clipped `Int16Array`. | Exercised by the `Samples/` codecs (`wav/mp3/flac/ogg/m4a`). |
+| `WP2.2` | `App/js/convert.js` (`detectTempo`, `beatGrid`, `tempoOfMarks`) | Pins `web-audio-beat-detector@8.2.39`; doubles samples to `44,100 Hz` and normalizes to full scale (avoids fractional `sampleRate/4 - 1` skip bug at `22,050 Hz` and `< 0.25` silence gate); generates drift-free grid plus one closing mark `≥ total`; `App/js/tempo.js` re-checks the tempo on the bass onsets for Meters 3, 5 and 7. | Imports the detector from a CDN on the first `Convert` (`DETECTOR_URL`). |
+| `WP2.3` | `App/js/convert.js` (`bassAccents`), `App/js/meter.js` (`foldMeans`, `estimateMeter`) | Low-pass biquad at `200 Hz` (`Q = 1/√2`), mean-square energy in `[-10 ms, +60 ms]` around each mark; `foldMeans()` averages the energies by place in the bar. | `estimateMeter()` chooses `M = 2..7` and the first Downbeat, and returns `meter = 0` when no candidate stands out; the App then shows `không rõ`. |
+| `WP2.4` | `App/js/spz.js` (`buildSpz`, `parseSpz`, `spzSections`, `toWav`, `beatsText`) | Exact 24-byte `SPZ1` header (bytes `4..23` reused verbatim as the first 20 bytes of the `START` payload, which may add a 4-byte Song tag), ascending `u32` Beat marks, `s16le` PCM; WAV and `.beats.txt` export for `Src/port/pc`. | Round-trip tests live in `App/tests/`. |
 
-## Test Dataset & Criterion `N1` Evidence (`Samples/MANIFEST.md`)
+## Test Dataset (`Samples/MANIFEST.md`)
 
-Merged via PR #4 (`feat/samples`) and PR #5 (`chore/samples-rename`): four redistributable levels (`L1-metronome`, `L2-instrumental`, `L3-vietsong`, `L4-worldsong`), each packaged in 5 audio formats.
+Four redistributable levels, each in five audio formats (`wav`, `mp3`, `flac`, `ogg`, `m4a`).
 
-| Level | Observed Coverage (`Samples/MANIFEST.md`) | Audit Observation |
+| Level | Content | Use for `N1` |
 |---|---|---|
-| `L1-metronome` | All eight Meters score `F = 0.991–0.994` (`±70 ms`) | Before `tempo.js`, `3/8`, `5/4` and `7/8` read `0.398`, `0.305` and `0.184`: the library timed bars instead of beats. |
-| `L2-instrumental` | 6 CC BY 4.0 clips vs. composer BPM | `Casa Bossa Nova` (116 vs 116.21) and `Glee Club Polka` (116 vs 115.99) match tightly; 3 waltzes (`3/4`) and `Samba Isobel` (`2/4`, 95 vs 152.28) diverge sharply — confirms `N1` cannot rely on raw default detector output without careful validation. |
-| `L3-vietsong` & `L4-worldsong` | 10 Vietnamese + 6 international vocal tracks | No ground-truth `.beats` files yet; usable for format/Convert stress testing, not yet for quantitative `N1` scoring. |
+| `L1-metronome` | 8 synthetic time signatures with `truth/*.beats` | scored against the truth beats |
+| `L2-instrumental` | 6 light dance instrumentals, CC BY 4.0 | tempo against the composer's BPM |
+| `L3-vietsong` | 10 Vietnamese vocal tracks, CC0 1.0 / CC BY 4.0 | format and Convert stress; no truth beats |
+| `L4-worldsong` | 6 non-English vocal tracks, CC BY 3.0 / CC BY-SA 3.0 | format and Convert stress; no truth beats |
 
 ## Related Docs
 

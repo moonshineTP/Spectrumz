@@ -1,6 +1,6 @@
 ---
 title: Link protocol and Spectrumz file
-updated: 29-12-2026
+updated: 31-12-2026
 tags: [spectrumz, protocol, link]
 ---
 
@@ -105,7 +105,7 @@ sequenceDiagram
 - The App's rule for a lost frame (a Play position standing still for 1.5 s) does not count time spent paused.
 - STOP ends a paused song. If the App falls silent for 3 s during a pause, the Board drops the song and shows Begin.
 
-The user asked for this on 29-12-2026 because it shows two things at once: the Board is a peer on the Link, not a loudspeaker, and a stalled stream recovers without a gap.
+A paused stream shows two things at once: the Board is a peer on the Link, not a loudspeaker, and a stalled stream recovers without a gap.
 
 ## Liveness
 

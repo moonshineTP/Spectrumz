@@ -10,7 +10,7 @@ Ranh giới đi theo một câu hỏi: việc nào có hạn chót tính bằng 
 \toprule\hrow \hd{Việc} & \hd{Nơi chạy} & \hd{Lý do}\\\midrule
 Giải mã mp3, flac, ogg, m4a; đổi về 22.05~kHz một kênh & App & Web Audio API của Chrome làm sẵn \cite{w3c:webaudio}\\
 \srow Tìm tempo và nhịp đầu; rải Beat mark & App & cần nhìn cả bài; thư viện \texttt{web-audio-beat-detector} làm sẵn \cite{npm:wabd}\\
-Chọn Meter & người dùng, hoặc App ước lượng & thư viện chỉ cho tempo và nhịp đầu\\
+Tìm Meter và Downbeat đầu & App & thư viện chỉ cho tempo và nhịp đầu; Meter suy ra từ độ nhấn bass của cả bài\\
 \srow Định nhịp gửi PCM & Board cấp Credit & chỉ Board biết đệm còn trống bao nhiêu\\
 Phát mẫu ra DAC đúng $1/f_s$ & Board & hạn chót 11.6~ms mỗi nửa đệm\\
 \srow Tính Beat phase, chọn Flip, dời ảnh mèo & Board & phải khớp với mẫu đang phát, không với mẫu đã gửi\\
@@ -29,9 +29,9 @@ F1 & Convert & mọi file Chrome giải mã được thành một file Spectrumz
 F3 & Play & App gửi thông tin bài, Beat map rồi PCM trong giới hạn Credit; Dừng được giữa bài; App hiện Play position do Board báo về\\
 \srow F4 & Dam Dam nhảy & Dance theo Meter; Flip $j$ rơi ở $\varphi = j/k$; ngoài Beat map mèo đứng nghỉ\\
 F5 & Board ảo & khi không cắm Board, App chạy nửa Board của giao thức và phát qua loa máy tính\\
-\srow F6 & Chấm nhịp & App chấm Beat map với một file nhịp chuẩn theo F-measure trong cửa sổ $\pm 70$~ms\\
+\srow F6 & Chấm nhịp & App chấm bộ dò nhịp với mốc đúng của bài có sẵn theo F-measure trong cửa sổ $\pm 70$~ms\\
 F7 & Nút \texttt{USER} (\texttt{PA0}) & một lần nhấn (chống rung 20~ms) tạm dừng bài, lần sau phát tiếp đúng chỗ cũ, chỉ khi đang phát hoặc đang dừng; Board báo App qua STATUS; 20 lần nhấn cho 10 dừng, 10 phát tiếp, mỗi lần $\le 100$~ms; nhạc đứng từ 1.2~s thì mèo sững lại và lườm\\
-\srow F8 & Gyro \texttt{SPI5} & đọc vận tốc góc \texttt{L3GD20}/\texttt{I3G4250D} qua bộ tích phân suy giảm + deadzone để nghiêng thân mèo theo chiều nghiêng trái/phải của kit (tối đa $30^\circ$, đầu không ra khỏi màn hình); phản hồi $\le 100$~ms, 0 trôi quá ngưỡng khi đặt yên 60~s\\
+\srow F8 & Gyro \texttt{SPI5} & đọc vận tốc góc \texttt{L3GD20}/\texttt{I3G4250D} qua bộ tích phân suy giảm (hằng số thời gian 3~s) + deadzone để nghiêng thân mèo theo chiều nghiêng trái/phải của kit (tối đa $30^\circ$, đầu không ra khỏi màn hình); phản hồi $\le 100$~ms, 0 trôi quá ngưỡng khi đặt yên 60~s\\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -43,26 +43,26 @@ Bảng~\ref{tab:budget} đặt nhu cầu cạnh khả năng của phần cứng 
 \begin{tabularx}{\textwidth}{L{3.0cm}L{2.8cm}Y}
 \toprule\hrow \hd{Tài nguyên} & \hd{Có} & \hd{Spectrumz dùng}\\\midrule
 Link, App tới Board & 92{,}160 B/s & PCM 44{,}100 B/s cộng 0.6\% khung; BEATS một lần, 4~B mỗi nhịp\\
-\srow SRAM & 192~KB, thêm 64~KB CCM & Playout buffer $C = 32{,}768$ mẫu = 64~KB (đặt ở CCM); đệm DMA DAC 1~KB, đệm UART và ngăn xếp FreeRTOS nằm trong 192~KB SRAM chính (chưa đo; kiểm từ file \texttt{.map}\unverified)\\
-SDRAM & 8~MB & bộ nhớ khung RGB565 $240 \times 320 \times 2$~B = 150~KB mỗi khung (300~KB đệm đôi của TouchGFX, dưới 4\% SDRAM)\\
-\srow Thời gian & & callback DAC: 11.6~ms; STATUS: 20~ms; tick TouchGFX: một khung màn hình\\
+\srow SRAM & 192~KB, thêm 64~KB CCM & Playout buffer $C = 32{,}768$ mẫu = 64~KB (đặt ở CCM); đệm DMA DAC 1~KB, đệm UART, heap FreeRTOS và ngăn xếp nằm trong 192~KB SRAM chính\\
+SDRAM & 8~MB & bộ nhớ khung RGB565 $240 \times 320 \times 2$~B = 150~KB mỗi khung (hai khung đệm đôi 300~KB, dưới 4\% SDRAM)\\
+\srow Thời gian & & callback DAC: 11.6~ms; STATUS: 20~ms; luồng \texttt{screen}: vẽ khi tới hạn một Flip, tráo khung ở vertical blank\\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 Từ thông lượng hữu ích $\eta R_L \approx 91{,}600$~B/s của mục~\ref{sec:uart}, đệm 64~KB đầy sau $65{,}536/91{,}600 \approx 0.72$~s. Khi đã đầy, tab Chrome khựng tới $C/f_s = 1.49$~s vẫn không gây Underrun. Board vẫn giữ mốc chờ tối thiểu 3~s sau START (chi tiết ở mục~\ref{sec:proto}) để màn hình chờ nạp hiện rõ. Ngược lại, gửi trọn file rồi mới phát sẽ chờ khoảng 29~s cho mỗi phút nhạc qua Link và giới hạn bài khoảng 3 phút vì SDRAM 8~MB.
 
-Bảng~\ref{tab:goal} tổng hợp sáu tiêu chí nghiệm thu đo được của hệ thống. Cột cuối ghi tình trạng ngày \docdate: \okmark{} đã có bằng chứng, \pendmark{} đo trên Board trước buổi vấn đáp.
+Bảng~\ref{tab:goal} tổng hợp sáu tiêu chí nghiệm thu đo được của hệ thống, kèm cách đo từng tiêu chí.
 
 \begin{table}[!htbp]\centering\footnotesize\caption{Tiêu chí thành công}\label{tab:goal}
-\begin{tabularx}{\textwidth}{L{0.6cm}L{2.0cm}L{4.2cm}L{3.6cm}Y}
-\toprule\hrow \hd{Mã} & \hd{Tiêu chí} & \hd{Ngưỡng} & \hd{Cách đo} & \hd{Tình trạng}\\\midrule
-N1 & Bám nhịp & F-measure $\ge 0.80$ trong $\pm 70$~ms & F6 trên bộ bài nhịp gõ tổng hợp và nhạc thật có đáp án chuẩn & \pendmark{} công cụ xong, chưa chấm\\
-\srow N2 & Liền mạch & 0 Underrun trong 10 phút phát & bộ đếm Underrun trong STATUS & \okmark{} Board ảo; \pendmark{} Board\\
-N3 & Khớp hình, tiếng & Flip $j = 0$ lệch tiếng trống trong $\pm 40$~ms & quay 240 khung/s (đã tính 1 khung quét LCD $\approx 16$~ms) & \pendmark{} Board\\
-\srow N4 & Mượt & $\ge 6$ Flip/s ở mọi tempo & theo luật lật, kiểm bằng unit test & \okmark{} lõi; \pendmark{} Board\\
-N5 & Một cáp & một cáp USB cấp nguồn, nạp và chở nhạc & kiểm khi ghép & \okmark{} theo thiết kế\\
-\srow N6 & Khởi phát & tiếng ra 3~s sau Play (chờ tối thiểu có chủ đích), không quá 3.5~s & đồng hồ của App & \okmark{} đệm đầy sau 0.72~s, sớm hơn mốc 3~s; \pendmark{} đo\\
+\begin{tabularx}{\textwidth}{L{0.6cm}L{2.0cm}L{5.0cm}Y}
+\toprule\hrow \hd{Mã} & \hd{Tiêu chí} & \hd{Ngưỡng} & \hd{Cách đo}\\\midrule
+N1 & Bám nhịp & F-measure $\ge 0.80$ trong $\pm 70$~ms & F6 trên bài có sẵn và bài nhịp gõ tổng hợp; nhạc thật soát trên dải lệch phách\\
+\srow N2 & Liền mạch & 0 Underrun trong 10 phút phát & bộ đếm Underrun trong STATUS\\
+N3 & Khớp hình, tiếng & Flip $j = 0$ lệch tiếng trống trong $\pm 40$~ms & quay 240 khung/s (đã tính 1 khung quét LCD $\approx 16$~ms)\\
+\srow N4 & Mượt & $\ge 6$ Flip/s ở mọi tempo & unit test theo luật lật; demo nhịp gõ trên Board\\
+N5 & Một cáp & một cáp USB cấp nguồn, nạp và chở nhạc & theo thiết kế (ST-LINK); đo dòng chân 5~V của tầng khuếch đại\\
+\srow N6 & Khởi phát & tiếng ra 3~s sau Play (chờ tối thiểu có chủ đích), không quá 3.5~s & đồng hồ của App; đệm đầy sau 0.72~s, sớm hơn mốc 3~s\\
 \bottomrule
 \end{tabularx}
 \end{table}
