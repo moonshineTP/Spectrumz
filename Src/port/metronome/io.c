@@ -2,6 +2,10 @@
  * @file io.c
  * @brief USER button on EXTI0, gyroscope on SPI5 sampled by TIM3, and the stubs (see io.h).
  *
+ * CubeMX sets up the pins, TIM3 and the interrupt levels (gpio.c, tim.c): the Link on level 12,
+ * the millisecond tick on 14, TIM3 and EXTI0 on 15. The tick stays above TIM3, so the HAL's SPI
+ * timeouts keep counting while TIM3 waits for the sensor.
+ *
  * The inputs run in interrupts, because drawing a frame can take tens of milliseconds: a short
  * press is never missed, and the turn rates are summed at an even 100 Hz.
  */
@@ -10,7 +14,8 @@
 #include <stddef.h>
 
 #include "input.h"
-#include "stm32f429i_discovery.h"
+#include "main.h"
+#include "tim.h"
 #ifndef IO_STUB_GYRO_RATE
 #include "stm32f429i_discovery_gyroscope.h"
 #endif
@@ -21,8 +26,6 @@
 /* Found on the kit (user, 30-12-2026): turned clockwise, as the viewer of the screen sees it, the
  * sensor's Z reads positive. With the sign the other way round the cat leaned against the kit. */
 #define GYRO_SIGN (+1)
-
-static TIM_HandleTypeDef tim3;
 
 /* Written by the interrupts below, read by io_take(). */
 static volatile io_input_t now;
@@ -46,16 +49,11 @@ static void mark(uint32_t ms)
 
 /* ------------------------------------------------------------------ USER button, F7 */
 
-/** @brief PA0 went high: the slides' EXTI0 handler (ch.3 p61-63). */
-void EXTI0_IRQHandler(void)
-{
-    HAL_GPIO_EXTI_IRQHandler(KEY_BUTTON_PIN);
-}
-
-/** @brief A first edge arms the debouncing; the bounces after it change nothing. */
+/** @brief PA0 went high (slides ch.3 p61-63). A first edge arms the debouncing; the bounces after
+ *         it change nothing. */
 void HAL_GPIO_EXTI_Callback(uint16_t pin)
 {
-    if (pin == KEY_BUTTON_PIN && !button_armed) {
+    if (pin == B1_Pin && !button_armed) {
         button_edge_ms = HAL_GetTick();
         button_armed = true;
     }
@@ -66,7 +64,7 @@ void io_tick_1ms(void)
 {
     if (!button_armed)
         return;
-    const bool raw = BSP_PB_GetState(BUTTON_KEY) != 0;
+    const bool raw = HAL_GPIO_ReadPin(B1_GPIO_Port, B1_Pin) == GPIO_PIN_SET;
     if (button_step(&button, raw, 1)) {
         now.presses += 1;
         now.press_ms = button_edge_ms;
@@ -142,17 +140,11 @@ static bool gyro_find_zero(int32_t raw, int32_t *zero)
 }
 #endif
 
-/** @brief TIM3 at 100 Hz: one reading, one step of the core's tilt. */
-void TIM3_IRQHandler(void)
-{
-    HAL_TIM_IRQHandler(&tim3);
-}
-
-/** @brief Reads the sensor and steps the tilt; the first second only finds the zero. */
+/** @brief TIM3 at 100 Hz: one reading, one step of the tilt; the first second only finds the zero. */
 void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *t)
 {
     static int32_t zero;
-    if (t != &tim3)
+    if (t != &htim3)
         return;
     const int32_t raw = gyro_read();
     gyro_reads += 1;
@@ -177,24 +169,10 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *t)
 /** @brief Starts the inputs (see io.h). */
 void io_init(void)
 {
-    BSP_LED_Init(LED3);
-    /* The BSP and the HAL put every interrupt on the lowest level. SysTick moves one up, so the
-     * HAL's SPI timeouts keep counting while TIM3 waits for the sensor. */
-    HAL_NVIC_SetPriority(SysTick_IRQn, 0x0E, 0);
-    BSP_PB_Init(BUTTON_KEY, BUTTON_MODE_EXTI);
-
     gyro_id = gyro_start();
     if (gyro_id == IO_NO_GYRO)
         return;
-    /* 90 MHz timer clock / 9,000 / 100 = 100 Hz. */
-    __HAL_RCC_TIM3_CLK_ENABLE();
-    tim3.Instance = TIM3;
-    tim3.Init.Prescaler = 9000 - 1;
-    tim3.Init.Period = 10u * GYRO_PERIOD_MS - 1;
-    HAL_TIM_Base_Init(&tim3);
-    HAL_NVIC_SetPriority(TIM3_IRQn, 0x0F, 0);
-    HAL_NVIC_EnableIRQ(TIM3_IRQn);
-    HAL_TIM_Base_Start_IT(&tim3);
+    HAL_TIM_Base_Start_IT(&htim3);
 }
 
 /** @brief The inputs now (see io.h). */
@@ -229,8 +207,5 @@ uint32_t io_gyro_reads(void)
 /** @brief STUB for the speaker (see io.h). */
 void io_beat(bool on)
 {
-    if (on)
-        BSP_LED_On(LED3);
-    else
-        BSP_LED_Off(LED3);
+    HAL_GPIO_WritePin(LD3_GPIO_Port, LD3_Pin, on ? GPIO_PIN_SET : GPIO_PIN_RESET);
 }
