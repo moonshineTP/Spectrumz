@@ -1,14 +1,15 @@
 /**
  * @file main.js
- * @brief The App's page: wires Convert, Connect, Play and the beat check to the DOM.
+ * @brief The App's page: wires Convert, the Visualizer, Connect, Play and the beat check to the DOM.
  *
  * Every domain rule lives in the other modules; this file only holds UI state, turns
  * events into calls, and draws what the Board reports.
  */
 
-import { decodeMono, toS16, detectTempo, beatGrid, bassAccents, tempoOfMarks } from './convert.js';
+import { decodeMono, toS16, toFloat, detectTempo, beatGrid, bassAccents, tempoOfMarks } from './convert.js';
 import { refuseReference, truthUrls, parseBeats, fMeasure, F_TARGET, TOLERANCE_S } from './check.js';
 import { estimateMeter } from './meter.js';
+import { bassOnsets } from './tempo.js';
 import { SAMPLE_RATE, HEADER_BYTES, buildSpz, parseSpz, toWav, beatsText } from './spz.js';
 import { STATE, songStill } from './link.js';
 import { SerialTransport, MockTransport } from './transport.js';
@@ -27,8 +28,8 @@ const STATE_VI = ['chờ', 'nạp đệm', 'đang phát', 'xong', 'tạm dừng'
 
 /** UI state: one Song, at most one Link, at most one Play. */
 const app = {
-  song: null,        // {name, sampleRate, pcm, marks, meter, firstDownbeat, tempo, auto, peaks}
-  spz: null,         // cached file bytes; null when Meter or Downbeat changed
+  song: null,        // {name, sampleRate, pcm, marks, meter, firstDownbeat, tempo, tag, onsets, builtin}
+  spz: null,         // cached file bytes of the current Song
   session: null,     // LinkSession
   panel: null,       // kit-panel.js handle, once the Virtual Board has mounted
   rebooting: false,  // the Board restarted and has not yet answered the HELLO
@@ -43,6 +44,7 @@ const app = {
   lcd: new LcdMirror($('lcd')),
   scene: new SceneClock(performance.now()), // the Board's scene, mirrored 1:1 (docs/scenes.md)
   waveBase: null,    // offscreen canvas: waveform and Beat marks
+  stripBase: null,   // offscreen canvas: the beat strip's band and bass onsets
   lastDraw: '',
 };
 
@@ -97,6 +99,8 @@ function log(text, kind = '') {
 
 /** @param {number} s seconds @returns {string} m:ss.d */
 const clock = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
+/** @param {number} s seconds @returns {string} m:ss, whole seconds */
+const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s) % 60).padStart(2, '0')}`;
 /** @param {number} b bytes @returns {string} human size */
 const size = (b) => (b >= 1 << 20 ? `${(b / (1 << 20)).toFixed(1)} MB` : `${(b / 1024).toFixed(1)} KB`);
 /** @param {number} n integer @returns {string} with thousands separators */
@@ -151,7 +155,7 @@ async function loadFile(file) {
     const bytes = new Uint8Array(await file.arrayBuffer());
     const isSpz = bytes.length >= 4 && String.fromCharCode(...bytes.subarray(0, 4)) === 'SPZ1';
     // A Spectrumz file already holds everything; anything else goes through Convert
-    const song = isSpz ? await fromSpz(bytes, file.name) : await fromSource(bytes, file.name);
+    const song = isSpz ? fromSpz(bytes, file.name) : await fromSource(bytes, file.name);
     setSong(song);
     say('convertMsg', isSpz ? 'Đã nạp file Spectrumz.' : `Đã Convert: ${num(song.marks.length - 1)} Beat mark, file Spectrumz ${size(currentSpz().length)}.`, 'ok');
   } catch (e) {
@@ -165,15 +169,15 @@ async function loadFile(file) {
 }
 
 /**
- * Loads one built-in click track: its Beat map is exact by construction, so nothing is detected.
+ * Loads one built-in click track: its Beat map is exact by construction, so Play needs no detector
+ * and Kiểm bám nhịp can score the detector against it.
  * @param {{meter: number, tempo: number, name: string}} spec one of metronome.js BUILT_IN
  */
 function loadBuiltIn(spec) {
   // Same rule as a dropped file: the Board plays the song it got in START
   if (app.play) { say('convertMsg', 'Đang phát: bấm Dừng trước khi đổi bài.', 'err'); return; }
-  // Tempo, Beat marks and size stand on the song's own line below
-  setSong(metronomeSong(spec));
-  say('convertMsg', 'Đã nạp bài có sẵn.', 'ok');
+  setSong({ ...metronomeSong(spec), builtin: true });
+  say('convertMsg', `Đã nạp bài có sẵn: ${num(app.song.marks.length - 1)} Beat mark, file Spectrumz ${size(currentSpz().length)}.`, 'ok');
 }
 
 /**
@@ -194,24 +198,20 @@ async function fromSource(bytes, name) {
   // Accents for the Meter estimate; the closing mark lies past the music
   say('convertMsg', 'Đang đo độ nhấn ở mỗi nhịp…');
   const accents = await bassAccents(mono, marks);
-  const auto = estimateMeter(accents.subarray(0, marks.length - 1));
-  return { name, sampleRate: SAMPLE_RATE, pcm: toS16(mono), marks, tempo: t.tempo, auto, meter: auto.meter, firstDownbeat: auto.firstDownbeat, choice: 'auto' };
+  const { meter, firstDownbeat } = estimateMeter(accents.subarray(0, marks.length - 1));
+  return { name, sampleRate: SAMPLE_RATE, pcm: toS16(mono), marks, tempo: t.tempo, meter, firstDownbeat };
 }
 
 /**
- * Loads a saved Spectrumz file; its Meter becomes the user's choice.
+ * Loads a saved Spectrumz file as it is: the Meter and Downbeat written in it stand.
  * @param {Uint8Array} bytes Spectrumz file
  * @param {string} name file name
- * @returns {Promise<object>} Song
+ * @returns {object} Song
  */
-async function fromSpz(bytes, name) {
+function fromSpz(bytes, name) {
   const s = parseSpz(bytes);
   if (s.sampleRate !== SAMPLE_RATE) throw new Error(`file ghi ${s.sampleRate} Hz, Board phát ${SAMPLE_RATE} Hz`);
-  // Accents again from the PCM, so "Tự động" still works on a saved file
-  const mono = Float32Array.from(s.pcm, (v) => v / 32768);
-  const accents = await bassAccents(mono, s.marks);
-  const auto = estimateMeter(accents.subarray(0, Math.max(0, s.marks.length - 1)));
-  return { ...s, name, tempo: tempoOfMarks(s.marks, s.sampleRate), auto, choice: String(s.meter) };
+  return { ...s, name, tempo: tempoOfMarks(s.marks, s.sampleRate) };
 }
 
 /**
@@ -220,15 +220,20 @@ async function fromSpz(bytes, name) {
  */
 function setSong(song) {
   song.tag = songTag(song.name);
+  // Bass onsets for the beat strip, from PR 6's detector (about 3 ms for 45 s)
+  song.onsets = bassOnsets(toFloat(song.pcm), song.sampleRate);
   app.song = song;
   app.spz = null;
-  $('song').hidden = false;
+  // Visualizer head: name, Song tag, length and beats, and the two exports
   $('songName').textContent = $('songName').title = song.name;
+  $('songName').classList.remove('empty');
   $('songTag').textContent = song.tag;
   $('songTag').hidden = false;
-  $('meter').value = song.choice;
-  resetCheck(song);
-  showMeter();
+  $('facts').textContent = `${mmss(song.pcm.length / song.sampleRate)} · ${num(song.marks.length - 1)} phách`;
+  $('dlSpz').disabled = $('dlSim').disabled = false;
+  $('danceName').textContent = `Dance: ${danceName(song.meter)}${song.meter ? '' : ' (không nhấn Downbeat)'}`;
+  drawBase();
+  checkSong(song);
   updatePlayButtons();
 }
 
@@ -238,64 +243,45 @@ function currentSpz() {
   return app.spz;
 }
 
-/** Shows Meter, Downbeat and the facts line after any change to them. */
-function showMeter() {
-  const s = app.song;
-  const dur = s.pcm.length / s.sampleRate;
-  const bytes = HEADER_BYTES + 4 * s.marks.length + 2 * s.pcm.length; // header, marks, PCM
-  $('facts').textContent = `${clock(dur)} · ${s.tempo.toFixed(1)} BPM · ${num(s.marks.length - 1)} Beat mark · ${size(bytes)}`;
-  $('dbVal').textContent = s.meter ? `${s.firstDownbeat + 1}/${s.meter}` : '–';
-  const auto = s.auto.meter ? `ước lượng: ${METER_LABEL[s.auto.meter] ?? s.auto.meter}, Downbeat ${s.auto.firstDownbeat + 1}` : 'ước lượng: không rõ Meter';
-  // 6/8 and 12/8 are counted the way they are danced: fast 6/8 in two, 12/8 in four
-  $('meterHint').textContent = `${s.choice === 'auto' ? auto : `${auto} (đang chọn tay)`} · 6/8 nhanh đếm 2, 12/8 đếm 4`;
-  $('danceName').textContent = `Dance: ${danceName(s.meter)}${s.meter ? '' : ' (không nhấn Downbeat)'}`;
-  drawWaveBase();
+/* ------------------------------------------------------------ waveform and beat strip */
+
+/**
+ * Sizes a canvas to its CSS box and an offscreen layer to match.
+ * @param {HTMLCanvasElement} cv visible canvas
+ * @param {HTMLCanvasElement | null} layer the previous layer, reused when there is one
+ * @returns {HTMLCanvasElement} the layer, cleared by the resize
+ */
+function sizeLayer(cv, layer) {
+  const dpr = window.devicePixelRatio || 1;
+  const w = Math.max(1, Math.round(cv.clientWidth * dpr)), h = Math.max(1, Math.round(cv.clientHeight * dpr));
+  cv.width = w;
+  cv.height = h;
+  layer ??= document.createElement('canvas');
+  layer.width = w;
+  layer.height = h;
+  return layer;
 }
 
-/** Applies the Meter select: "auto" takes the estimate, a number overrides it. */
-function onMeterChange() {
-  const s = app.song, c = $('meter').value;
-  s.choice = c;
-  // Auto copies the estimate; a manual Meter keeps the Downbeat inside the bar
-  if (c === 'auto') { s.meter = s.auto.meter; s.firstDownbeat = s.auto.firstDownbeat; }
-  else { s.meter = Number(c); s.firstDownbeat = s.meter ? s.firstDownbeat % s.meter : 0; }
-  app.spz = null;
-  showMeter();
-  updatePlayButtons();
+/** Draws both static layers of the Visualizer at the canvases' current size. */
+function drawBase() {
+  const s = app.song;
+  if (!s) return;
+  app.waveBase = sizeLayer($('wave'), app.waveBase);
+  app.stripBase = sizeLayer($('strip'), app.stripBase);
+  drawWaveLayer(app.waveBase, s);
+  drawStripLayer(app.stripBase, s);
+  app.lastDraw = '';
 }
 
 /**
- * Moves the first Downbeat by one beat; this makes the Meter a manual choice.
- * @param {number} d -1 or +1
+ * Draws the waveform's layer: Beat marks, Downbeats taller in Holly, then the peaks on top.
+ * @param {HTMLCanvasElement} layer offscreen canvas, sized
+ * @param {object} s Song
  */
-function shiftDownbeat(d) {
-  const s = app.song;
-  if (!s.meter) return;
-  s.firstDownbeat = (s.firstDownbeat + d + s.meter) % s.meter;
-  s.choice = String(s.meter);
-  $('meter').value = s.choice;
-  app.spz = null;
-  showMeter();
-  updatePlayButtons();
-}
-
-/* ------------------------------------------------------------ waveform */
-
-/** Draws the static layer: waveform peaks, Beat marks, Downbeats. */
-function drawWaveBase() {
-  const s = app.song, cv = $('wave');
-  if (!s) return;
+function drawWaveLayer(layer, s) {
+  const g = layer.getContext('2d'), w = layer.width, h = layer.height;
   const dpr = window.devicePixelRatio || 1;
-  // The CSS box sets the size: fixed 120 px when the page scrolls, the spare card height in the one-screen layout
-  const w = Math.max(1, Math.round(cv.clientWidth * dpr)), h = Math.max(1, Math.round((cv.clientHeight || 120) * dpr));
-  cv.width = w;
-  cv.height = h;
-  const base = (app.waveBase ??= document.createElement('canvas'));
-  base.width = w;
-  base.height = h;
-  const g = base.getContext('2d');
-  g.clearRect(0, 0, w, h);
-  // Beat marks first, so the waveform sits on top; Downbeats taller and in Holly
+  // Beat marks first, so the waveform sits on top
   const total = s.pcm.length;
   const ash = theme('ash'), holly = theme('holly');
   for (let i = 0; i < s.marks.length; i++) {
@@ -314,11 +300,48 @@ function drawWaveBase() {
     for (let i = a; i < b; i += 4) { const v = s.pcm[i]; if (v < lo) lo = v; else if (v > hi) hi = v; }
     g.fillRect(x, mid - (hi / 32768) * mid * 0.9, 1, Math.max(1, ((hi - lo) / 32768) * mid * 0.9));
   }
-  app.lastDraw = '';
 }
 
 /**
- * Redraws the waveform with the Play position and the send position on top.
+ * Draws the beat strip's layer: the ±70 ms band, the line every Beat mark sits on, and one dot per
+ * bass onset at its offset from the nearest Beat mark, half a beat early (top) to half a beat
+ * late (bottom). A dot inside the band is on the beat.
+ * @param {HTMLCanvasElement} layer offscreen canvas, sized
+ * @param {object} s Song with its onsets
+ */
+function drawStripLayer(layer, s) {
+  const g = layer.getContext('2d'), w = layer.width, h = layer.height, mid = h / 2;
+  const dpr = window.devicePixelRatio || 1, fs = s.sampleRate, total = s.pcm.length, marks = s.marks;
+  if (marks.length < 2) return;
+  // The strip's two colours live on the Visualizer card in style.css
+  const css = getComputedStyle($('song'));
+  const hit = css.getPropertyValue('--hit').trim(), snow = theme('snow');
+  // The band: ±70 ms at the song's own beat length
+  const half = Math.min(mid, ((TOLERANCE_S * s.tempo) / 60) * h);
+  g.fillStyle = css.getPropertyValue('--hit-band').trim();
+  g.fillRect(0, mid - half, w, 2 * half);
+  g.fillStyle = theme('holly');
+  g.fillRect(0, Math.round(mid - dpr / 2), w, dpr);
+  // One dot per onset, walking the Beat marks along with the onsets
+  const r = 1.6 * dpr;
+  let j = 0;
+  for (const t of s.onsets) {
+    const n = t * fs;
+    while (j < marks.length - 2 && marks[j + 1] <= n) j++;
+    // Fraction of a beat from the nearest mark: -1/2 early to +1/2 late
+    const gap = marks[j + 1] - marks[j];
+    let frac = (n - marks[j]) / gap;
+    frac -= Math.round(frac);
+    g.fillStyle = Math.abs(frac * gap) <= TOLERANCE_S * fs ? hit : snow;
+    g.beginPath();
+    g.arc((n / total) * w, Math.min(h - r, Math.max(r, mid + frac * h)), r, 0, 2 * Math.PI);
+    g.fill();
+  }
+}
+
+/**
+ * Redraws the waveform with the Play position and the send position on top, and the beat strip
+ * with the same Play position.
  * @param {number | null} pos Play position in samples
  * @param {number} sentSamples PCM samples sent so far
  */
@@ -347,6 +370,14 @@ function drawWave(pos, sentSamples) {
   if (pos != null) {
     g.fillStyle = theme('snow');
     g.fillRect(at - 1, 0, 2.5, h);
+  }
+  // The strip shares the time axis, so it shares the cursor
+  const sv = $('strip'), k = sv.getContext('2d');
+  k.clearRect(0, 0, sv.width, sv.height);
+  k.drawImage(app.stripBase, 0, 0);
+  if (pos != null) {
+    k.fillStyle = theme('snow');
+    k.fillRect(Math.round((pos / total) * sv.width) - 1, 0, 2.5, sv.height);
   }
 }
 
@@ -522,11 +553,6 @@ function lostLink(why) {
 function updatePlayButtons() {
   $('playBtn').disabled = !(app.song && app.session) || !!app.play;
   $('stopBtn').disabled = !app.play;
-  // The Board dances the Meter and Downbeat it got in START, so both wait for the next Play
-  const playing = !!app.play;
-  $('meter').disabled = playing;
-  $('dbPrev').disabled = $('dbNext').disabled = playing || !app.song?.meter;
-  $('meter').title = playing ? 'Đổi được sau khi dừng: Board đang nhảy theo Meter đã gửi.' : '';
 }
 
 /**
@@ -694,54 +720,152 @@ function frame(now) {
 /* ------------------------------------------------------------ beat check */
 
 /**
- * Clears the check for a new Song. A level 1 sample is scored at once against its truth.
- * @param {object} song Song
+ * Writes one tile of Kiểm bám nhịp.
+ * @param {string} id the tile's value element
+ * @param {string} text value
+ * @param {string} [why] set when the value disagrees with the built-in song: Holly, reason on hover
  */
-async function resetCheck(song) {
-  $('refFile').disabled = false;
+function tile(id, text, why = '') {
+  const b = $(id);
+  b.textContent = text;
+  b.title = why;
+  b.classList.toggle('off', !!why);
+}
+
+/**
+ * Sets the badge beside the heading.
+ * @param {string} text badge text; empty hides it
+ * @param {'pass' | 'fail' | 'note'} kind colour
+ * @param {string} [why] the whole reason, on hover
+ */
+function verdict(text, kind, why = '') {
+  const v = $('verdict');
+  v.hidden = !text;
+  v.textContent = text;
+  v.className = `verdict ${kind}`;
+  v.title = why;
+}
+
+/**
+ * Beat marks inside the music, in seconds: the closing mark is bookkeeping, so it never scores.
+ * @param {Uint32Array} marks Beat marks, sample indices
+ * @param {object} song the Song they belong to
+ * @returns {number[]} seconds, ascending
+ */
+const marksIn = (marks, song) => Array.from(marks).filter((m) => m < song.pcm.length).map((m) => m / song.sampleRate);
+
+/**
+ * Fills F-measure, Precision, Recall and Lệch nhiều nhất from one scoring, and the verdict (N1).
+ * @param {{f: number, precision: number, recall: number, hits: number, worst: number}} r fMeasure's answer
+ * @param {string} detail what was scored against what, for the verdict's hover text
+ */
+function showScore(r, detail) {
+  tile('ckF', r.f.toFixed(3));
+  tile('ckP', r.precision.toFixed(3));
+  tile('ckR', r.recall.toFixed(3));
+  tile('ckWorst', r.hits ? `${(r.worst * 1000).toFixed(1)} ms` : '–');
+  const pass = r.f >= F_TARGET;
+  verdict(pass ? 'đạt' : 'chưa đạt', pass ? 'pass' : 'fail', `F = ${r.f.toFixed(3)}; đạt khi F ≥ ${F_TARGET.toFixed(2)} trong cửa sổ ±${TOLERANCE_S * 1000} ms. ${detail}`);
+}
+
+/** @param {number} meter beats per bar, 0 when unknown @returns {string} as the tiles show it */
+const meterText = (meter) => METER_LABEL[meter] ?? 'không rõ';
+
+/**
+ * Whether the detector's first Downbeat lands on one of the song's own Downbeats, within ±70 ms.
+ * @param {object} song built-in Song: exact marks, meter, firstDownbeat
+ * @param {Uint32Array} marks the detector's Beat marks
+ * @param {number} first index of the detector's first Downbeat in marks
+ * @returns {boolean}
+ */
+function downbeatAgrees(song, marks, first) {
+  const at = marks[first];
+  // The song's own mark nearest to it
+  let j = 0;
+  for (let i = 1; i < song.marks.length; i++) if (Math.abs(song.marks[i] - at) < Math.abs(song.marks[j] - at)) j = i;
+  const m = song.meter;
+  return Math.abs(song.marks[j] - at) <= TOLERANCE_S * song.sampleRate && (((j - song.firstDownbeat) % m) + m) % m === 0;
+}
+
+/**
+ * Kiểm bám nhịp for a new Song. A built-in song's marks are exact, so the beat detector runs on its
+ * audio and is scored against them (N1: F >= 0.80 within ±70 ms); Play still uses the exact marks.
+ * Any other song has no truth: only the detector's Tempo and Meter show.
+ * @param {object} song the Song just made current
+ */
+async function checkSong(song) {
+  for (const id of ['ckF', 'ckP', 'ckR', 'ckTempo', 'ckMeter', 'ckWorst']) tile(id, '–');
+  // A built-in song carries its own truth; any other takes beats a person marked
+  $('refPick').disabled = !!song.builtin;
+  if (!song.builtin) {
+    tile('ckTempo', `${song.tempo.toFixed(1)} BPM`);
+    tile('ckMeter', meterText(song.meter));
+    verdict('không có đáp án', 'note', 'Bài có sẵn có mốc đúng; bài khác cần File đáp án do người đánh dấu.');
+    findTruth(song);
+    return;
+  }
+  verdict('đang dò…', 'note');
+  try {
+    // The same steps as Convert: the library's tempo, a grid of marks, accents, the Meter
+    const mono = toFloat(song.pcm);
+    const t = await detectTempo(mono);
+    const marks = beatGrid(t.tempo, t.offset, mono.length);
+    const accents = await bassAccents(mono, marks);
+    // Too late if another Song was loaded meanwhile
+    if (app.song !== song) return;
+    const est = estimateMeter(accents.subarray(0, marks.length - 1));
+    const found = marksIn(marks, song), truth = marksIn(song.marks, song);
+    const r = fMeasure(found, truth);
+    showScore(r, `Bộ dò so với mốc đúng của bài có sẵn: ${r.hits} khớp trên ${found.length} Beat mark và ${truth.length} phách.`);
+    // A tempo 1 % off already walks the grid off the beat within a minute
+    tile('ckTempo', `${t.tempo.toFixed(1)} BPM`, Math.abs(t.tempo / song.tempo - 1) > 0.01 ? `Bài có sẵn chạy ${song.tempo.toFixed(1)} BPM` : '');
+    const meterWhy = est.meter !== song.meter ? `Bài có sẵn là ${meterText(song.meter)}`
+      : !downbeatAgrees(song, marks, est.firstDownbeat) ? 'Đúng Meter nhưng Downbeat đầu lệch khỏi Downbeat của bài' : '';
+    tile('ckMeter', meterText(est.meter), meterWhy);
+  } catch (e) {
+    if (app.song !== song) return;
+    console.error(e);
+    // The detector is loaded from a CDN on first use
+    const offline = !navigator.onLine || /dynamically imported module|Failed to fetch/i.test(e.message);
+    if (offline) { verdict('cần mạng để so bộ dò', 'note', e.message); return; }
+    // No beat found scores zero, like any other miss
+    for (const id of ['ckF', 'ckP', 'ckR']) tile(id, (0).toFixed(3));
+    verdict('chưa đạt', 'fail', e.message);
+  }
+}
+
+/* ------------------------------------------------------------ answer file */
+
+/**
+ * Looks for the truth of a level 1 sample by its file name, and scores the Song against it.
+ * @param {object} song a Song with no truth of its own
+ */
+async function findTruth(song) {
   $('refFile').value = '';
-  $('checkHint').textContent = 'mỗi dòng một mốc, theo giây hoặc chỉ số mẫu';
-  $('checkOut').replaceChildren();
   for (const url of truthUrls(song.name)) {
     // Offline or not there: try the next place, else the picker still works
     const text = await fetch(url).then((r) => (r.ok ? r.text() : null)).catch(() => null);
     if (text === null) continue;
     // Too late if another Song was loaded or a file was picked meanwhile
     if (app.song !== song || $('refFile').value) return;
-    showCheck(text, song, `Đáp án ${url.split('/').pop()} (tìm theo tên file): `);
-    $('checkBox').open = true;
+    scoreAgainst(text, song, `Đáp án ${url.split('/').pop()}, tìm theo tên file. `);
     return;
   }
 }
 
 /**
- * Scores a Song's Beat map against a reference, or says why the file cannot be one.
+ * Scores a Song's Beat marks against beats a person marked, or says why the file cannot be one.
  * @param {string} text reference file contents
  * @param {object} song Song
  * @param {string} [source] where the reference came from, when the user did not pick it
  */
-function showCheck(text, song, source = '') {
+function scoreAgainst(text, song, source = '') {
+  for (const id of ['ckF', 'ckP', 'ckR', 'ckWorst']) tile(id, '–');
   const refused = refuseReference(text, song.marks, song.sampleRate);
-  if (refused) {
-    const why = document.createElement('p');
-    why.className = 'msg err';
-    why.textContent = refused;
-    $('checkOut').replaceChildren(why);
-    return;
-  }
-  const ref = parseBeats(text, song.sampleRate);
-  // Only marks inside the music count; the closing mark is bookkeeping
-  const est = Array.from(song.marks).filter((m) => m < song.pcm.length).map((m) => m / song.sampleRate);
+  if (refused) { verdict('đáp án không hợp lệ', 'fail', refused); return; }
+  const ref = parseBeats(text, song.sampleRate), est = marksIn(song.marks, song);
   const r = fMeasure(est, ref.times);
-  const pass = r.f >= F_TARGET;
-  const badge = document.createElement('span');
-  badge.className = `verdict ${pass ? 'pass' : 'fail'}`;
-  badge.textContent = `F = ${r.f.toFixed(3)} · ${pass ? 'đạt' : 'chưa đạt'}`;
-  const txt = document.createElement('span');
-  txt.textContent = `${source}precision ${r.precision.toFixed(3)}, recall ${r.recall.toFixed(3)}; ${r.hits} khớp trên ${est.length} Beat mark và ${ref.times.length} nhịp đáp án (đọc theo ${ref.unit}), cửa sổ ±${TOLERANCE_S * 1000} ms.`;
-  // A short window shows one line of it; the whole text stays on hover
-  txt.title = txt.textContent;
-  $('checkOut').replaceChildren(badge, txt);
+  showScore(r, `${source}${r.hits} khớp trên ${est.length} Beat mark và ${ref.times.length} nhịp đáp án, đọc theo ${ref.unit}.`);
 }
 
 /* ------------------------------------------------------------ wiring */
@@ -753,11 +877,10 @@ function init() {
   checkSupport();
   // Source file: picker and drag and drop
   $('file').addEventListener('change', (e) => e.target.files[0] && loadFile(e.target.files[0]));
-  // One button per built-in song: its Meter, then its Dance in a span style.css hides once a song is loaded
+  // One button per built-in song, labelled with its Meter; the title keeps the whole name
   $('builtin').append(...BUILT_IN.map((spec) => {
-    const [label, dance] = spec.name.replace(/^Nhịp /, '').split(' · ');
+    const label = spec.name.replace(/^Nhịp /, '').split(' · ')[0];
     const b = Object.assign(document.createElement('button'), { type: 'button', textContent: label, title: spec.name });
-    b.append(Object.assign(document.createElement('span'), { textContent: ` · ${dance}` }));
     b.addEventListener('click', () => loadBuiltIn(spec));
     return b;
   }));
@@ -769,10 +892,7 @@ function init() {
     drop.classList.remove('over');
     if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
   });
-  // Meter, Downbeat and the exports
-  $('meter').addEventListener('change', onMeterChange);
-  $('dbPrev').addEventListener('click', () => shiftDownbeat(-1));
-  $('dbNext').addEventListener('click', () => shiftDownbeat(1));
+  // The two exports on the Visualizer's head
   $('dlSpz').addEventListener('click', () => download(currentSpz(), `${stem(app.song.name)}.spz`, 'application/octet-stream'));
   $('dlSim').addEventListener('click', () => {
     const s = app.song;
@@ -786,19 +906,24 @@ function init() {
   document.querySelectorAll('.seg .cut').forEach((b) => b.addEventListener('click', () => disconnect()));
   $('playBtn').addEventListener('click', play);
   $('stopBtn').addEventListener('click', stop);
+  // Answer file: the small button opens the hidden picker
+  $('refPick').addEventListener('click', () => $('refFile').click());
   $('refFile').addEventListener('change', async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const song = app.song;
-    showCheck(await file.text(), song);
+    const file = e.target.files[0], song = app.song;
+    if (!file || !song) return;
+    const text = await file.text();
+    // Too late if another Song was loaded meanwhile
+    if (app.song === song) scoreAgainst(text, song);
   });
   // Cable events for ports this page was granted
   if (SerialTransport.supported()) {
     navigator.serial.addEventListener('disconnect', (e) => { if (e.target === app.session?.port) lostLink('Board đã rút cáp: Link mất.'); });
     navigator.serial.addEventListener('connect', () => { if (!app.session) say('linkMsg', 'Một Board vừa cắm vào: bấm Kết nối Board.'); });
   }
-  // Redraw the waveform whenever its box changes: window resize, or the one-screen layout handing it more height
-  new ResizeObserver(() => drawWaveBase()).observe($('wave'));
+  // Redraw the Visualizer whenever a canvas box changes: window resize, or the one-screen layout
+  const resized = new ResizeObserver(() => drawBase());
+  resized.observe($('wave'));
+  resized.observe($('strip'));
   // The cat comes from Src/art/damdam.h, the same file the firmware compiles
   loadArt()
     .then((art) => app.lcd.setArt(art))

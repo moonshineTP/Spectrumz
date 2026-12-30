@@ -42,3 +42,11 @@ test("only a level 1 sample's name leads to a truth file", () => {
   assert.deepEqual(truthUrls('metro-3-8-150bpm.m4a'), TRUTH_DIRS.map((d) => `${d}metro-3-8-150bpm.beats`));
   for (const name of ['bai-hat.mp3', 'metro-3-8-150bpm (1).wav', '../metro-3-8-150bpm.wav']) assert.deepEqual(truthUrls(name), []);
 });
+
+test('worst is the largest distance among hits, and a miss does not count', () => {
+  // Hits 10 ms and 40 ms off; the 0.2 s one lies outside ±70 ms
+  const r = fMeasure([1.01, 2.04, 3.2], [1, 2, 3]);
+  assert.equal(r.hits, 2);
+  assert.ok(Math.abs(r.worst - 0.04) < 1e-12);
+  assert.equal(fMeasure([], [1]).worst, 0);
+});

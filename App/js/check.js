@@ -30,22 +30,23 @@ export function parseBeats(text, fs) {
  * @param {number[]} est estimated beat times, ascending, seconds
  * @param {number[]} ref reference beat times, ascending, seconds
  * @param {number} [tol] half window, seconds
- * @returns {{f: number, precision: number, recall: number, hits: number}}
+ * @returns {{f: number, precision: number, recall: number, hits: number, worst: number}} worst is
+ *          the largest distance between a hit and its reference beat, seconds
  */
 export function fMeasure(est, ref, tol = TOLERANCE_S) {
   // Empty on either side scores zero
-  if (!est.length || !ref.length) return { f: 0, precision: 0, recall: 0, hits: 0 };
+  if (!est.length || !ref.length) return { f: 0, precision: 0, recall: 0, hits: 0, worst: 0 };
   // Two pointers: on a line with one window width, greedy pairing is a maximum matching
-  let i = 0, j = 0, hits = 0;
+  let i = 0, j = 0, hits = 0, worst = 0;
   while (i < est.length && j < ref.length) {
     const d = est[i] - ref[j];
-    if (Math.abs(d) <= tol) { hits++; i++; j++; }
+    if (Math.abs(d) <= tol) { hits++; worst = Math.max(worst, Math.abs(d)); i++; j++; }
     else if (d < 0) i++;
     else j++;
   }
   const precision = hits / est.length, recall = hits / ref.length;
   const f = hits ? (2 * precision * recall) / (precision + recall) : 0;
-  return { f, precision, recall, hits };
+  return { f, precision, recall, hits, worst };
 }
 
 /**
