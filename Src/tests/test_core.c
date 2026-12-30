@@ -281,7 +281,7 @@ static int layer_misses(const show_fb_t fb, const char (*layer)[ART_W + 1], int 
     return misses;
 }
 
-/** @brief show_place follows the rig at 90 %, keeps the head on the body, and matches the L8 raster at rest. */
+/** @brief show_place follows the rig at 90 %, keeps the head on the body, and matches the raster at rest. */
 static void test_place(void)
 {
     /* The cat is drawn at 90 % of the rig's zoom, its art columns mirrored about the centre. */

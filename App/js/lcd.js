@@ -1,6 +1,6 @@
 /**
  * @file lcd.js
- * @brief The App's LCD mirror: the five Scenes in L8 with the Theme (docs/scenes.md), drawn
+ * @brief The App's LCD mirror: the five Scenes with the Theme (docs/scenes.md), drawn
  *        from scene.js (the core's scene_pose and SCENE_* constants) the way the Board's
  *        preview draws them (.tmp/board-scenes/board_scene.c), plus the scene clock.
  *
@@ -187,7 +187,7 @@ const polar = (() => {
   })();
 })();
 
-/** Draws the five Scenes into an L8 frame; no DOM, so Node tests can drive it. */
+/** Draws the five Scenes into a frame of Palette indices; no DOM, so Node tests can drive it. */
 export class SceneDrawer {
   /**
    * @param {{palette: number[], head: string[], body: string[]}} art parsed damdam.h
@@ -341,7 +341,7 @@ export class SceneDrawer {
 const CANVAS_ZOOM = 3; // canvas pixels per LCD pixel
 
 /**
- * Shows the 240 x 320 scene frames on the canvas through the Palette, like the LTDC CLUT. The page
+ * Shows the 240 x 320 scene frames on the canvas through the Palette, as panel.c does. The page
  * shows the canvas at any size, seldom a whole multiple of 240, and picking the nearest pixel would
  * then drop some of the LED sign's 1 px dots. So every LCD pixel becomes a hard block of
  * CANVAS_ZOOM, and the browser scales that smoothly: edges stay sharp and no dot is lost.

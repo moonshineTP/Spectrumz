@@ -1,21 +1,15 @@
 /**
  * @file io.c
- * @brief USER button on EXTI0, gyroscope on SPI5 sampled by TIM3, and the stubs (see io.h).
+ * @brief USER button on EXTI0, gyroscope on SPI5, green LED (see io.h).
  *
- * CubeMX sets up the pins, TIM3 and the interrupt levels (gpio.c, tim.c): the Link on level 12,
- * the millisecond tick on 14, TIM3 and EXTI0 on 15. The tick stays above TIM3, so the HAL's SPI
- * timeouts keep counting while TIM3 waits for the sensor.
- *
- * The inputs run in interrupts, because drawing a frame can take tens of milliseconds: a short
- * press is never missed, and the turn rates are summed at an even 100 Hz.
+ * The input task (freertos.c) steps both. It stands above the screen task, because drawing a frame
+ * can take tens of milliseconds: a short press is never missed, and the turn rates are summed at
+ * an even 100 Hz. While it waits for the sensor, no interrupt has to wait with it.
  */
 #include "io.h"
 
-#include <stddef.h>
-
 #include "input.h"
 #include "main.h"
-#include "tim.h"
 #ifndef IO_STUB_GYRO_RATE
 #include "stm32f429i_discovery_gyroscope.h"
 #endif
@@ -27,16 +21,12 @@
  * sensor's Z reads positive. With the sign the other way round the cat leaned against the kit. */
 #define GYRO_SIGN (+1)
 
-/* Written by the interrupts below, read by io_take(). */
+/* Written by the input task, read by the screen task through io_take(). */
 static volatile io_input_t now;
 static tilt_t tilt;
 static button_t button;
 static volatile bool button_armed;
 static volatile uint32_t button_edge_ms;
-
-static uint8_t gyro_id;
-static volatile bool gyro_ready;
-static volatile uint32_t gyro_reads;
 
 /** @brief Marks a change of the tilt at tick ms, unless an older one still waits. */
 static void mark(uint32_t ms)
@@ -59,19 +49,23 @@ void HAL_GPIO_EXTI_Callback(uint16_t pin)
     }
 }
 
-/** @brief Steps the button's debouncing (see io.h). */
-void io_tick_1ms(void)
+/** @brief One millisecond of debouncing; true when a press has settled, *began_ms after its first contact. */
+static bool button_1ms(uint32_t *began_ms)
 {
     if (!button_armed)
-        return;
+        return false;
     const bool raw = HAL_GPIO_ReadPin(B1_GPIO_Port, B1_Pin) == GPIO_PIN_SET;
-    if (button_step(&button, raw, 1)) {
-        now.presses += 1;
-        now.press_ms = button_edge_ms;
+    const bool pressed = button_step(&button, raw, 1);
+    *began_ms = button_edge_ms;
+    /* Released and settled: sleep until the next edge. An edge that came after the last look at the
+     * pin and before the disarming would arm nothing, so the two are done with interrupts off. */
+    if (!raw && !button.down) {
+        __disable_irq();
+        if (HAL_GPIO_ReadPin(B1_GPIO_Port, B1_Pin) == GPIO_PIN_RESET)
+            button_armed = false;
+        __enable_irq();
     }
-    /* Released and settled: sleep until the next edge. */
-    if (!raw && !button.down)
-        button_armed = false;
+    return pressed;
 }
 
 /* ------------------------------------------------------------------ gyroscope, F8 */
@@ -83,7 +77,7 @@ volatile int32_t io_stub_rate_mdps;
 /** @brief STUB: always answers, and needs no zero. */
 static uint8_t gyro_start(void)
 {
-    gyro_ready = true;
+    now.gyro_ready = true;
     return IO_STUB_GYRO;
 }
 
@@ -140,17 +134,15 @@ static bool gyro_find_zero(int32_t raw, int32_t *zero)
 }
 #endif
 
-/** @brief TIM3 at 100 Hz: one reading, one step of the tilt; the first second only finds the zero. */
-void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *t)
+/** @brief 100 times a second: one reading, one step of the tilt; the first second only finds the zero. */
+static void gyro_10ms(void)
 {
     static int32_t zero;
-    if (t != &htim3)
-        return;
     const int32_t raw = gyro_read();
-    gyro_reads += 1;
+    now.gyro_reads += 1;
 #ifndef IO_STUB_GYRO_RATE
-    if (!gyro_ready) {
-        gyro_ready = gyro_find_zero(raw, &zero);
+    if (!now.gyro_ready) {
+        now.gyro_ready = gyro_find_zero(raw, &zero);
         return;
     }
 #endif
@@ -169,16 +161,25 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *t)
 /** @brief Starts the inputs (see io.h). */
 void io_init(void)
 {
-    gyro_id = gyro_start();
-    if (gyro_id == IO_NO_GYRO)
-        return;
-    HAL_TIM_Base_Start_IT(&htim3);
+    now.gyro_id = gyro_start();
+}
+
+/** @brief One turn of the input task (see io.h). */
+bool io_sample(uint32_t *began_ms)
+{
+    static uint32_t ms;
+    if (++ms >= GYRO_PERIOD_MS) {
+        ms = 0;
+        if (now.gyro_id != IO_NO_GYRO)
+            gyro_10ms();
+    }
+    return button_1ms(began_ms);
 }
 
 /** @brief The inputs now (see io.h). */
 io_input_t io_take(void)
 {
-    /* One consistent copy: no interrupt may write between two fields. */
+    /* One consistent copy: the input task may not write between two fields. */
     __disable_irq();
     const io_input_t copy = now;
     now.changed = false;
@@ -186,25 +187,7 @@ io_input_t io_take(void)
     return copy;
 }
 
-/** @brief WHO_AM_I of the gyroscope (see io.h). */
-uint8_t io_gyro_id(void)
-{
-    return gyro_id;
-}
-
-/** @brief True once the zero is known (see io.h). */
-bool io_gyro_ready(void)
-{
-    return gyro_ready;
-}
-
-/** @brief Readings taken since start-up (see io.h). */
-uint32_t io_gyro_reads(void)
-{
-    return gyro_reads;
-}
-
-/** @brief STUB for the speaker (see io.h). */
+/** @brief Lights the green LED (see io.h). */
 void io_beat(bool on)
 {
     HAL_GPIO_WritePin(LD3_GPIO_Port, LD3_Pin, on ? GPIO_PIN_SET : GPIO_PIN_RESET);

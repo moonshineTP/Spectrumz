@@ -204,7 +204,7 @@ int main(int argc, char *argv[])
         return fprintf(stderr, "SDL setup: %s\n", SDL_GetError()), 1;
     SDL_RenderSetLogicalSize(ren, SHOW_W, SHOW_H);
 
-    /* The Palette as opaque ARGB8888, for expanding the L8 framebuffer. */
+    /* The Palette as opaque ARGB8888, for expanding the frame of Palette indices. */
     static show_fb_t fb;
     static uint32_t argb[SHOW_H][SHOW_W];
     uint32_t lut[SHOW_PALETTE_SIZE];

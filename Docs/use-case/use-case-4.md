@@ -23,7 +23,8 @@ UC4 owns automated regression gates (C unit tests, Cortex-M4F cross-compilation,
 
 | Suite | Files |
 |---|---|
-| C core | `Src/tests/test_link.c`, `test_core.c`, `test_scene.c`, `test_input.c` |
+| C core | `Src/tests/test_link.c`, `test_core.c`, `test_scene.c`, `test_input.c`, `test_board.c` |
+| Board stage (PC host) | `Src/tests/test_stage.c` |
 | Kit demo (PC host) | `Src/port/metronome/test_demo.c` |
 | App and parity | `App/tests/*.test.mjs` |
 
@@ -43,7 +44,7 @@ UC4 owns automated regression gates (C unit tests, Cortex-M4F cross-compilation,
 | `N2` 10-min continuous play | Read `STATUS.underruns` after `10 min` stream | `0` Underruns | UC3 |
 | `N6` startup wait | Measure `Play` click to first speaker output | `3.0–3.5 s` | UC3 |
 | `N3` audio–visual lock | 240 fps camera capturing speaker click + LCD Flip `j = 0` | `±40 ms` | UC3 |
-| `N4` + `F7` + `F8` on final image | SWD `demo_stats` + hand test on the final board binary | `≥ 6 Flip/s`, `20/20` presses `≤ 100 ms`, `> 1.2 s` glare, `0` drift `60 s` | UC1 / UC3 |
+| `N4` + `F7` + `F8` on final image | SWD `screen_stats` + hand test on the final board binary | `≥ 6 Flip/s`, `20/20` presses `≤ 100 ms`, `> 1.2 s` glare, `0` drift `60 s` | UC1 / UC3 |
 
 ## Related Docs
 

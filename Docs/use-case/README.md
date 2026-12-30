@@ -26,7 +26,7 @@ flowchart LR
 
 | Use Case | Owner | Primary Modules | Acceptance Targets |
 |---|---|---|---|
-| [[use-case-1\|UC1 · Animation & App]] | Phạm Gia Hưng (`20230036`) | `Src/art/`, `Src/core/{show,scene,input}`, `App/js/{show,scene,lcd,main}`, `Src/port/metronome/` | `N4` (`≥ 6 Flip/s`), 5-Scene parity, `F7` (`PA0` pause), `F8` (`SPI5` tilt) |
+| [[use-case-1\|UC1 · Animation & App]] | Phạm Gia Hưng (`20230036`) | `Src/art/`, `Src/core/{show,scene,input}`, `App/js/{show,scene,lcd,main}`, the screen files of `Src/port/board/Core/`, `Src/port/metronome/` | `N4` (`≥ 6 Flip/s`), 5-Scene parity, `F7` (`PA0` pause), `F8` (`SPI5` tilt) |
 | [[use-case-2\|UC2 · File .spz]] | Nguyễn Khắc Duy (`202400100`) | `App/js/{convert,meter,spz}.js`, `Samples/` | `N1` (`F ≥ 0.80` in `±70 ms`), lossless `SPZ1` round-trip |
 | [[use-case-3\|UC3 · Circuit & Firmware]] | Dương Thanh Minh (`20230047`) | `Src/core/link.{h,c}`, `Src/port/board/`, `Docs/assets/spectrumz-schematic.svg` | `N5` (1 USB cable), `N6` (`3.0–3.5 s`), `5 V < 100 mA` (UM1670 §7.4) |
 | [[use-case-4\|UC4 · Test & Bench]] | Phạm Lâm Tùng (`20235867`) | `Src/tests/`, `App/tests/`, `App/js/check.js`, `.github/workflows/build.yml` | `N2` (0 Underrun / 10 min), `N3` (`±40 ms` @ 240 fps), green CI |

@@ -10,6 +10,8 @@ Firmware for the STM32F429I-DISC1 that shows UC1, Hưng's part, on the Board alo
 
 This is a demo. The Board firmware is the project in [`Src/port/board/`](../board/README.md), which draws the same frames ([ADR 0006](../../../Docs/adr/0006-raster-draws-dam-dam.md)); it shares `Src/core/`. The Link, sound and Playout buffer belong to UC3 and are not here.
 
+The product is built from the same sources: there the App directs the Scenes and the kit plays the song. The define `STAGE_DEMO` makes the demo of it, and `build.py` sets it unless `--live` is given.
+
 ## What it plays
 
 Begin once, then rounds of 135.6 s, one song of each Meter:
@@ -50,7 +52,7 @@ A song that stands still for 1.0 s brings Dam Dam stiffly down to the ground, an
 
 Let the kit rest for one second after start-up: that second gives the gyroscope its zero. If the kit moves meanwhile, the second starts again. A gyroscope knows how fast the kit turns, not how far, so the angle leaks back to upright within a few seconds.
 
-`io.c` holds both inputs. In this demo the green LED stands in for the speaker and the script for the Link, so a pause sends no message to the App.
+`io.c` of the board project holds both inputs. In this demo the green LED stands in for the speaker and the script for the Link, so a pause sends no message to the App.
 
 ## Build and flash
 
@@ -64,6 +66,7 @@ Options, which can be combined; each adds its name to `metronome`:
 
 | Option | Effect |
 |---|---|
+| `--live` | the product instead of the demo, as CubeIDE builds it; not with the next two |
 | `--measure` | the tempos in brackets above |
 | `--hold-dance` | stays in Dance, one song after the other, to try or measure the inputs |
 | `--stub-gyro` | takes the turn rate from `io_stub_rate_mdps` in RAM, for a machine without the sensor |
@@ -85,22 +88,22 @@ STM32_Programmer_CLI -c port=SWD -w Src/port/metronome/build/metronome.bin 0x080
 | Tilt to the panel (F8) | 100 ms |
 | USER button (F7) | 100 ms; the cat glares from 1.2 s |
 
-`demo_stats` in `uc1.c` holds these numbers; `build.py` prints its address. Read it while the demo runs:
+`screen_stats` in `screen_stats.c` holds these numbers; `build.py` prints its address. Read it while the demo runs:
 
 ```
 STM32_Programmer_CLI -c port=SWD mode=HOTPLUG -r32 <address> 248
 ```
 
-The words are, in order: `magic`; for each song `bpm, dances, ms, flips, missed, worst_gap_ms`; then frames, and then slowest drawing times, for Begin, Ready, Hole, Dance, Outro and the opening; then the inputs, each named in `uc1.c`. Flips per second is `flips * 1000 / ms`.
+The words are, in order: `magic`; for each song `bpm, dances, ms, flips, missed, worst_gap_ms`; then frames, and then slowest drawing times, for Begin, Ready, Hole, Dance, Outro and the opening; then the inputs, each named in `screen_stats.c`. Flips per second is `flips * 1000 / ms`.
 
 ## Files
 
 | File | Holds |
 |---|---|
-| `scene_machine.{h,c}` | which Scene follows which event ([Docs/scenes.md](../../../Docs/scenes.md)) |
 | `demo.{h,c}` | the script, the metronome and its pause |
-| `io.{h,c}` | USER button, gyroscope, and the stand-ins for the speaker and the Link |
-| `scene_draw.{h,c}` | the drawing of the five Scenes, as Palette indices |
-| `uc1.{h,c}` | LCD bring-up, one step of the main loop, `demo_stats` |
-| `gen_text.py`, `text_vi.h` | the Vietnamese lines as bitmaps, since BSP fonts are ASCII only |
+| `stage_demo.c` | answers `stage.h` with this script, where the product's `stage_live.c` asks the App |
 | `test_demo.c` | the PC test |
+| `gen_text.py` | bakes the Vietnamese lines into the board project's `text_vi.h` |
+| `build.py` | builds the demo or the product from the command line, and runs the PC test |
+
+Everything else, from the screen to the inputs, is the product's own code ([board project](../board/README.md#files-of-the-screen)).

@@ -1,10 +1,10 @@
 /**
  * @file scene.h
- * @brief The five Scenes (docs/scenes.md): shared constants and the pure pose of Begin, Ready and
- *        the Outro.
+ * @brief The five Scenes (docs/scenes.md): shared constants, the transitions and the pure pose
+ *        of Begin, Ready and the Outro. Pure logic, no hardware, shared by the Board and tests.
  *
- * Every port draws the Scenes from these numbers: the Board (TouchGFX, and the L8 preview), the
- * PC, and the App, which scales the 240 x 320 layout and the ring ratios by its stage width.
+ * Every port draws the Scenes from these numbers: the Board, the PC, and the App, which scales
+ * the 240 x 320 layout and the ring ratios by its stage width.
  * scene_pose() returns where things are at a time, never how they look, so the parity vectors
  * (App/tests/gen_vectors.c) can pin it.
  *
@@ -110,6 +110,18 @@ typedef struct {
  */
 scene_pose_t scene_pose(scene_t s, uint32_t t_ms);
 
+/** What can happen to the Board, from the App or from the Playout buffer. */
+typedef enum {
+    EV_HELLO,      /* the App said HELLO: Connect, or its keep-alive */
+    EV_START,      /* the App sent START: Nạp Spectrumz */
+    EV_PLAYING,    /* sound starts: the Hole's minimum time and the buffer are both done */
+    EV_STOP,       /* the App sent STOP: Dừng */
+    EV_DONE,       /* the last sample sounded: the Outro begins */
+    EV_SILENT,     /* no frame from the App for 3 s; in Dance, raised once the buffer has played out */
+    EV_OUTRO_DONE, /* SCENE_OUTRO_MS have gone by in the Outro */
+    EV_COUNT,
+} scene_event_t;
+
 /**
  * @brief The Hole's ring arc, min(t_ms / SCENE_HOLE_MIN_MS, buffered / cap), in Q0.16.
  * @param cap Playout buffer size; 0 counts as full.
@@ -123,5 +135,9 @@ uint16_t scene_ring_q16(uint32_t t_ms, uint32_t buffered, uint32_t cap);
  * @return 0 until the spiral is over, 65535 for the last SCENE_OUTRO_FULL_MS and after them.
  */
 uint16_t scene_outro_ring_q16(uint32_t t_ms);
+
+/** @brief The Scene that follows event e in Scene s (Docs/scenes.md, "Board scene machine");
+ *         s itself when e does not move it. */
+scene_t scene_next(scene_t s, scene_event_t e);
 
 #endif

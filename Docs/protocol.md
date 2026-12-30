@@ -78,7 +78,7 @@ sequenceDiagram
 
 **Credit** is cumulative: the total PCM bytes, counted from START, that the Board can hold right now. A lost STATUS costs nothing, because the next one carries a newer Credit. The **Play position** counts only samples actually sounded, so an Underrun pauses it and Beat phase stays locked to the sound.
 
-**When sound starts.** The Board sounds at the later of two moments: the Playout buffer is full or the whole song has arrived, and 3 s after START. It counts that 3 s in DAC samples (66,150 at 22,050 Hz), which it outputs as silence meanwhile, so the wait runs on the same clock as the music. During the wait the state is loading (1), the Play position stays 0, and Credit stops growing once the buffer is full. The screen shows the wait on both sides, and the 3 s minimum lives in the shared scene constants.
+**When sound starts.** The Board sounds at the later of two moments: the Playout buffer is full or the whole song has arrived, and 3 s after START. It counts that 3 s in DAC samples (66,150 at 22,050 Hz), which it outputs as silence meanwhile, so the wait runs on the same clock as the music. The kit already starts from three quarters of a full buffer, because a PCM frame lost on the way leaves a gap that the App, out of Credit, never fills. During the wait the state is loading (1), the Play position stays 0, and Credit stops growing once the buffer is full. The screen shows the wait on both sides, and the 3 s minimum lives in the shared scene constants.
 
 ## Pause
 

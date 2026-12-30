@@ -83,7 +83,7 @@ flowchart LR
 | Kết nối | user presses **Kết nối Board** | Chrome picks the port, HELLO, HELLO_ACK | both sides in **Ready** |
 | Chọn bài | user drops an audio file | decode, Beat map, Meter; the App previews the dance on its LCD mirror | Spectrumz file held by the App; Board stays in **Ready** |
 | Phát | user presses **Phát** | START, BEATS, PCM within Credit | **Hole** for at least 3 s and until the Playout buffer is full, then **Dance** |
-| Dừng | user presses **Dừng**, or the song ends | STOP, or Board state done | **Ready** |
+| Dừng | user presses **Dừng**, or the song ends | STOP, or Board state done | **Ready**: at once on STOP; through **Outro** when the song ends |
 | Link lost | cable pulled, tab closed | no frame for 3 s (a playing Board first plays out its buffer) | Board in **Begin**; App shows **Begin** with "mất kết nối Board" |
 
 Each scene keeps exactly one task. "Dùng Board ảo" is also a Connect: the in-page Board answers HELLO_ACK, so it lands in Ready too, and it is the offline path. A converted song survives a fall back to Begin, so after reconnecting the user can press Phát again without converting twice. The App's scene machine mirrors the Board's 1:1: HELLO_ACK → Ready, Phát → Hole, STATUS state 2 → Dance, STOP → Ready, Link lost → Begin. Only "done" differs: the App adds the walk back of "End of a song" before Ready.
