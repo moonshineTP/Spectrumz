@@ -132,7 +132,6 @@ export class FrameParser {
         else this.crcErrors++;
         return;
       }
-      default: this.state = S_SYNC;
     }
   }
 }

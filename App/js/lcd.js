@@ -11,7 +11,7 @@
  * Everything lands in one 240 x 320 frame of Palette indices, so the spiral warps text too.
  */
 import { SCENE, SCENE_K as K, scenePose, sceneOutroRingQ16 } from './scene.js';
-import { showUpdateIn, createShow, showIn, rasterizeAfter, compileArt, fillRect, paletteOf, THEME, SHOW_W, SHOW_H, ART_W, ART_HEAD_H, ART_BODY_Y, ART_BODY_H } from './show.js';
+import { showUpdateIn, createShow, showIn, rasterizeAfter, compileArt, fillRect, paletteOf, THEME, SHOW_W, SHOW_H, ART_W, ART_BODY_Y } from './show.js';
 import { FONT12, FONT12_W, FONT12_H } from './font12.js';
 import { TEXT_VI } from './text_vi.js';
 
