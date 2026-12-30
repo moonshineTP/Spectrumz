@@ -6,9 +6,9 @@ tags: [spectrumz, glossary, music-theory]
 
 # Thuật ngữ Spectrumz
 
-[README](README.md) kể sản phẩm làm được gì. [Báo cáo đặc tả](Report/spec/spec.pdf) chứng minh vì sao nó chạy đúng. Trang này đứng giữa: mỗi thuật ngữ được giải nghĩa một lần, kèm hình, một ví dụ số và tên hàm giữ nó trong code.
+GLOSSARY.md là tài liệu đi kèm trực tiếp với báo cáo project ở [README](README.md). Nó là bước đệm để hiểu nhanh về các thuật ngữ mà sản phẩm sử dụng. Nội dung được chắt lọc từ [Báo cáo đặc tả](Report/spec/spec.pdf) , nơi chứa đầy đủ phần diễn đạt, đi kèm chứng-minh-khái-niệm (Proof-of-Concept) chặt chẽ. 
 
-Đọc từ trên xuống là đi theo đường của một bài nhạc, từ file gốc tới bước nhảy của Dam Dam:
+Ta đi theo đường của một bài nhạc, hiểu sơ qua về Nhạc lý, và cách Spectrumz nắm bắt nó, dẫn đến những bước nhảy thanh thoát của Dam Dam:
 
 ```mermaid
 flowchart LR
