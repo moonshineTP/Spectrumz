@@ -1,12 +1,13 @@
 /**
  * @file kit-panel.test.mjs
  * @brief The Board ảo's kit comes back upright once nobody holds it, and its wires reach the
- *        PAM8403's holes as the README schematic wires them, at every angle.
+ *        PAM8403's holes as the README schematic wires them, at every angle. The amplifier's
+ *        knob turns with the hand between its two stops.
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { settle, WIRES, AMP_PAD_X, wirePath } from '../js/kit-panel.js';
+import { settle, WIRES, AMP_PAD_X, wirePath, knobGain, turnKnob } from '../js/kit-panel.js';
 
 test('the PAM8403 holes in the order the real board has them, from the knob', () => {
   // User, 30-12-2026: R, G, L, power +, power −, lout −, lout +, rout +, rout −, left to right
@@ -54,4 +55,30 @@ test('the return takes about a third of a second, the same both ways', () => {
 
 test('a kit already upright stays put', () => {
   assert.equal(settle(0, 16), 0);
+});
+
+const rad = (deg) => (deg * Math.PI) / 180;
+
+test('the knob turns with the hand: 27 degrees are a tenth of its way', () => {
+  assert.ok(Math.abs(turnKnob(0.5, rad(10), rad(37)) - 0.6) < 1e-9);
+  assert.ok(Math.abs(turnKnob(0.5, rad(37), rad(10)) - 0.4) < 1e-9);
+  // Across the jump of atan2 from +180 to −180 degrees, both ways
+  assert.ok(Math.abs(turnKnob(0.5, rad(170), rad(-163)) - 0.6) < 1e-9);
+  assert.ok(Math.abs(turnKnob(0.5, rad(-163), rad(170)) - 0.4) < 1e-9);
+});
+
+test('the knob stops at both ends, and turns back at once', () => {
+  let level = 0.95;
+  for (let deg = 0; deg < 90; deg += 10) level = turnKnob(level, rad(deg), rad(deg + 10));
+  assert.equal(level, 1);
+  assert.ok(turnKnob(level, rad(90), rad(63)) < 0.91);
+  assert.equal(turnKnob(0.05, rad(90), rad(0)), 0);
+});
+
+test('the volume is silent at the left stop, full at the right one, and rises all the way', () => {
+  assert.equal(knobGain(0), 0);
+  assert.equal(knobGain(1), 1);
+  for (let i = 1; i <= 100; i++) assert.ok(knobGain(i / 100) > knobGain((i - 1) / 100));
+  // Half way is about 12 dB down
+  assert.ok(Math.abs(20 * Math.log10(knobGain(0.5)) + 12) < 0.1);
 });

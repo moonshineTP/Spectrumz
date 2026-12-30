@@ -6,7 +6,8 @@
  * It only shows and pokes; every rule lives in board-mock.js. USER sends its raw level, RESET
  * calls reset(), the plug is the one USB cable (power and Link), and turning the kit (drag it,
  * or hold ← →) sends the angle turned since the last frame, as a gyroscope would feel it. Let go
- * and the kit comes back upright, which the gyroscope feels too.
+ * and the kit comes back upright, which the gyroscope feels too. The amplifier's knob sets how loud
+ * the Board ảo sounds; as on the real board, the firmware never learns of it.
  * While USER holds the song paused, a note by the cable says the App is waiting for Credit.
  */
 
@@ -28,6 +29,32 @@ const AMP = { x: 12, y: 372, w: 196, h: 52, padY: 380, mm: 6 }; // stage px; 6 p
 /** Stage x of each hole: R first, at the knob's end. */
 export const AMP_PAD_X = Object.fromEntries(Object.entries(AMP_PADS_MM).map(([k, mm]) => [k, 44 + Math.round((AMP_PADS_MM.R - mm) * AMP.mm)]));
 const AMP_GROUPS = [['input', ['R', 'G', 'L']], ['power', ['power+', 'power−']], ['lout', ['lout−', 'lout+']], ['rout', ['rout+', 'rout−']]];
+
+// The volume knob, over the board's left edge. It turns 270 degrees between its two stops.
+const KNOB = { x: 17, y: 398, r: 12, hit: 20, sweep: 270 };
+const KNOB_START = 0.7;                  // where it stands when the page opens
+const KNOB_KEYS = { ArrowUp: 0.05, ArrowRight: 0.05, ArrowDown: -0.05, ArrowLeft: -0.05, PageUp: 0.2, PageDown: -0.2, Home: -1, End: 1 };
+
+/**
+ * The amplifier's gain at a knob level. Ears hear ratios, so the gain falls with the square:
+ * half way is 12 dB down, a tenth of the way 40 dB.
+ * @param {number} level 0 (off) to 1
+ * @returns {number} 0 to 1
+ */
+export const knobGain = (level) => level * level;
+
+/**
+ * The knob after the hand on it moved round its centre.
+ * @param {number} level 0 to 1, before
+ * @param {number} from the hand's angle before, radians
+ * @param {number} to the hand's angle now, radians, clockwise +
+ * @returns {number} the level now; at a stop the knob stays, and turns back at once
+ */
+export function turnKnob(level, from, to) {
+  // The short way round, also across the ±180 degrees where atan2 jumps
+  const d = Math.atan2(Math.sin(to - from), Math.cos(to - from));
+  return Math.max(0, Math.min(1, level + (d * 180) / Math.PI / KNOB.sweep));
+}
 
 // The four wires from the kit: header pin (board coordinates), side rail, run height and hole.
 // Each side nests its two wires so they never cross; but the left pins feed the power holes and
@@ -98,10 +125,8 @@ export function wirePath(w, deg) {
 function ampMarkup() {
   const wired = Object.fromEntries([...WIRES.map((w) => [w.pad, w.colour]), ...SPEAKER_WIRES.map((s) => [s.pad, '#2e9e6b'])]);
   const mark = { R: 'R', G: 'G', L: 'L', 'power+': '+', 'power−': '−', 'lout−': '−', 'lout+': '+', 'rout+': '+', 'rout−': '−' };
-  // The board, its knob on the left, the chip, then the holes with their silk marks and groups
+  // The board, the chip, then the holes with their silk marks and groups; the knob is knobMarkup()
   let s = `<rect x="${AMP.x}" y="${AMP.y}" width="${AMP.w}" height="${AMP.h}" rx="3" fill="#1e7a4a" stroke="#145535" stroke-width="1.5"/>` +
-    `<rect x="2" y="393" width="12" height="14" rx="2" fill="#a9afb5"/><circle cx="24" cy="400" r="9" fill="#c9ced3" stroke="#8b9299" stroke-width="1.5"/>` +
-    `<path d="M24 393 V400" stroke="#6b7178" stroke-width="2"/>` +
     `<rect x="122" y="409" width="62" height="12" rx="2" fill="#1b1b1b"/><text x="153" y="418" text-anchor="middle" fill="#cfd4d9" style="font-size:8px">PAM8403</text>` +
     `<text x="70" y="419" text-anchor="middle" fill="#fbf8f1" style="font-weight:700">Ampli PAM8403</text>`;
   for (const [name, x] of Object.entries(AMP_PAD_X))
@@ -113,6 +138,18 @@ function ampMarkup() {
     s += `<text x="${(Math.min(...xs) + Math.max(...xs)) / 2}" y="${AMP.padY + 23}" text-anchor="middle" fill="#fbf8f1" style="font-size:7px">${group}</text>`;
   }
   return s;
+}
+
+/** The knob: a dial with a mark, and 11 ticks round it that light up to the level. */
+function knobMarkup() {
+  const ticks = Array.from({ length: 11 }, (_, i) =>
+    `<path class="kp-tick" d="M0 -14.5 V-17.5" transform="rotate(${(i / 10 - 0.5) * KNOB.sweep})"/>`).join('');
+  return `<div class="kp-knob" role="slider" tabindex="0" aria-label="Núm âm lượng của ampli" aria-valuemin="0" aria-valuemax="100">
+  <svg viewBox="${-KNOB.hit} ${-KNOB.hit} ${2 * KNOB.hit} ${2 * KNOB.hit}">${ticks}
+    <circle r="${KNOB.r}" fill="#c9ced3" stroke="#8b9299" stroke-width="1.5"/><circle r="8" fill="#dfe3e6"/>
+    <path class="kp-mark" d="M0 -4 V-10.5" stroke="#1b1b1b" stroke-width="2.5" stroke-linecap="round"/>
+  </svg>
+</div>`;
 }
 
 /** A point at `deg` from vertical and `len` from the pivot, for the tilt guides. */
@@ -153,8 +190,15 @@ const CSS = `
 .kp-screen > #lcd { display: block; width: 100%; height: 100%; border: 0; border-radius: 0; }
 .kp-off { position: absolute; inset: 0; background: var(--ink); opacity: 0; pointer-events: none; transition: opacity .1s; }
 .kp-dark .kp-off { opacity: 1; }
+.kp-knob { position: absolute; left: ${KNOB.x - KNOB.hit}px; top: ${KNOB.y - KNOB.hit}px; width: ${2 * KNOB.hit}px; height: ${2 * KNOB.hit}px;
+  border-radius: 50%; cursor: grab; touch-action: none; }
+.kp-knob:active { cursor: grabbing; }
+.kp-tick { stroke: var(--stone); stroke-width: 1.5; }
+.kp-tick.on { stroke: var(--holly); }
+.kp-hw .kp-knob { cursor: default; opacity: .82; }
+.kp-hw .kp-tick, .kp-hw .kp-vol { opacity: 0; }
 .kp-cone { transform-origin: 234px 400px; }
-.kp-waves { opacity: 0; }
+.kp-waves { opacity: 0; transform-origin: 256px 401px; transform: scale(calc(.55 + .45 * var(--kp-level))); }
 .kp-sounding .kp-waves { opacity: 1; animation: kp-wave .5s linear infinite; }
 .kp-sounding .kp-cone { animation: kp-cone .25s ease-in-out infinite alternate; }
 @keyframes kp-cone { to { transform: scale(1.08); } }
@@ -172,9 +216,10 @@ function markup() {
     `M${AMP_PAD_X[s.pad]} ${AMP.padY} V${s.up} H${s.side} V${s.term} H222`).join(' ');
   const pins = WIRES.map((w) => {
     const [x, y] = w.at, left = x < BOARD.w / 2;
+    // Both lines stand above the wire and close to the board, so no wire strikes them through
+    const at = `left:${left ? -3 : BOARD.w + 2}px;transform:translateX(${left ? -100 : 0}%);color:var(--sand)`;
     return `<i class="kp-pin" style="left:${x}px;top:${y}px;background:${w.colour}"></i>` +
-      `<span style="left:${left ? -18 : BOARD.w + 16}px;top:${y - 11}px;color:var(--sand)">${w.name}</span>` +
-      `<span style="left:${left ? -18 : BOARD.w + 16}px;top:${y - 1}px;color:var(--sand);font-weight:400">${w.pin}</span>`;
+      `<span style="${at};top:${y - 23}px">${w.name}</span><span style="${at};top:${y - 13}px;font-weight:400">${w.pin}</span>`;
   }).join('');
   return `
 <svg viewBox="0 0 ${W} ${H}" fill="#c9b9a3">
@@ -190,6 +235,7 @@ function markup() {
   <g class="kp-cone"><rect x="222" y="390" width="12" height="22" fill="#8d9095"/><path d="M234 390 L254 374 V428 L234 412 Z" fill="#b9bcc0"/></g>
   <path class="kp-waves" d="M261 388 q8 13 0 26 M270 380 q15 21 0 42" stroke="var(--holly)" stroke-width="2" fill="none"/>
   <text x="250" y="366" text-anchor="middle">Loa thụ động</text>
+  <text class="kp-vol" x="-4" y="369" style="font-size:8px">Âm lượng <tspan class="kp-vol-now" fill="var(--holly)" style="font-weight:700"></tspan></text>
   <text class="kp-deg" x="6" y="14" style="font-size:14px;font-weight:700" fill="var(--holly)"></text>
   <g role="status" text-anchor="end">
     <text class="kp-wait" x="${W - 2}" y="12" style="font-size:11px;font-weight:700" fill="var(--holly)"></text>
@@ -212,6 +258,7 @@ function markup() {
 <svg class="kp-front" viewBox="0 0 ${W} ${H}" fill="none" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
   ${WIRES.map((w) => `<path class="kp-wire" stroke="${w.colour}"/>`).join('')}
 </svg>
+${knobMarkup()}
 `;
 }
 
@@ -251,6 +298,7 @@ export function mountKitPanel(el, board, { onPlug } = {}) {
   let drag = null;      // {x, from, sign, to} while the pointer holds the kit
   let keyDir = 0;       // -1 or 1 while an arrow key is held
   let pulled = false;   // the user pulled the plug: the kit has no power
+  let level = KNOB_START; // the amplifier's knob, 0 (off) to 1
   let last = performance.now();
 
   /** A push button: down() when it goes in, up() when it comes out, never sooner than MIN_PRESS_MS. */
@@ -302,9 +350,54 @@ export function mountKitPanel(el, board, { onPlug } = {}) {
   });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) kit.addEventListener(type, () => { drag = null; });
 
-  // ← → turn the kit, unless the user is typing or picking in a field
+  // The amplifier's knob: turn it round its centre, roll the wheel over it, or use the arrow keys.
+  // It is not wired to the kit, so it turns with no Board ảo too, and keeps its place.
+  const knob = $('.kp-knob'), knobMark = $('.kp-mark'), ticks = [...stage.querySelectorAll('.kp-tick')];
+  /** Turns the knob to a level: the dial, its number, and the sound. */
+  function setLevel(to) {
+    level = Math.round(Math.max(0, Math.min(1, to)) * 1000) / 1000;
+    const text = level > 0 ? `${Math.round(level * 100)}%` : 'Tắt';
+    knobMark.setAttribute('transform', `rotate(${(level - 0.5) * KNOB.sweep})`);
+    ticks.forEach((t, i) => t.classList.toggle('on', level > 0 && i / 10 <= level + 1e-6));
+    $('.kp-vol-now').textContent = text;
+    knob.setAttribute('aria-valuenow', Math.round(level * 100));
+    knob.setAttribute('aria-valuetext', text);
+    stage.style.setProperty('--kp-level', level);
+    board?.dac.setVolume(knobGain(level));
+  }
+  let hand = null; // the hand's angle round the knob while it holds it, radians
+  /** The pointer's angle round the knob's centre, clockwise from the right. */
+  const angleOf = (e) => {
+    const box = knob.getBoundingClientRect();
+    return Math.atan2(e.clientY - box.top - box.height / 2, e.clientX - box.left - box.width / 2);
+  };
+  knob.addEventListener('pointerdown', (e) => {
+    if (mode === 'board') return; // the real amplifier's knob is on the desk
+    knob.setPointerCapture(e.pointerId);
+    hand = angleOf(e);
+  });
+  knob.addEventListener('pointermove', (e) => {
+    if (hand === null) return;
+    const now = angleOf(e);
+    setLevel(turnKnob(level, hand, now));
+    hand = now;
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) knob.addEventListener(type, () => { hand = null; });
+  knob.addEventListener('wheel', (e) => {
+    if (mode === 'board' || !e.deltaY) return;
+    e.preventDefault();
+    setLevel(level - Math.sign(e.deltaY) * 0.05);
+  }, { passive: false });
+  knob.addEventListener('keydown', (e) => {
+    if (mode === 'board' || !KNOB_KEYS[e.key] || e.altKey || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    setLevel(level + KNOB_KEYS[e.key]);
+  });
+  setLevel(level);
+
+  // ← → turn the kit, unless the user is typing or picking in a field, or on the volume knob
   window.addEventListener('keydown', (e) => {
-    if (!board || !ARROWS[e.key] || e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('input, select, textarea')) return;
+    if (!board || !ARROWS[e.key] || e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('input, select, textarea, [role=slider]')) return;
     e.preventDefault();
     keyDir = ARROWS[e.key];
   });
@@ -346,7 +439,8 @@ export function mountKitPanel(el, board, { onPlug } = {}) {
     stage.classList.toggle('kp-hw', isHw);
     stage.classList.toggle('kp-unplugged', !pluggedIn);
     stage.classList.toggle('kp-dark', isMock && (pulled || !board.running));
-    stage.classList.toggle('kp-sounding', isMock ? !!board.sounding : (isHw && liveSounding));
+    stage.classList.toggle('kp-sounding', isMock ? board.sounding && level > 0 : (isHw && liveSounding));
+    knob.title = isHw ? 'Đang nối Board cứng: vặn núm trên ampli thật' : 'Vặn núm, lăn chuột, hoặc phím ↑ ↓';
     drawWait();
   }
 
@@ -376,7 +470,10 @@ export function mountKitPanel(el, board, { onPlug } = {}) {
       liveSounding = false;
       drag = null;
       keyDir = 0;
+      hand = null;
       if (board || mode === 'board') pulled = false;
+      // The new Board ảo's sound comes through the same amplifier
+      board?.dac.setVolume(knobGain(level));
     },
     /** @param {{sounding?: boolean}} [opts] live hardware status */
     setLive({ sounding = false } = {}) {

@@ -37,17 +37,20 @@ export class WorkletDac {
     const ctx = new AudioContext({ sampleRate: SAMPLE_RATE, latencyHint: 'playback' });
     await ctx.audioWorklet.addModule(new URL('./dac-worklet.js', import.meta.url));
     const node = new AudioWorkletNode(ctx, 'spz-dac', { numberOfInputs: 0, outputChannelCount: [1], processorOptions: { cap, hold } });
-    node.connect(ctx.destination);
-    return new WorkletDac(ctx, node);
+    const amp = new GainNode(ctx);
+    node.connect(amp).connect(ctx.destination);
+    return new WorkletDac(ctx, node, amp);
   }
 
   /**
    * @param {AudioContext} ctx running context
    * @param {AudioWorkletNode} node the DAC node
+   * @param {GainNode} amp the amplifier between the DAC and the speaker
    */
-  constructor(ctx, node) {
+  constructor(ctx, node, amp) {
     this.ctx = ctx;
     this.node = node;
+    this.amp = amp;
     this.report = { rd: 0, sounding: false, underruns: 0, done: false };
     // The audio thread reports the Play position every ~23 ms
     node.port.onmessage = ({ data }) => { this.report = data; };
@@ -65,6 +68,9 @@ export class WorkletDac {
 
   /** @param {boolean} paused true stops reading the Playout buffer */
   pause(paused) { this.node.port.postMessage({ type: 'pause', paused }); }
+
+  /** @param {number} gain the amplifier's, 0 to 1; it glides there in some 50 ms, without a click */
+  setVolume(gain) { this.amp.gain.setTargetAtTime(gain, this.ctx.currentTime, 0.015); }
 
   /** Releases the audio device. */
   close() { this.ctx.close(); }
@@ -95,6 +101,9 @@ export class ManualDac {
 
   /** @param {boolean} paused true stops reading the Playout buffer */
   pause(paused) { this.dac.paused = paused; }
+
+  /** Nobody listens to a test. */
+  setVolume() {}
 
   /** @param {number} n samples of time to play, in 128-sample blocks */
   advance(n) { for (let i = 0; i < n; i += 128) this.dac.render(this.block); }
