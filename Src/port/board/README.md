@@ -14,7 +14,33 @@ This folder is the firmware as the course builds it (ch.3 p36–45): `board.ioc`
 2. Choose **Project > Build Project**. The console ends with `0 errors, 0 warnings`.
 3. Plug in the kit's ST-LINK cable, then choose **Run > Run Configurations > STM32 C/C++ Application > board Debug > Run**.
 
-`Src/port/metronome/build.py` compiles the same sources from the command line with CubeIDE's compiler.
+`Src/port/metronome/build.py --live` compiles the same sources from the command line with CubeIDE's compiler.
+
+The kit then waits in Begin for the App. To run it without one, add `STAGE_DEMO` under **Project > Properties > C/C++ Build > Settings > MCU GCC Compiler > Preprocessor**: a script then plays the App's part ([demo](../metronome/README.md)).
+
+## Link and sound
+
+```mermaid
+flowchart LR
+  U["USART1 RX<br/>DMA2 Stream2, circular"] -->|bytes| L["link_uart.c<br/>link_feed, CRC-16"]
+  L -->|frames| B["board.c<br/>state, Beat marks, Credit"]
+  L -->|PCM| R["Playout buffer<br/>64 KB, CCM"]
+  R --> A["audio_out.c<br/>board_render, 256 samples"]
+  A -->|"12-bit codes"| D["DAC PA5<br/>TIM7, DMA1 Stream6, circular"]
+  B -->|"STATUS every 20 ms"| T["USART1 TX<br/>DMA2 Stream7"]
+  B -->|"state, Play position"| S["stage_live.c<br/>Scene and beat"]
+```
+
+| File | Holds |
+|---|---|
+| `Src/core/board.{h,c}` | the Board's half of [the protocol](../../../docs/protocol.md), in plain C, so the PC tests run it too |
+| `Core/Src/link_uart.c` | USART1 with DMA both ways |
+| `Core/Src/audio_out.c` | the DAC, paced by TIM7; `audio_out_volume` sets the level |
+| `Core/Src/board_port.c` | joins the three, and reports to the App from SysTick |
+
+- **Interrupt levels** follow the deadlines: sound 11, Link 12, SysTick 14, button and gyroscope 15. A drawing takes up to 34 ms and runs below them all, in the main loop.
+- **Line errors do not stop reception.** By default the HAL aborts the DMA on a single noisy bit and loses all it held. We turn that interrupt off, so only the frame that was hit is dropped, by its CRC.
+- **Level.** The kit's 5V pin gives 100 mA, so the DAC moves by 96 codes at most around its middle, 1.46 V. At power-up it takes 1.4 s to get there, so that the speaker does not pop.
 
 ## What `board.ioc` holds
 
@@ -42,4 +68,18 @@ Edit `board.ioc`, save, then press **GENERATE CODE**. CubeMX rewrites `Core/` an
 
 - Clean build in CubeIDE 2.2.0: 0 errors, 0 warnings.
 - Regenerating over our code left `USER CODE`, `.cproject` and `.project` intact, and the result built again.
-- On the kit, before the DAC was added: all Scenes ran, two whole Dances missed no Flip, and USART1 carried frames both ways at 921,600 baud without a CRC error.
+- On the kit, before the Link and the sound were added: all Scenes ran, two whole Dances missed no Flip, and USART1 carried frames both ways at 921,600 baud without a CRC error.
+
+Link and sound, on the kit over its ST-LINK cable, played by scripts and not yet by the App in Chrome:
+
+| What | Limit | Measured |
+|---|---|---|
+| HELLO to HELLO_ACK, 17:42 build | | 3.7 ms at most |
+| START to sound (N6), 17:42 build | 3 to 3.5 s | 3.03 s, by the Play position |
+| Rate of the DAC, 17:42 build | 22,050 Hz | 22,049 Hz |
+| Three songs of 10 s, 17:42 build | 0 Underruns | one song lost 768 samples to a line error; the other two were whole |
+| One song of 10 s, 18:03 build, line errors no longer stop reception | 0 Underruns | whole: 220,500 samples, 0 CRC errors |
+
+Still to do: 10 minutes without an Underrun (N2), the App in Chrome, and any sound through a speaker. So far the DAC has been checked by its counters only.
+
+`python Src/Physical/kit.py link` repeats these tests on the kit ([Physical](../../Physical/README.md)).

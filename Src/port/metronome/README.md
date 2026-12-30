@@ -8,7 +8,9 @@ tags: [spectrumz, board, demo, uc1]
 
 Firmware for the STM32F429I-DISC1 that shows UC1, Hưng's part, on the Board alone: the five Scenes and Dam Dam's Dances for the Meters 2 to 7. A script stands in for the App and a silent metronome stands in for the music, so it needs no Link and no speaker. The kit's USER button and gyroscope work on it.
 
-This is a demo. The final Board firmware is the TouchGFX project of [ADR 0006](../../../docs/adr/0006-touchgfx-draws-dam-dam.md); it shares `Src/core/` and can take over `scene_machine.c` as it is. The Link, sound and Playout buffer belong to UC3 and are not here.
+This is a demo. The final Board firmware is the TouchGFX project of [ADR 0006](../../../docs/adr/0006-touchgfx-draws-dam-dam.md); it shares `Src/core/` and can take over `scene_machine.c` as it is.
+
+The product is built from the same sources: there the App directs the Scenes and the kit plays the song ([board project](../board/README.md)). The define `STAGE_DEMO` makes the demo of it, and `build.py` sets it unless `--live` is given.
 
 ## What it plays
 
@@ -64,6 +66,7 @@ Options, which can be combined; each adds its name to `metronome`:
 
 | Option | Effect |
 |---|---|
+| `--live` | the product instead of the demo, as CubeIDE builds it; not with the next two |
 | `--measure` | the tempos in brackets above |
 | `--hold-dance` | stays in Dance, one song after the other, to try or measure the inputs |
 | `--stub-gyro` | takes the turn rate from `io_stub_rate_mdps` in RAM, for a machine without the sensor |
@@ -119,6 +122,8 @@ The words are, in order: `magic`; for each song `bpm, dances, ms, flips, missed,
 | `demo.{h,c}` | the script, the metronome and its pause |
 | `io.{h,c}` | USER button, gyroscope, and the stubs for the speaker and the Link |
 | `scene_draw.{h,c}` | the L8 drawing of the five Scenes |
+| `stage.h` | what the screen has to show now, whoever decides it |
+| `stage_demo.c`, `stage_live.c` | the two that decide: this script, or the App over the Link |
 | `uc1.{h,c}` | LCD bring-up, one step of the main loop, `demo_stats` |
 | `gen_text.py`, `text_vi.h` | the Vietnamese lines as bitmaps, since BSP fonts are ASCII only |
 | `test_demo.c` | the PC test |

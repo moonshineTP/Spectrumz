@@ -51,8 +51,6 @@ App và Board đi qua năm Scene theo một bài nhạc: số `1` đến `5` là
   <img src="docs/assets/spectrumz-scene-flow.svg" alt="Sơ đồ kịch bản: App và Board chuyển qua các Scene Begin, Ready, Loading, Dance, Outro và trao đổi bản tin qua cáp USB" width="100%"/>
 </p>
 
-Hình này vẽ trước khi kit có Scene Outro. Từ PR #3, kit cũng đi qua đoạn mèo ngủ và màn Loading cuối bài, giống App.
-
 ---
 
 ## TÁC GIẢ
@@ -157,7 +155,7 @@ flowchart LR
   | **App** | Chrome, GitHub Pages | Giải mã, tìm nhịp, tạo `.spz`, truyền theo Credit, Board ảo và chấm F-measure | `App/` |
   | **Lõi C11 dùng chung** | Board, Host SDL2, bộ test | Năm mô-đun `link`, `player`, `beat`, `show`, `scene` viết bằng C11 thuần không gọi HAL | `Src/core/` |
   | **Tài nguyên pixel** | Sinh khi biên dịch | `make_damdam.py` sinh tệp `damdam.h` cùng ảnh PNG đầu và thân cho TouchGFX | `Src/art/` |
-  | **Firmware Board** | STM32F429I-DISC1 | Project CubeMX, dựng và nạp bằng STM32CubeIDE: HAL cho USART1, DAC, DMA, TIM3/7 và nút `USER`; BSP của ST cho LCD và Gyro. TouchGFX và FreeRTOS chưa ghép ([hướng dẫn](Src/port/board/README.md)) | `Src/port/board/` |
+  | **Firmware Board** | STM32F429I-DISC1 | Project CubeMX, dựng và nạp bằng STM32CubeIDE: HAL cho USART1, DAC, DMA, TIM3/7 và nút `USER`; BSP của ST cho LCD và Gyro. App điều khiển Scene và truyền nhạc qua Link. TouchGFX và FreeRTOS chưa ghép ([hướng dẫn](Src/port/board/README.md)) | `Src/port/board/` |
   | **Xem trước và mô phỏng** | Host SDL2 và Renode | Kiểm thử hiển thị và mô phỏng tệp ELF độc lập với phần cứng | `Src/port/pc/`, `Sim/` |
 
 - **Ngân sách tài nguyên trên STM32F429I-DISC1:**
@@ -236,7 +234,7 @@ void show_shadow(const show_rig_t *rig, int16_t *cx, int16_t *cy, int16_t *rx, i
 | **N3** | Khớp hình và tiếng | Flip `j = 0` lệch tiếng trống `≤ ±40 ms` khi quay `240 fps`, đã tính `≈ 16 ms` quét LCD | Chờ đo trên Board |
 | **N4** | Mượt | `≥ 6 Flip/s` ở mọi tempo | Đạt trên lõi C và JS; đo trên Board với demo metronome: `6.000 Flip/s` ở 60, 120, 180 BPM, không sót Flip nào |
 | **N5** | Một cáp | Một cáp USB duy nhất cấp nguồn, nạp firmware và truyền dữ liệu | Đạt theo thiết kế |
-| **N6** | Khởi phát | Âm thanh phát sau `3 s` chờ nạp và không vượt quá `3.5 s` | Đệm đầy sau `0.72 s`; chờ đo trên Board |
+| **N6** | Khởi phát | Âm thanh phát sau `3 s` chờ nạp và không vượt quá `3.5 s` | Đo trên kit ngày 30-12-2026: DAC bắt đầu phát `3.03 s` sau START; chờ nghe qua loa |
 
 ### 3. Minh họa các Scene của hệ thống
 
