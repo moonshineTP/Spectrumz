@@ -51,10 +51,10 @@ Let the kit rest for one second after start-up: that second gives the gyroscope 
 
 ## Build and flash
 
-You need the STM32Cube_FW_F4 package and STM32CubeIDE; `build.py` uses ST's files where they are. Give both folders as arguments, or set `CUBE_F4_DIR` and `CUBEIDE_DIR`:
+In STM32CubeIDE, import [`Src/port/board`](../board/README.md): `main()`, the clock and the interrupts come from its CubeMX project, and this folder is linked into it. From the command line, `build.py` compiles the same sources with CubeIDE's compiler; give CubeIDE's folder, or set `CUBEIDE_DIR`:
 
 ```
-python Src/port/metronome/build.py --cube <STM32Cube_FW_F4 folder> --ide <STM32CubeIDE folder>
+python Src/port/metronome/build.py --ide <STM32CubeIDE folder>
 ```
 
 Options, which can be combined; each adds its name to `metronome`:
@@ -98,13 +98,13 @@ Earlier runs on the same kit still stand for what has not changed since:
 
 In Renode, 30-12-2026 02:39 +07: a press in Begin does nothing; in Dance 20 presses with bouncing edges made 10 pauses and 10 resumes, each within 21 ms of the first contact, and holding the button changed nothing. The cat glared between 1.20 s and 1.24 s after the press. Still to do by hand on the kit: 20 presses of USER on this image.
 
-`demo_stats` in `main.c` holds these numbers; `build.py` prints its address. Read it while the demo runs:
+`demo_stats` in `uc1.c` holds these numbers; `build.py` prints its address. Read it while the demo runs:
 
 ```
 STM32_Programmer_CLI -c port=SWD mode=HOTPLUG -r32 <address> 240
 ```
 
-The words are, in order: `magic`; for each song `bpm, dances, ms, flips, missed, worst_gap_ms`; then frames and slowest drawing time for Begin, Ready, Hole, Dance and the opening; then the inputs, each named in `main.c`. Flips per second is `flips * 1000 / ms`.
+The words are, in order: `magic`; for each song `bpm, dances, ms, flips, missed, worst_gap_ms`; then frames and slowest drawing time for Begin, Ready, Hole, Dance and the opening; then the inputs, each named in `uc1.c`. Flips per second is `flips * 1000 / ms`.
 
 ## Files
 
@@ -114,6 +114,6 @@ The words are, in order: `magic`; for each song `bpm, dances, ms, flips, missed,
 | `demo.{h,c}` | the script, the metronome and its pause |
 | `io.{h,c}` | USER button, gyroscope, and the stubs for the speaker and the Link |
 | `scene_draw.{h,c}` | the L8 drawing of the four Scenes |
-| `main.c` | Board bring-up, main loop, `demo_stats` |
+| `uc1.{h,c}` | LCD bring-up, one step of the main loop, `demo_stats` |
 | `gen_text.py`, `text_vi.h` | the Vietnamese lines as bitmaps, since BSP fonts are ASCII only |
 | `test_demo.c` | the PC test |

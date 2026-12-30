@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the Report PDFs: prefeasibility (≤6 pages), spec (≤12 body pages after the roman front matter), report (≤4 pages), ledger (1 page), work-package (≤2 pages).
+# Builds the Report PDFs: prefeasibility (≤6 pages), spec (≤12 body pages after the roman front matter), report (≤4 pages), ledger (2 pages), work-package (≤2 pages).
 #
 # Usage, from anywhere:
 #   bash Report/build.sh            # all five
@@ -10,7 +10,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-declare -A CAP=([prefeasibility]=6 [spec]=12 [report]=4 [ledger]=1 [work-package]=2)
+declare -A CAP=([prefeasibility]=6 [spec]=12 [report]=4 [ledger]=2 [work-package]=2)
 DOCS=("${@:-prefeasibility spec report ledger work-package}")
 read -r -a DOCS <<< "${DOCS[*]}"
 

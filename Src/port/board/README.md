@@ -1,0 +1,45 @@
+---
+title: Board project for CubeMX and CubeIDE
+updated: 30-12-2026
+tags: [board, cubemx, cubeide, hal]
+---
+
+# Board project for CubeMX and CubeIDE
+
+This folder is the firmware as the course builds it (ch.3 p36–45): `board.ioc` opens in STM32CubeMX, the folder imports into STM32CubeIDE, and one press of Run flashes the kit. It needs nothing outside the repository: the parts of STM32Cube FW_F4 1.28.3 it uses lie in `Drivers/`.
+
+## Build and flash
+
+1. In STM32CubeIDE 2.2, choose **File > Import > General > Existing Projects into Workspace** and select `Src/port/board`. Leave **Copy projects into workspace** off: `spectrumz-core` and `spectrumz-uc1` are linked folders that point at `Src/core` and `Src/port/metronome`.
+2. Choose **Project > Build Project**. The console ends with `0 errors, 0 warnings`.
+3. Plug in the kit's ST-LINK cable, then choose **Run > Run Configurations > STM32 C/C++ Application > board Debug > Run**.
+
+`Src/port/metronome/build.py` compiles the same sources from the command line with CubeIDE's compiler.
+
+## What `board.ioc` holds
+
+| Block | Setting | Used by |
+|---|---|---|
+| Clock | HSE 8 MHz, PLL to 180 MHz; APB1 45, APB2 90; LTDC 6 MHz | everything |
+| USART1 | PA9/PA10, 921,600 baud 8N1; RX `DMA2 Stream2` circular, TX `DMA2 Stream7`; level 12 | `link_uart.c` |
+| DAC channel 2 | PA5, triggered by TIM7 at 22,048 Hz, `DMA1 Stream6` circular; level 11 | the sound |
+| TIM3 | 100 Hz interrupt; level 15 | gyroscope, `io.c` |
+| EXTI0 | PA0, rising edge; level 15 | USER button, `io.c` |
+| SysTick | 1 ms; level 14 | time, Link reports |
+| LTDC, FMC, DMA2D, SPI5, I2C3 | pins and HAL modules only | ST's BSP, which starts them itself |
+
+The last row has **Do Not Generate Function Call** ticked (Project Manager > Advanced Settings), because `BSP_LCD_Init()` and `BSP_GYRO_Init()` already do that work. PD6 and PC10 show orange in CubeMX: they are B2 and R2 of the 18-bit panel, which the RGB565 mode leaves out.
+
+## Change the settings
+
+Edit `board.ioc`, save, then press **GENERATE CODE**. CubeMX rewrites `Core/` and keeps only what stands between `USER CODE BEGIN` and `USER CODE END`, so our lines in `main.c` and `stm32f4xx_it.c` live there. Files that CubeMX does not know, such as `link_uart.c`, stay as they are.
+
+- Save open work first: one generation took 4 to 5 minutes on our machine, most of it in the CubeIDE project update.
+- Keep FMC's **Write recovery time** at 3 or more. With 2, CubeMX calls the FMC not ready and stops.
+- CubeIDE 2.x opens an `.ioc` in the separate STM32CubeMX application, unlike the slides' older version.
+
+## Checked on 30-12-2026
+
+- Clean build in CubeIDE 2.2.0: 0 errors, 0 warnings.
+- Regenerating over our code left `USER CODE`, `.cproject` and `.project` intact, and the result built again.
+- On the kit, before the DAC was added: all Scenes ran, two whole Dances missed no Flip, and USART1 carried frames both ways at 921,600 baud without a CRC error.
