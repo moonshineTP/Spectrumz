@@ -59,20 +59,35 @@ const linkKind = () => (app.session ? (app.session.board ? 'mock' : 'board') : n
  */
 function say(id, text, kind = '') {
   const el = $(id);
-  // frame() repeats its messages; an unchanged text must not wake a screen reader
-  if (el.textContent !== text) el.textContent = text;
+  // frame() repeats its messages; an unchanged text must not wake a screen reader. The title keeps
+  // the whole text where a line is cut short.
+  if (el.textContent !== text) el.textContent = el.title = text;
   el.className = `msg ${kind}`;
 }
 
 /**
- * Adds one line to the Link log.
+ * How long a phase took, as CubeIDE's build console prints it: 45s.012ms, or 1m:5s.012ms.
+ * @param {number} ms elapsed milliseconds
+ * @returns {string}
+ */
+function took(ms) {
+  // Whole minutes, the seconds left, then the milliseconds in three digits
+  const m = Math.floor(ms / 60000), s = Math.floor(ms / 1000) % 60, f = String(Math.floor(ms) % 1000).padStart(3, '0');
+  return `${m ? `${m}m:` : ''}${s}s.${f}ms`;
+}
+
+/**
+ * Adds one line to the Link log, laid out like CubeIDE's build console: a phase opens with a
+ * timed "**** … ****" banner and ends with a timed finish line; the lines between carry no time.
  * @param {string} text line
- * @param {'' | 'board' | 'err'} [kind] who said it
+ * @param {'' | 'board' | 'err' | 'start' | 'done'} [kind] who said it, or which end of a phase
  */
 function log(text, kind = '') {
   const li = document.createElement('li');
   li.className = kind;
-  li.textContent = `${new Date().toLocaleTimeString('vi-VN', { hour12: false })}  ${text}`;
+  // Only the two ends of a phase carry the wall-clock time
+  const at = new Date().toLocaleTimeString('vi-VN', { hour12: false });
+  li.textContent = kind === 'start' ? `${at} **** ${text} ****` : kind === 'done' ? `${at} ${text}` : text;
   const ol = $('log');
   ol.append(li);
   // Keep the log short and scrolled to the newest line
@@ -384,7 +399,7 @@ async function connect(kind) {
       };
     }
     showBoardInfo(info);
-    log(`Connect: ${transport.label}, firmware v${info.version}, Playout buffer ${size(info.bufferBytes)}`);
+    log(`Connect ${transport.label} · firmware v${info.version} · Playout buffer ${size(info.bufferBytes)}`, 'start');
     if (info.sampleRate !== SAMPLE_RATE) say('linkMsg', `Board báo ${info.sampleRate} Hz, App gửi ${SAMPLE_RATE} Hz: nhạc sẽ sai tốc độ.`, 'err');
     else say('linkMsg', `Đã Connect: ${transport.label}.`, 'ok');
     showLink();
@@ -480,7 +495,7 @@ async function disconnect(quiet = false) {
     // Leave the Board idle before letting go of the cable
     try { await s.stop(); } catch { /* already gone */ }
     await s.close();
-    log('Đã ngắt Link.');
+    log('Link closed.', 'done');
   }
   clearLinkView();
   if (!quiet) say('linkMsg', 'Đã ngắt Link.');
@@ -549,7 +564,10 @@ async function play() {
   updatePlayButtons();
   say('playMsg', `Đang gửi bài [${s.tag}] tới Board…`);
   app.playMsgLoading = true;
-  log(`Play: ${s.name} [${s.tag}], Meter ${s.meter || 'không rõ'}, ${num(s.marks.length)} Beat mark`);
+  // The Play phase opens with a banner and its finish line says how long it took. The CRC count
+  // runs for the whole Link, so this Play's share starts from here.
+  const t0 = performance.now(), crc0 = session.crcErrors;
+  log(`Play ${s.name} [${s.tag}] · Meter ${s.meter || 'không rõ'} · ${num(s.marks.length)} Beat mark`, 'start');
   let finishedNormally = false;
   try {
     const fin = await session.play(currentSpz(), ac.signal, { tag: s.tag });
@@ -558,9 +576,13 @@ async function play() {
       finishedNormally = true;
       say('playMsg', `Xong bài [${s.tag}] · ${fin.underruns} Underrun · Dam Dam nghỉ rồi quay lại Ready.`, fin.underruns ? 'err' : 'ok');
     } else {
-      say('playMsg', 'Đã gửi hết PCM nhưng Board không báo xong: có thể một frame PCM bị mất trên Link.', 'err');
+      const why = 'Đã gửi hết PCM nhưng Board không báo xong: có thể một frame PCM bị mất trên Link.';
+      say('playMsg', why, 'err');
+      log(why, 'err');
     }
-    log(`Play kết thúc ở trạng thái ${STATE_VI[fin.state] ?? fin.state}, ${fin.underruns} Underrun`);
+    // Finished or Failed, the counts that matter, and the time, as CubeIDE ends a build
+    const state = finishedNormally ? '' : `, Board ở trạng thái ${STATE_VI[fin.state] ?? fin.state}`;
+    log(`Play ${finishedNormally ? 'Finished' : 'Failed'}. ${fin.underruns} Underrun, ${session.crcErrors - crc0} lỗi CRC${state}. (took ${took(performance.now() - t0)})`, 'done');
   } catch (e) {
     const stopped = e.name === 'AbortError';
     // A real kit restarted mid-Play: it reported IDLE without our STOP
@@ -570,6 +592,8 @@ async function play() {
       say('playMsg', stopped ? 'Đã dừng.' : `Play lỗi: ${e.message}`, stopped ? '' : 'err');
       if (!stopped) log(`Play lỗi: ${e.message}`, 'err');
     }
+    // A stopped or broken Play still closes its phase
+    log(`Play ${stopped ? 'Stopped' : 'Failed'}. (took ${took(performance.now() - t0)})`, 'done');
   } finally {
     app.play = null;
     resetStall();

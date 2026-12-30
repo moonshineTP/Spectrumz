@@ -93,7 +93,6 @@
           <button id="stopBtn" disabled>■ Dừng</button>
         </span>
       </div>
-      <p class="msg" id="playMsg" role="status"></p>
       <div class="stats">
         <div><span>Trạng thái</span><b id="stState">–</b></div>
         <div class="wide"><span>Play position</span><b id="stPos">–</b></div>
@@ -103,8 +102,9 @@
         <div><span>Underrun</span><b id="stUnder">–</b></div>
         <div><span>Khung lỗi CRC</span><b id="stCrc">–</b></div>
       </div>
+      <!-- The Link log reads like CubeIDE's build console; the Play status shares its title row -->
       <div class="log">
-        <div class="log-head">Nhật ký Link</div>
+        <div class="log-head">Nhật ký Link <p class="msg" id="playMsg" role="status"></p></div>
         <ol id="log"></ol>
       </div>
     </section>
