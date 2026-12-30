@@ -289,7 +289,7 @@ select, input[type="file"] {
 .scene-steps { display: inline-flex; list-style: none; margin: 0; padding: 2px; gap: 2px; background: var(--espresso); border: 1px solid var(--ash); border-radius: 999px; }
 .scene-steps li { padding: 1px 7px; border-radius: 999px; color: var(--sand); font-size: 11px; line-height: 1.4; }
 .scene-steps li.on { background: var(--holly); color: var(--ink); font-weight: 700; }
-/* Scene steps, caption and Dance name wrap to the LCD's width instead of widening the column:
+/* Scene steps, note and Dance name wrap to the LCD's width instead of widening the column:
    width 0 keeps them out of the column's max-content, min-width 100% fills it back */
 .scene-meta, .screen .note, .dance { width: 0; min-width: 100%; }
 .screen .note { color: var(--sand); margin: 4px 0 0; font-size: 12px; }
@@ -358,7 +358,7 @@ select, input[type="file"] {
      column's width (the panel's stage has none of its own) */
   .kit { flex: 1 1 0; min-height: 0; height: auto; width: calc(var(--lcd-h) * 3 / 4 + 30px); max-width: none; }
   #lcd { height: var(--lcd-h); width: auto; }
-  .screen .note { min-height: 3lh; } /* the caption's length does not resize the kit */
+  .screen .note { min-height: 3lh; } /* the note's height does not resize the kit */
 }
 
 /* A short window: the wordmark drops to 3x and the header to 60 px; the Convert card's waveform

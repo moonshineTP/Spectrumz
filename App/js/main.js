@@ -426,11 +426,6 @@ function showLink(kind) {
   const pill = $('modePill');
   pill.textContent = kind === 'board' ? 'Board cứng' : kind === 'mock' ? 'Board ảo' : 'Chờ kết nối';
   pill.classList.toggle('live', kind !== null);
-  $('lcdCap').textContent = kind === 'board'
-    ? 'Bản sao LCD, vẽ lại theo vị trí phát của Board; độ nghiêng chỉ thấy trên kit.'
-    : kind === 'mock'
-      ? 'Board ảo chạy đúng giao thức Link & Playout buffer: kéo bo để nghiêng, bấm USER/RESET/USB ngay trên hình.'
-      : 'Bản sao LCD 240 × 320, đi qua năm cảnh như Board, cùng phép tính số nguyên với Src/core/scene.c và show.c.';
   // A live Link is Ready (HELLO_ACK); none is Begin
   app.scene.go(kind ? SCENE.READY : SCENE.BEGIN, performance.now());
 }
