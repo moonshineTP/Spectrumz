@@ -357,7 +357,7 @@ async function connect(kind) {
     // Handshake, then hook the reports to the UI
     const session = new LinkSession(transport);
     session.onLog = (t) => log(t, 'board');
-    session.onStatus = (st) => trackStall(st);
+    session.onStatus = trackStall;
     session.onClose = () => { if (app.session === session) lostLink('Link đã đóng.'); };
     session.onLost = () => { if (app.session === session) lostLink('Mất kết nối Board: 3 s không nhận được HELLO_ACK hay STATUS.'); };
     say('linkMsg', `Đang bắt tay với ${transport.label}…`);
@@ -464,7 +464,8 @@ function detachLink() {
 function clearLinkView() {
   showLink();
   $('boardInfo').hidden = true;
-  resetStats();
+  for (const id of ['stState', 'stPos', 'stBuf', 'stCredit', 'stSent', 'stUnder', 'stCrc']) $(id).textContent = '–';
+  $('stBufBar').style.width = '0%';
 }
 
 /**
@@ -530,12 +531,6 @@ async function boardRestarted(why) {
     if (app.session === session && !app.play) app.scene.go(SCENE.READY, performance.now());
   } catch { /* no HELLO_ACK: liveness reports the Link lost */ }
   finally { app.rebooting = false; }
-}
-
-/** Clears the Play stats, so a closed Link leaves nothing stale on screen. */
-function resetStats() {
-  for (const id of ['stState', 'stPos', 'stBuf', 'stCredit', 'stSent', 'stUnder', 'stCrc']) $(id).textContent = '–';
-  $('stBufBar').style.width = '0%';
 }
 
 /** Play: streams the current Spectrumz file and waits until the Board is done. */
