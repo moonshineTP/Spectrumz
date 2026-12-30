@@ -10,7 +10,7 @@
 | `python kit.py link --sim` | Does `core/board.c` speak it? | a 64-bit gcc, no kit |
 | `python kit.py reset` | | the kit, STM32CubeIDE |
 
-Set `CUBEIDE_DIR` to the STM32CubeIDE folder first, and close the App and any debug session. `PASS` and `FAIL` are verdicts; `----` is a measurement without one. A module that is not wired is only a failure when you ask for it: `python kit.py wiring --expect speaker rtc`.
+Close the App and any debug session first. The kit's COM port and an STM32CubeIDE in `C:/ST` are found by themselves; `--port` and `--ide`, or `CUBEIDE_DIR`, override them. For the whole bring-up in Vietnamese, step by step, see [HUONG-DAN.md](HUONG-DAN.md). `PASS` and `FAIL` are verdicts; `----` is a measurement without one. A module that is not wired is only a failure when you ask for it: `python kit.py wiring --expect speaker rtc`.
 
 ## Wires
 

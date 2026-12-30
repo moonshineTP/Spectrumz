@@ -262,13 +262,15 @@ def test_hello(link: Link, report: Report) -> None:
         report.check(wrong == 0, f"hello: {wrong} HELLO_ACKs with a wrong magic, buffer size or sample rate")
 
 
-def status_gap_ok(gaps_ms: list):
+def status_gap_ok(gaps_ms: list) -> bool:
     """Whether these gaps between STATUS frames, in milliseconds, are good enough for a song.
 
-    Returns True or False, or None for no verdict.
+    Credit travels in STATUS, so during a gap the App stops sending and the Playout buffer drains: the
+    widest gap may take half of it. The mean, not the median, shows the pace, because USB hands over
+    several frames at once.
     """
-    # TODO(human): decide from gaps_ms. The Board aims at one STATUS every STATUS_MS.
-    return None
+    half_buffer_ms = 1000 * BUFFER_BYTES / 2 / RATE / 2
+    return statistics.mean(gaps_ms) <= 1.25 * STATUS_MS and max(gaps_ms) < half_buffer_ms
 
 
 def test_status(link: Link, report: Report) -> None:
@@ -280,7 +282,7 @@ def test_status(link: Link, report: Report) -> None:
     gaps = [1000 * (b - a) for a, b in zip(times, times[1:])]
     if not report.check(len(gaps) > 0, f"status: {len(times)} STATUS frames in 3 s, about {3000 // STATUS_MS} expected"):
         return
-    report.check(status_gap_ok(gaps), f"status: gap median {statistics.median(gaps):.1f} ms, widest {max(gaps):.1f} ms")
+    report.check(status_gap_ok(gaps), f"status: gap mean {statistics.mean(gaps):.1f} ms, widest {max(gaps):.1f} ms")
 
 
 def test_noise(link: Link, report: Report) -> None:
