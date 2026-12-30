@@ -231,7 +231,6 @@ function showMeter() {
   $('facts').textContent = `${clock(dur)} · ${s.tempo.toFixed(1)} BPM · ${num(s.marks.length - 1)} Beat mark · ${size(bytes)}`;
   // Downbeat shifting only means something with a known Meter
   $('dbVal').textContent = s.meter ? `${s.firstDownbeat + 1}/${s.meter}` : '–';
-  $('dbPrev').disabled = $('dbNext').disabled = !s.meter || !!app.play;
   const auto = s.auto.meter ? `ước lượng: ${METER_LABEL[s.auto.meter] ?? s.auto.meter}, Downbeat ${s.auto.firstDownbeat + 1}` : 'ước lượng: không rõ Meter';
   // 6/8 and 12/8 are counted the way they are danced: fast 6/8 in two, 12/8 in four
   $('meterHint').textContent = `${s.choice === 'auto' ? auto : `${auto} (đang chọn tay)`} · 6/8 nhanh đếm 2, 12/8 đếm 4`;
@@ -248,6 +247,7 @@ function onMeterChange() {
   else { s.meter = Number(c); s.firstDownbeat = s.meter ? s.firstDownbeat % s.meter : 0; }
   app.spz = null;
   showMeter();
+  updatePlayButtons();
 }
 
 /**
@@ -262,6 +262,7 @@ function shiftDownbeat(d) {
   $('meter').value = s.choice;
   app.spz = null;
   showMeter();
+  updatePlayButtons();
 }
 
 /* ------------------------------------------------------------ waveform */
