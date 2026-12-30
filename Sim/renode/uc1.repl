@@ -1,0 +1,9 @@
+// The DISC1 as UC1 needs it: the base board, the kit's button and gyroscope, and TIM3 at the
+// chip's own rate. uc1.resc includes l3gd20.cs first, since kit_io.repl names its class.
+using "./stm32f429i_disc1.repl"
+using "./kit_io.repl"
+
+// Renode's STM32F4 clocks TIM3 at 10 MHz. On the chip it gets 90 MHz (APB1 45 MHz, doubled),
+// and the firmware samples the gyroscope 100 times a second from that.
+timer3:
+    frequency: 90000000

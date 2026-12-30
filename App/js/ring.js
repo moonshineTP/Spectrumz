@@ -108,6 +108,7 @@ export class Dac {
     this.starved = false;
     this.underruns = 0;
     this.waited = 0; // silent samples played since START
+    this.paused = false;
   }
 
   /**
@@ -116,6 +117,11 @@ export class Dac {
    * @returns {number} samples sounded in this block
    */
   render(out) {
+    // Paused: silence, and the read index stands still, so the song resumes on the same sample
+    if (this.paused) {
+      out.fill(0);
+      return 0;
+    }
     const r = this.ring;
     // Sound starts once the buffer is full or the whole song has arrived, and never before
     // `hold` silent samples have played: the wait runs on the music's own clock

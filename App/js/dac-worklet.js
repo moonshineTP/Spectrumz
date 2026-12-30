@@ -21,11 +21,22 @@ class SpzDac extends AudioWorkletProcessor {
     super();
     this.dac = new Dac(options.processorOptions.cap, options.processorOptions.hold);
     this.blocks = 0;
-    // Main thread commands: arm a song, or hand over PCM
+    // Main thread commands: arm a song, hand over PCM, or pause and resume
     this.port.onmessage = ({ data }) => {
       if (data.type === 'arm') this.dac.reset(data.total);
       else if (data.type === 'pcm') this.dac.ring.write(data.samples);
+      else if (data.type === 'pause') {
+        this.dac.paused = data.paused;
+        // Report at once, so STATUS carries the Play position where the sound stopped
+        this.report();
+      }
     };
+  }
+
+  /** Sends the Play position and the DAC's flags to the main thread. */
+  report() {
+    const { ring } = this.dac;
+    this.port.postMessage({ rd: ring.rd, sounding: this.dac.sounding, underruns: this.dac.underruns, done: this.dac.done() });
   }
 
   /**
@@ -37,10 +48,7 @@ class SpzDac extends AudioWorkletProcessor {
   process(_inputs, outputs) {
     this.dac.render(outputs[0][0]);
     // Report often enough for STATUS every 20 ms
-    if (++this.blocks % REPORT_EVERY === 0) {
-      const { ring } = this.dac;
-      this.port.postMessage({ rd: ring.rd, sounding: this.dac.sounding, underruns: this.dac.underruns, done: this.dac.done() });
-    }
+    if (++this.blocks % REPORT_EVERY === 0) this.report();
     return true;
   }
 }

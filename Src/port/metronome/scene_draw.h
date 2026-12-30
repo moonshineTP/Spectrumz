@@ -1,6 +1,6 @@
 /**
  * @file scene_draw.h
- * @brief Draws the four Scenes (docs/scenes.md) in L8, from the core's scene_pose, show_update
+ * @brief Draws the five Scenes (docs/scenes.md) in L8, from the core's scene_pose, show_update
  *        and SCENE_* constants: the core says where things are, this port says how they look.
  */
 #ifndef SCENE_DRAW_H
@@ -24,12 +24,15 @@ void scene_draw_init(const scene_work_t *w);
 /**
  * @brief Draws scene s.
  * @param t_ms milliseconds since the scene began
- * @param p beat position in Dance, NULL elsewhere; meter picks the Dance
+ * @param p beat position in Dance, NULL elsewhere; meter picks the Dance, and the Outro's bar dots
  * @param in the kit's tilt and button for the Dance, or NULL for none
+ * @param tag the Song tag, shown above the loading ring: up to 4 of A-Z and 0-9, "" for none
+ * @param arc_q16 how full the Hole's ring is: scene_ring_q16 of the time and the Playout buffer.
+ *        Only the Hole reads it; the Outro's ring follows time alone.
  * @return the finished L8 frame, or NULL when it would equal the previous one: a Dance only
  *         changes on a Flip or an input once its opening is over.
  */
 const uint8_t *scene_draw(scene_t s, uint32_t t_ms, const beat_pos_t *p, uint8_t meter,
-                          const show_in_t *in);
+                          const show_in_t *in, const char *tag, uint16_t arc_q16);
 
 #endif

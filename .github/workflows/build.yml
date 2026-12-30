@@ -8,9 +8,9 @@ name: Build and test
 on:
   push:
     branches: [main]
-    paths: ["Src/**", "App/**", ".github/workflows/build.yml"]
+    paths: ["Src/**", "App/**", "Samples/**", ".github/workflows/build.yml"]
   pull_request:
-    paths: ["Src/**", "App/**", ".github/workflows/build.yml"]
+    paths: ["Src/**", "App/**", "Samples/**", ".github/workflows/build.yml"]
   workflow_dispatch:
 
 jobs:
@@ -71,7 +71,7 @@ jobs:
             echo "ok $f"
           done
 
-  # The App's JavaScript copy of beat.c, show.c and scene.c must match the C core exactly.
+  # The App's JavaScript copy of beat.c, show.c, scene.c and input.c must match the C core exactly.
   app:
     timeout-minutes: 10  # a hung test fails fast instead of holding the runner for 6 h
     runs-on: ubuntu-latest
@@ -86,7 +86,7 @@ jobs:
       # Parity vectors printed by the C core must equal the committed ones
       - name: Parity vectors are up to date
         run: |
-          gcc -std=c11 -O2 -ISrc/core App/tests/gen_vectors.c Src/core/beat.c Src/core/show.c Src/core/scene.c -o "$RUNNER_TEMP/gen_vectors"
+          gcc -std=c11 -O2 -ISrc/core App/tests/gen_vectors.c Src/core/beat.c Src/core/show.c Src/core/scene.c Src/core/input.c -o "$RUNNER_TEMP/gen_vectors"
           "$RUNNER_TEMP/gen_vectors" 4001 > App/tests/vectors.txt
           git diff --exit-code -- App/tests/vectors.txt
 

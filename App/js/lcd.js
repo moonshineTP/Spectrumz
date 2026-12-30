@@ -1,16 +1,17 @@
 /**
  * @file lcd.js
- * @brief The App's LCD mirror: the four Scenes in L8 with the Theme (docs/scenes.md), drawn
+ * @brief The App's LCD mirror: the five Scenes in L8 with the Theme (docs/scenes.md), drawn
  *        from scene.js (the core's scene_pose and SCENE_* constants) the way the Board's
  *        preview draws them (.tmp/board-scenes/board_scene.c), plus the scene clock.
  *
  * Begin draws the back head over the back body; Ready turns only the head. The Hole swallows
  * the Ready frame in a polar warp, then holds the loading ring for at least HOLE_MIN_MS; Dance
- * is today's show frame (show.js rasterize), which first shows through the opening iris.
+ * is today's show frame (show.js showUpdateIn, with its memory of the last frame drawn),
+ * which first shows through the opening iris.
  * Everything lands in one 240 x 320 frame of Palette indices, so the spiral warps text too.
  */
-import { SCENE, SCENE_K as K, scenePose } from './scene.js';
-import { rasterize, compileArt, fillRect, paletteOf, THEME, SHOW_W, SHOW_H, ART_W, ART_HEAD_H, ART_BODY_Y, ART_BODY_H } from './show.js';
+import { SCENE, SCENE_K as K, scenePose, sceneOutroRingQ16 } from './scene.js';
+import { showUpdateIn, createShow, showIn, rasterizeAfter, compileArt, fillRect, paletteOf, THEME, SHOW_W, SHOW_H, ART_W, ART_HEAD_H, ART_BODY_Y, ART_BODY_H } from './show.js';
 import { FONT12, FONT12_W, FONT12_H } from './font12.js';
 import { TEXT_VI } from './text_vi.js';
 
@@ -20,6 +21,7 @@ const WORD_X = K.ZSLOT_X - 8 * K.ZSLOT_W;      // 25: "Spectrum" before the z sl
 const STATUS_Y = K.STATUS_Y, DOT_R = 3; // the status line sits right under the wordmark
 const FOOT_H = 34, FOOT_Y = SHOW_H - FOOT_H;
 const CX = SHOW_W / 2, CY = SHOW_H / 2, R_MAX = 200; // the Hole's centre; 200 = half-diagonal
+const TAG_Y = CY - K.INK_R - 36; // the Song tag, 24 px tall, 12 px above the Ink disc
 
 /* ---------------------------------------------------------------- scene clock */
 
@@ -40,6 +42,25 @@ export class SceneClock {
     if (s === this.scene) return;
     this.scene = s;
     this.since = now;
+  }
+
+  /**
+   * The Outro ends by time alone, in Ready.
+   * @param {number} now milliseconds
+   */
+  tick(now) {
+    if (this.scene === SCENE.OUTRO && now - this.since >= K.OUTRO_MS) this.go(SCENE.READY, now);
+  }
+
+  /**
+   * The step of the song's way the screen shows. The Outro has none of its own: its nap is on the
+   * Dance stage, and its end is a Hole.
+   * @param {number} now milliseconds
+   * @returns {'begin' | 'ready' | 'hole' | 'dance'}
+   */
+  step(now) {
+    if (this.scene === SCENE.OUTRO) return now - this.since < K.OUTRO_SLEEP_MS ? 'dance' : 'hole';
+    return ['begin', 'ready', 'hole', 'dance'][this.scene];
   }
 
   /**
@@ -100,6 +121,16 @@ function glyph(fb, ch, x, y, sQ8, ink) {
     const row = FONT12[at + Math.floor((dy * 256) / sQ8)];
     for (let dx = 0; dx < w; dx++) if (row & (0x80 >> Math.floor((dx * 256) / sQ8))) fillRect(fb, x + dx, y + dy, 1, 1, ink);
   }
+}
+
+/**
+ * Writes a short ASCII text at 2x in Snow, centred across the LCD.
+ * @param {Uint8Array} fb framebuffer
+ * @param {string} text the text
+ * @param {number} y top
+ */
+function bigText(fb, text, y) {
+  [...text].forEach((ch, k) => glyph(fb, ch, CX - text.length * FONT12_W + k * 2 * FONT12_W, y, 512, THEME.SNOW));
 }
 
 /**
@@ -187,7 +218,7 @@ const polar = (() => {
   };
 })();
 
-/** Draws the four Scenes into an L8 frame; no DOM, so Node tests can drive it. */
+/** Draws the five Scenes into an L8 frame; no DOM, so Node tests can drive it. */
 export class SceneDrawer {
   /**
    * @param {{palette: number[], head: string[], body: string[]}} art parsed damdam.h
@@ -199,6 +230,8 @@ export class SceneDrawer {
     this.txt = text;
     this.src = new Uint8Array(SHOW_W * SHOW_H); // the Ready frame the spiral swallows
     this.aux = new Uint8Array(SHOW_W * SHOW_H); // the loading frame the iris opens over
+    this.show = createShow();                    // what showFb holds: show_update_in's show_t
+    this.showFb = new Uint8Array(SHOW_W * SHOW_H); // the Dance frame, kept between redraws
   }
 
   /**
@@ -262,11 +295,12 @@ export class SceneDrawer {
 
   /**
    * The loading hole: Ink disc, ring with a Holly arc of arcQ16 / 65536 clockwise from the top,
-   * the percent in Snow, the caption in Sand (loading).
+   * the Song tag in Snow above the disc, the percent in Snow, the caption in Sand (loading).
    * @param {Uint8Array} fb framebuffer
    * @param {number} arcQ16 scene_ring_q16
+   * @param {string} [tag] Song tag, '' for none
    */
-  loading(fb, arcQ16) {
+  loading(fb, arcQ16, tag = '') {
     const { radius, angle } = polar();
     const arc = arcQ16 >> 6, full = arcQ16 === 65535, lo = K.RING_R - K.RING_W / 2, hi = K.RING_R + K.RING_W / 2;
     for (let i = 0; i < fb.length; i++) {
@@ -274,9 +308,10 @@ export class SceneDrawer {
       if (r >= lo && r < hi) fb[i] = ((angle[i] - 768) & 1023) < arc || full ? THEME.HOLLY : THEME.STONE;
       else fb[i] = r < K.INK_R ? THEME.INK : THEME.ESPRESSO;
     }
-    // Percent at 2x, centred on the hole
+    bigText(fb, tag, TAG_Y);
+    // Percent, centred on the hole
     const pct = `${full ? 100 : (arcQ16 * 100) >> 16}%`;
-    [...pct].forEach((ch, k) => glyph(fb, ch, CX - pct.length * 7 + k * 14, CY - 12, 512, THEME.SNOW));
+    bigText(fb, pct, CY - 12);
     text(fb, this.txt.hole, ((SHOW_W - this.txt.hole.w) / 2) | 0, CY + K.INK_R + 10, THEME.SAND);
   }
 
@@ -286,12 +321,13 @@ export class SceneDrawer {
    * @param {number} t ms since START
    * @param {number} now free-running ms
    * @param {number} arcQ16 scene_ring_q16 from the last STATUS
+   * @param {string} [tag] Song tag, '' for none
    */
-  hole(fb, t, now, arcQ16) {
+  hole(fb, t, now, arcQ16, tag = '') {
     if (t < K.SPIRAL_MS) {
       this.ready(this.src, now - t);
       this.spiral(fb, this.src, t);
-    } else this.loading(fb, arcQ16);
+    } else this.loading(fb, arcQ16, tag);
   }
 
   /**
@@ -301,12 +337,18 @@ export class SceneDrawer {
    * @param {number} t ms since the release began
    * @param {import('./beat.js').BeatPos | null} p beat position
    * @param {number} meter M or 0
+   * @param {{lean: number, panic: boolean, stall: number} | null} [input] the kit's inputs, null for none
+   * @param {string} [tag] Song tag, still on the loading frame the iris opens over
    */
-  dance(fb, t, p, meter) {
-    rasterize(fb, this.art, p, meter);
+  dance(fb, t, p, meter, input = null, tag = '') {
+    // The Song tag goes up on the LED sign before the Dance's first frame, as scene_draw does
+    if (!this.show.drawn) this.show = createShow(tag);
+    // The show frame redraws only on a Flip or a new input, as on the Board; a stall keeps it stiff
+    showUpdateIn(this.show, this.showFb, this.art, p, meter, input);
+    fb.set(this.showFb);
     if (t >= K.RELEASE_MS) return;
     // Ease out: fast start, soft landing
-    this.loading(this.aux, 65535);
+    this.loading(this.aux, 65535, tag);
     const { radius } = polar();
     const u = Math.floor((t * 256) / K.RELEASE_MS), e = 256 - Math.floor(((256 - u) * (256 - u)) / 256);
     const inner = Math.floor(((R_MAX + K.RIM_W) * e) / 256), outer = Math.max(inner + K.RIM_W, K.INK_R);
@@ -316,16 +358,61 @@ export class SceneDrawer {
       else if (r >= inner) fb[i] = r >= outer - K.RIM_EDGE ? THEME.HOLLY : THEME.INK;
     }
   }
+
+  /**
+   * The nap: Dam Dam on the Dance stage after the song, first facing us at rest, then from behind
+   * nodding under rising z's. The z's leave at the top: there is no title here for them to land in.
+   * @param {Uint8Array} fb framebuffer
+   * @param {number} t ms since the song ended
+   * @param {number} meter M or 0 of the song that ended: its bar dots stay, unlit
+   * @param {string} [tag] its Song tag: the LED sign hangs there dark, behind the z's
+   */
+  nap(fb, t, meter, tag = '') {
+    const p = scenePose(SCENE.OUTRO, t);
+    rasterizeAfter(fb, this.art, p.rig, meter, t >= K.OUTRO_TURN_MS, !!tag);
+    for (const z of p.z) if (z.on) glyph(fb, 'z', z.x, z.y, z.zoomQ6 * 4, z.slot);
+  }
+
+  /**
+   * The end of a song: the nap, the spiral that swallows it, and a short loading ring.
+   * @param {Uint8Array} fb framebuffer
+   * @param {number} t ms since the song ended, < OUTRO_MS
+   * @param {number} meter M or 0 of the song that ended
+   * @param {string} [tag] its Song tag
+   */
+  outro(fb, t, meter, tag = '') {
+    const u = t - K.OUTRO_SLEEP_MS;
+    if (u < 0) this.nap(fb, t, meter, tag);
+    else if (u < K.SPIRAL_MS) {
+      this.nap(this.src, K.OUTRO_SLEEP_MS, meter, tag);
+      this.spiral(fb, this.src, u);
+    } else this.loading(fb, sceneOutroRingQ16(t), tag);
+  }
 }
 
 /* ---------------------------------------------------------------- canvas */
 
-/** Shows the scene frames on the 240 x 320 canvas through the Palette, like the LTDC CLUT. */
+const CANVAS_ZOOM = 3; // canvas pixels per LCD pixel
+
+/**
+ * Shows the 240 x 320 scene frames on the canvas through the Palette, like the LTDC CLUT. The page
+ * shows the canvas at any size, seldom a whole multiple of 240, and picking the nearest pixel would
+ * then drop some of the LED sign's 1 px dots. So every LCD pixel becomes a hard block of
+ * CANVAS_ZOOM, and the browser scales that smoothly: edges stay sharp and no dot is lost.
+ */
 export class LcdMirror {
-  /** @param {HTMLCanvasElement} canvas 240 x 320 canvas */
+  /** @param {HTMLCanvasElement} canvas the page's LCD; its pixel size is set here */
   constructor(canvas) {
+    canvas.width = SHOW_W * CANVAS_ZOOM;
+    canvas.height = SHOW_H * CANVAS_ZOOM;
     this.ctx = canvas.getContext('2d');
-    this.img = this.ctx.createImageData(SHOW_W, SHOW_H);
+    this.ctx.imageSmoothingEnabled = false;
+    // The frame at its own size, before it is blown up
+    this.frame = document.createElement('canvas');
+    this.frame.width = SHOW_W;
+    this.frame.height = SHOW_H;
+    this.frameCtx = this.frame.getContext('2d');
+    this.img = this.frameCtx.createImageData(SHOW_W, SHOW_H);
     this.px = new Uint32Array(this.img.data.buffer); // RGBA bytes seen as one u32 per pixel
     this.fb = new Uint8Array(SHOW_W * SHOW_H);
     this.drawer = null;
@@ -348,28 +435,42 @@ export class LcdMirror {
    * Draws the scene the clock is in; a frame equal to the last one costs nothing.
    * @param {SceneClock} clock scene and its start
    * @param {number} now free-running ms
-   * @param {{p: import('./beat.js').BeatPos | null, meter: number, arcQ16: number}} live Dance position and Hole arc
+   * @param {{p: import('./beat.js').BeatPos | null, meter: number, arcQ16: number, input?: object | null, tag?: string}} live Dance
+   *        position, Hole arc, Song tag, and the inputs: tilt from the Board ảo, stall from the Play position
    */
   draw(clock, now, live) {
     const d = this.drawer;
     if (!d) return;
-    const t = Math.max(0, Math.floor(now - clock.since)), n = Math.floor(now);
+    clock.tick(now);
+    const tag = live.tag ?? '';
+    const n = Math.floor(now);
+    const t = Math.max(0, Math.floor(now - clock.since));
+    // Each Dance starts from a fresh show_t: nothing drawn yet
+    if (clock.scene !== SCENE.DANCE && d.show.drawn) d.show = createShow();
     // A key per visible state, so unchanged frames skip the raster
     let key;
     switch (clock.scene) {
       case SCENE.BEGIN: key = `B${JSON.stringify(scenePose(SCENE.BEGIN, t))}`; break;
       case SCENE.READY: key = `R${JSON.stringify(scenePose(SCENE.READY, n).rig)}`; break;
-      case SCENE.HOLE: key = t < K.SPIRAL_MS ? `S${t}` : `L${live.arcQ16}`; break;
-      default: key = t < K.RELEASE_MS ? `I${t}` : live.p ? `D${live.p.beat}:${live.p.flip}:${live.meter}` : `D:${live.meter}`;
+      case SCENE.HOLE: key = t < K.SPIRAL_MS ? `S${t}` : `L${live.arcQ16}:${tag}`; break;
+      case SCENE.OUTRO: key = `O${t}:${live.meter}:${tag}`; break;
+      default: {
+        // Same Flip and same inputs as the last frame: nothing to draw; showUpdateIn applies the
+        // stall's stiffness itself, so the key may only redraw more often, never less
+        const i = showIn(live.input);
+        key = t < K.RELEASE_MS ? `I${t}:${tag}` : `D${live.p ? `${live.p.beat}:${live.p.flip}` : ''}:${live.meter}:${i.lean}:${+i.panic}:${i.stall}`;
+      }
     }
     if (key === this.last) return;
     this.last = key;
     // Raster in Palette indices, then expand through the lookup
     if (clock.scene === SCENE.BEGIN) d.begin(this.fb, t);
     else if (clock.scene === SCENE.READY) d.ready(this.fb, n);
-    else if (clock.scene === SCENE.HOLE) d.hole(this.fb, t, n, live.arcQ16);
-    else d.dance(this.fb, t, live.p, live.meter);
+    else if (clock.scene === SCENE.HOLE) d.hole(this.fb, t, n, live.arcQ16, tag);
+    else if (clock.scene === SCENE.OUTRO) d.outro(this.fb, t, live.meter, tag);
+    else d.dance(this.fb, t, live.p, live.meter, live.input ?? null, tag);
     for (let i = 0; i < this.fb.length; i++) this.px[i] = this.lut[this.fb[i]];
-    this.ctx.putImageData(this.img, 0, 0);
+    this.frameCtx.putImageData(this.img, 0, 0);
+    this.ctx.drawImage(this.frame, 0, 0, SHOW_W * CANVAS_ZOOM, SHOW_H * CANVAS_ZOOM);
   }
 }
