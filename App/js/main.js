@@ -631,12 +631,12 @@ function updateSceneStepper(now) {
 function frame(now) {
   requestAnimationFrame(frame);
   const session = app.session, st = session?.status;
+  const rate = session?.info?.sampleRate || SAMPLE_RATE, cap = session?.info?.bufferBytes || 1;
   // Play position counts once the Board sounds this song; a pause holds it where it stands
   const paused = !!(app.play && st && st.state === STATE.PAUSED);
   const live = paused || !!(app.play && st && st.state === STATE.PLAYING);
   // Loading: the Playout buffer fills first, then the rest of the 3 s after START runs out
   if (app.play && app.playMsgLoading && st?.state === STATE.LOADING) {
-    const cap = session.info?.bufferBytes || 1;
     const ready = st.buffered >= cap || session.sent >= app.song.pcm.length * 2;
     const pct = Math.min(99, Math.floor((100 * st.buffered) / cap));
     say('playMsg', ready ? `Bài [${app.map.tag}] đã nạp đủ đệm, chờ mở màn.` : `Đang nạp bài [${app.map.tag}] vào đệm: ${pct}%.`);
@@ -665,7 +665,6 @@ function frame(now) {
   drawWave(pos, app.play && session ? session.sent / 2 : 0);
   // Stats from the last STATUS
   if (!st || !session) return;
-  const rate = session.info?.sampleRate || SAMPLE_RATE, cap = session.info?.bufferBytes || 1;
   $('stState').textContent = STATE_VI[st.state] ?? st.state;
   $('stPos').textContent = `${clock(st.playPos / rate)} · ${num(st.playPos)}`;
   $('stBuf').textContent = `${size(st.buffered)} · ${(st.buffered / 2 / rate).toFixed(2)} s`;
