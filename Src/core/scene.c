@@ -1,6 +1,6 @@
 /**
  * @file scene.c
- * @brief Pose of the Begin and Ready scenes and the Hole's ring arc (see scene.h); integer math only.
+ * @brief Pose of Begin, Ready and the Outro, and the Hole's ring arcs (see scene.h); integer math only.
  *
  * Ready's idle beat is exact, 104 beats per 60,000 ms, not a rounded 577 ms, so its 4/4 bar
  * (30,000/13 ms) and Begin's 3 s nod both fit SCENE_IDLE_PERIOD_MS a whole number of times.
@@ -25,6 +25,8 @@ _Static_assert(SCENE_ZSLOT_Y == SCENE_TITLE_Y - SCENE_ZSLOT_H / 2, "the z slot i
 _Static_assert(SCENE_Z_FLIGHT_MS < SCENE_Z_COUNT * SCENE_Z_PERIOD_MS, "a z lands before its index is reused");
 _Static_assert(SCENE_NOD_DOWN <= ART_SLACK_DOWN * SCENE_IDLE_ZOOM && -SCENE_NOD_UP <= ART_SLACK_Y * SCENE_IDLE_ZOOM,
                "the nod stays inside the neck's slack");
+_Static_assert(SCENE_NOD_DOWN * SHOW_ZOOM / SCENE_IDLE_ZOOM <= ART_SLACK_DOWN * SHOW_ZOOM, "so does the Outro's");
+_Static_assert(SCENE_OUTRO_HOLE_MS > SCENE_SPIRAL_MS + SCENE_OUTRO_FULL_MS, "the Outro's ring has time to fill");
 _Static_assert(SCENE_IDLE_PERIOD_MS % (SCENE_Z_COUNT * SCENE_Z_PERIOD_MS) == 0, "period holds whole z cycles");
 _Static_assert(SCENE_IDLE_PERIOD_MS % SCENE_NOD_PERIOD_MS == 0, "period holds whole nods");
 _Static_assert(SCENE_IDLE_PERIOD_MS * SCENE_IDLE_BPM % (MS_PER_MIN * SCENE_IDLE_METER) == 0,
@@ -85,10 +87,23 @@ static scene_z_t flying_z(uint32_t age_ms)
     return z;
 }
 
+/** @brief Fills in a sleeping cat, t_ms into its sleep: the nod in zoom-2 pixels, and the z's. */
+static void sleep_pose(scene_pose_t *pose, uint32_t t_ms)
+{
+    pose->rig = nod_rig(t_ms % SCENE_NOD_PERIOD_MS);
+    /* The latest launches, newest first; z number k left the head at k * SCENE_Z_PERIOD_MS. */
+    const uint32_t newest = t_ms / SCENE_Z_PERIOD_MS;
+    for (uint32_t back = 0; back < SCENE_Z_COUNT && back <= newest; ++back) {
+        const uint32_t k = newest - back, age = t_ms - k * SCENE_Z_PERIOD_MS;
+        if (age <= SCENE_Z_FLIGHT_MS)
+            pose->z[k % SCENE_Z_COUNT] = flying_z(age);
+    }
+}
+
 /** @brief Pose of scene s at t_ms after it began (see scene.h). */
 scene_pose_t scene_pose(scene_t s, uint32_t t_ms)
 {
-    /* Hole and Dance: rest rig, no z, no wordmark. */
+    /* Hole, Dance, and the Outro before the turn: rest rig, no z, no wordmark. */
     scene_pose_t pose = {0};
     for (int i = 0; i < SCENE_Z_COUNT; ++i)
         pose.z[i].slot = THEME_HOLLY;
@@ -101,15 +116,18 @@ scene_pose_t scene_pose(scene_t s, uint32_t t_ms)
 
     /* Begin is asleep: the nod, and the wordmark's z waits for the first landing. */
     if (s == SCENE_BEGIN) {
-        pose.rig = nod_rig(t_ms % SCENE_NOD_PERIOD_MS);
+        sleep_pose(&pose, t_ms);
         pose.word_z = t_ms >= SCENE_Z_FLIGHT_MS;
-        /* The latest launches, newest first; z number k left the head at k * SCENE_Z_PERIOD_MS. */
-        const uint32_t newest = t_ms / SCENE_Z_PERIOD_MS;
-        for (uint32_t back = 0; back < SCENE_Z_COUNT && back <= newest; ++back) {
-            const uint32_t k = newest - back, age = t_ms - k * SCENE_Z_PERIOD_MS;
-            if (age <= SCENE_Z_FLIGHT_MS)
-                pose.z[k % SCENE_Z_COUNT] = flying_z(age);
-        }
+    }
+
+    /* The Outro sleeps like Begin from the turn on, with the Dance's bigger cat: the nod grows
+     * from zoom 2 to SHOW_ZOOM, and the z's leave from its higher head. */
+    if (s == SCENE_OUTRO && t_ms >= SCENE_OUTRO_TURN_MS) {
+        sleep_pose(&pose, t_ms - SCENE_OUTRO_TURN_MS);
+        pose.rig.head.y = (int16_t)(pose.rig.head.y * SHOW_ZOOM / SCENE_IDLE_ZOOM);
+        for (int i = 0; i < SCENE_Z_COUNT; ++i)
+            if (pose.z[i].on)
+                pose.z[i].y = (int16_t)(pose.z[i].y + SCENE_OUTRO_Z_DY);
     }
     return pose;
 }
@@ -123,4 +141,14 @@ uint16_t scene_ring_q16(uint32_t t_ms, uint32_t buffered, uint32_t cap)
                            ? 65535u : (uint32_t)(((uint64_t)buffered << 16) / cap);
     /* The arc waits for the slower of time and buffer. */
     return (uint16_t)(by_time < by_fill ? by_time : by_fill);
+}
+
+/** @brief The ring arc of the Outro's Hole in Q0.16 (see scene.h). */
+uint16_t scene_outro_ring_q16(uint32_t t_ms)
+{
+    /* The ring shows after the spiral and is full SCENE_OUTRO_FULL_MS before the end. */
+    const uint32_t from = SCENE_OUTRO_SLEEP_MS + SCENE_SPIRAL_MS, to = SCENE_OUTRO_MS - SCENE_OUTRO_FULL_MS;
+    if (t_ms <= from)
+        return 0;
+    return t_ms >= to ? 65535u : (uint16_t)((t_ms - from) * 65535u / (to - from));
 }

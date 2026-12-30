@@ -8,7 +8,7 @@
  * protocol.md §Liveness: a HELLO after 1 s without a frame, Link lost after 3 s silence.
  */
 
-import { FrameParser, encodeFrame, parseHelloAck, parseStatus, MSG, STATE, MAX_PAYLOAD } from './link.js';
+import { FrameParser, encodeFrame, parseHelloAck, parseStatus, startPayload, MSG, STATE, MAX_PAYLOAD } from './link.js';
 import { spzSections } from './spz.js';
 
 export const HELLO_TIMEOUT_MS = 500; // per HELLO try at Connect
@@ -158,6 +158,9 @@ export class LinkSession {
         // Connected: keep the Link alive from here on
         this.info = info;
         this.startLiveness();
+        // A page closed or reloaded mid-song says no STOP. If this one comes within the Board's 3 s,
+        // its HELLOs would keep that song waiting for PCM for ever, so clear the Board first.
+        await this.send(MSG.STOP);
         return info;
       } catch (e) {
         if (e.message !== 'timeout') throw e;
@@ -171,21 +174,29 @@ export class LinkSession {
    * Play: streams one Spectrumz file and resolves once the Board reports done.
    * @param {Uint8Array} spz Spectrumz file
    * @param {AbortSignal} signal abort to stop early (the caller sends STOP)
+   * @param {{tag?: string}} [opt] Song tag for the Board's loading screen
    * @returns {Promise<ReturnType<typeof parseStatus>>} the final STATUS
    */
-  async play(spz, signal) {
+  async play(spz, signal, { tag = '' } = {}) {
     const { start, beats, pcm } = spzSections(spz);
-    const fresh = (s) => s.state === STATE.LOADING || s.state === STATE.PLAYING;
+    // This song's states; a pause (USER on the Board) is one of them: Credit stands still with it
+    const fresh = (s) => s.state === STATE.LOADING || s.state === STATE.PLAYING || s.state === STATE.PAUSED;
+    // After START the Board goes idle on its own only when it restarted (RESET, power). An
+    // IDLE already in flight when START left is not that: it counts once this song was seen.
+    let seen = false;
+    const restarted = (x) => { if (fresh(x)) seen = true; return seen && x.state === STATE.IDLE; };
+    const restartError = () => Object.assign(new Error('Board vừa khởi động lại'), { code: 'BOARD_RESTART' });
     // Clear the Board first, so no STATUS of an older song is read as this one's Credit
     await this.send(MSG.STOP);
     await this.waitStatus((s) => s.state === STATE.IDLE, signal);
     // START, then every Beat mark, before any PCM (ADR 0003)
     this.sent = 0;
-    await this.send(MSG.START, start);
+    await this.send(MSG.START, startPayload(start, tag));
     for (let i = 0; i < beats.length; i += MAX_PAYLOAD) await this.send(MSG.BEATS, beats.subarray(i, i + MAX_PAYLOAD));
     // PCM, never past the last Credit
     while (this.sent < pcm.length) {
-      const s = await this.waitStatus((x) => fresh(x) && x.credit > this.sent, signal);
+      const s = await this.waitStatus((x) => restarted(x) || (fresh(x) && x.credit > this.sent), signal);
+      if (s.state === STATE.IDLE) throw restartError();
       while (this.sent < Math.min(s.credit, pcm.length)) {
         signal.throwIfAborted();
         const n = Math.min(MAX_PAYLOAD, s.credit - this.sent, pcm.length - this.sent) & ~1;
@@ -196,12 +207,27 @@ export class LinkSession {
     // Everything sent: the Board sounds out what it holds. A PCM frame lost on the wire
     // leaves the Board short of total_samples, so it would never say done: an empty buffer
     // and a Play position that stands still for stallMs also end the song. During the
-    // 3 s wait before sound the buffer holds PCM, so that rule cannot fire there.
+    // 3 s wait before sound the buffer holds PCM, so that rule cannot fire there, and a pause
+    // restarts the window: a Board that chose to stand still has lost nothing.
     let lastPos = -1, since = performance.now();
-    return this.waitStatus((s) => {
-      if (s.playPos !== lastPos) { lastPos = s.playPos; since = performance.now(); }
+    const fin = await this.waitStatus((s) => {
+      if (restarted(s)) return true;
+      if (s.playPos !== lastPos || s.state === STATE.PAUSED) { lastPos = s.playPos; since = performance.now(); }
       return s.state === STATE.DONE || (s.buffered === 0 && performance.now() - since > this.stallMs);
     }, signal);
+    if (fin.state === STATE.IDLE) throw restartError();
+    return fin;
+  }
+
+  /**
+   * After a Board restart: one HELLO now, not at the next liveness tick, and wait for its answer.
+   * @param {number} [timeoutMs] time the Board may take to boot and answer
+   * @returns {Promise<void>} resolves on HELLO_ACK; rejects with 'timeout'
+   */
+  async rehello(timeoutMs = this.silentMs) {
+    const ack = this.waitFrame(MSG.HELLO_ACK, () => true, timeoutMs);
+    await this.send(MSG.HELLO);
+    await ack;
   }
 
   /** Stop: tells the Board to go idle. @returns {Promise<void>} */

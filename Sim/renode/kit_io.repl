@@ -1,0 +1,12 @@
+// The kit's own controls for UC1 (F7, F8), layered on stm32f429i_disc1.repl.
+// `include` l3gd20.cs before loading this file: that compiles the Sensors.L3GD20 named here.
+
+// The blue USER button: PA0, high while pressed, as in platforms/boards/stm32f4_discovery.repl.
+UserButton: Miscellaneous.Button @ gpioPortA
+    -> gpioPortA@0
+
+// The gyroscope shares SPI5 with the LCD and is selected by PC1, active low.
+gyro: Sensors.L3GD20 @ spi5
+
+gpioPortC:
+    1 -> exti@1 | gyro@0

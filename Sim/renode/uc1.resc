@@ -1,0 +1,26 @@
+:name: Spectrumz UC1
+:description: The DISC1 with its USER button and gyroscope, running the UC1 firmware ELF.
+
+# Set $bin before including this script, e.g.
+#   $bin=@C:/path/to/metronome.elf
+#   include @C:/path/to/uc1.resc
+# Sim/tools/run_uc1.py drives it headless and grades the UC1 scenarios.
+$name?="uc1"
+$bin?=@firmware.elf
+
+using sysbus
+mach create $name
+# The gyroscope model is a class, so it must be compiled before the platform names it
+include $ORIGIN/l3gd20.cs
+machine LoadPlatformDescription $ORIGIN/uc1.repl
+
+# SPI5 also carries the panel's commands, and no ILI9341 sits behind it
+logLevel 3 spi5
+ltdc FramesPerVirtualSecond 100
+
+macro reset
+"""
+    sysbus LoadELF $bin
+"""
+
+runMacro $reset

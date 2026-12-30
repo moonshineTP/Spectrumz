@@ -7,20 +7,24 @@
  */
 
 import { decodeMono, toS16, detectTempo, beatGrid, bassAccents, tempoOfMarks } from './convert.js';
+import { refuseReference, truthUrls } from './check.js';
 import { estimateMeter } from './meter.js';
 import { SAMPLE_RATE, buildSpz, parseSpz, toWav, beatsText } from './spz.js';
-import { STATE } from './link.js';
+import { STATE, songStill } from './link.js';
 import { SerialTransport, MockTransport } from './transport.js';
 import { MockBoard, WorkletDac, MOCK_CAP } from './board-mock.js';
 import { LinkSession } from './session.js';
 import { BeatLocator } from './beat.js';
 import { loadArt, danceName, METER_LABEL } from './show.js';
+import { createStall, stallStep } from './input.js';
+import { BUILT_IN, metronomeSong } from './metronome.js';
 import { SCENE, sceneRingQ16 } from './scene.js';
 import { LcdMirror, SceneClock } from './lcd.js';
+import { songTag } from './songtag.js';
 import { parseBeats, fMeasure, F_TARGET, TOLERANCE_S } from './check.js';
 
 const $ = (id) => document.getElementById(id);
-const STATE_VI = ['chờ', 'nạp đệm', 'đang phát', 'xong'];
+const STATE_VI = ['chờ', 'nạp đệm', 'đang phát', 'xong', 'tạm dừng'];
 
 /** UI state: one Song, at most one Link, at most one Play. */
 const app = {
@@ -29,6 +33,14 @@ const app = {
   session: null,     // LinkSession
   serialPort: null,  // the SerialPort in use, for disconnect events
   kind: null,        // 'board' or 'mock' while a Link is live
+  board: null,       // the MockBoard while the Board ảo is the live Link, else null
+  panel: null,       // kit-panel.js handle, once the Virtual Board has mounted
+  rebooting: false,  // the Board restarted and has not yet answered the HELLO
+  stall: createStall(), // stall_t of the song in Play, stepped per STATUS
+  stalled: 0,        // stall_step's answer, 0..255: how far the cat has come down
+  stallPos: -1,      // Play position of the previous STATUS
+  stallAt: 0,        // when the previous STATUS came, ms
+  pausedMsg: false,  // the Play card says the Board paused
   play: null,        // AbortController of the running Play
   map: null,         // Beat map the Board got with this Play
   locator: null,     // BeatLocator over app.map
@@ -48,7 +60,8 @@ const app = {
  */
 function say(id, text, kind = '') {
   const el = $(id);
-  el.textContent = text;
+  // frame() repeats its messages; an unchanged text must not wake a screen reader
+  if (el.textContent !== text) el.textContent = text;
   el.className = `msg ${kind}`;
 }
 
@@ -138,6 +151,18 @@ async function loadFile(file) {
 }
 
 /**
+ * Loads one built-in click track: its Beat map is exact by construction, so nothing is detected.
+ * @param {{meter: number, tempo: number, name: string}} spec one of metronome.js BUILT_IN
+ */
+function loadBuiltIn(spec) {
+  // Same rule as a dropped file: the Board plays the song it got in START
+  if (app.play) { say('convertMsg', 'Đang phát: bấm Dừng trước khi đổi bài.', 'err'); return; }
+  // Tempo, Beat marks and size stand on the song's own line below
+  setSong(metronomeSong(spec));
+  say('convertMsg', 'Đã nạp bài có sẵn.', 'ok');
+}
+
+/**
  * Convert a Source file: decode, find beats, measure accents.
  * @param {Uint8Array} bytes Source file
  * @param {string} name file name
@@ -180,13 +205,15 @@ async function fromSpz(bytes, name) {
  * @param {object} song Song
  */
 function setSong(song) {
+  song.tag = songTag(song.name);
   app.song = song;
   app.spz = null;
   $('song').hidden = false;
-  $('songName').textContent = song.name;
+  $('songName').textContent = $('songName').title = song.name;
+  $('songTag').textContent = song.tag;
+  $('songTag').hidden = false;
   $('meter').value = song.choice;
-  $('refFile').disabled = false;
-  $('checkOut').textContent = '';
+  resetCheck(song);
   showMeter();
   updatePlayButtons();
 }
@@ -331,6 +358,7 @@ async function connect(kind) {
     // Handshake, then hook the reports to the UI
     const session = new LinkSession(transport);
     session.onLog = (t) => log(t, 'board');
+    session.onStatus = (st) => trackStall(st);
     session.onClose = () => { if (app.session === session) lostLink('Link đã đóng.'); };
     session.onLost = () => { if (app.session === session) lostLink('Mất kết nối Board: 3 s không nhận được HELLO_ACK hay STATUS.'); };
     say('linkMsg', `Đang bắt tay với ${transport.label}…`);
@@ -339,6 +367,23 @@ async function connect(kind) {
     await disconnect(true);
     app.session = session;
     app.serialPort = transport.port ?? null;
+    app.board = transport.board ?? null; // only the Board ảo's transport carries one
+    // RESET or USB cable pull on the Virtual Board panel
+    if (app.board) {
+      const b = app.board;
+      b.onReset = () => { if (app.board === b) boardRestarted('Board ảo vừa RESET: bài đang phát và độ nghiêng bị xoá.'); };
+      b.onPlugChange = (plugged) => {
+        if (app.board !== b) return;
+        if (!plugged) {
+          app.play?.abort();
+          app.scene.go(SCENE.BEGIN, performance.now());
+          say('linkMsg', 'Đã rút cáp USB Board ảo: mất nguồn (Begin).', 'err');
+          log('Rút cáp USB Board ảo', 'err');
+        } else {
+          boardRestarted('Đã cắm cáp USB Board ảo: khởi động vào Begin rồi nối lại Ready.');
+        }
+      };
+    }
     showBoardInfo(info);
     log(`Connect: ${transport.label}, firmware v${info.version}, Playout buffer ${size(info.bufferBytes)}`);
     if (info.sampleRate !== SAMPLE_RATE) say('linkMsg', `Board báo ${info.sampleRate} Hz, App gửi ${SAMPLE_RATE} Hz: nhạc sẽ sai tốc độ.`, 'err');
@@ -377,6 +422,16 @@ function showLink(kind) {
     seg.firstElementChild.setAttribute('aria-pressed', String(live));
   }
   $('connectBoard').classList.toggle('primary', kind === null);
+  // Tilt and USER act only on the Board ảo; a real Board keeps cable plugged and mirrors live state
+  app.panel?.setBoard(kind === 'mock' ? app.board : null, kind ?? 'idle');
+  const pill = $('modePill');
+  pill.textContent = kind === 'board' ? 'Board cứng' : kind === 'mock' ? 'Board ảo' : 'Chờ kết nối';
+  pill.classList.toggle('live', kind !== null);
+  $('lcdCap').textContent = kind === 'board'
+    ? 'Bản sao LCD, vẽ lại theo vị trí phát của Board; độ nghiêng chỉ thấy trên kit.'
+    : kind === 'mock'
+      ? 'Board ảo chạy đúng giao thức Link & Playout buffer: kéo bo để nghiêng, bấm USER/RESET/USB ngay trên hình.'
+      : 'Bản sao LCD 240 × 320, đi qua năm cảnh như Board, cùng phép tính số nguyên với Src/core/scene.c và show.c.';
   // A live Link is Ready (HELLO_ACK); none is Begin
   app.scene.go(kind ? SCENE.READY : SCENE.BEGIN, performance.now());
 }
@@ -411,6 +466,7 @@ async function disconnect(quiet = false) {
   const s = app.session;
   app.session = null;
   app.serialPort = null;
+  app.board = null;
   app.play?.abort();
   if (s) {
     // Leave the Board idle before letting go of the cable
@@ -433,6 +489,7 @@ function lostLink(why) {
   const s = app.session;
   app.session = null;
   app.serialPort = null;
+  app.board = null;
   app.play?.abort();
   // Release the port too, or the next Connect finds it still open
   s?.close().catch(() => {});
@@ -457,6 +514,27 @@ function updatePlayButtons() {
   $('meter').title = playing ? 'Đổi được sau khi dừng: Board đang nhảy theo Meter đã gửi.' : '';
 }
 
+/**
+ * The Board restarted under a live Link (RESET, power): drop the Play, show Begin, and say HELLO
+ * at once so it comes back to Ready. A Board that stays silent is caught by liveness.
+ * @param {string} why message for the Play card and the log
+ */
+async function boardRestarted(why) {
+  const session = app.session;
+  if (!session || app.rebooting) return;
+  app.rebooting = true;
+  app.play?.abort();
+  app.scene.go(SCENE.BEGIN, performance.now());
+  say('playMsg', why, 'err');
+  log(why, 'err');
+  try {
+    await session.rehello();
+    // Back to Ready only if this Link still stands and no new Play took the screen
+    if (app.session === session && !app.play) app.scene.go(SCENE.READY, performance.now());
+  } catch { /* no HELLO_ACK: liveness reports the Link lost */ }
+  finally { app.rebooting = false; }
+}
+
 /** Clears the Play stats, so a closed Link leaves nothing stale on screen. */
 function resetStats() {
   for (const id of ['stState', 'stPos', 'stBuf', 'stCredit', 'stSent', 'stUnder', 'stCrc']) $(id).textContent = '–';
@@ -468,29 +546,42 @@ async function play() {
   const s = app.song, session = app.session;
   const ac = new AbortController();
   app.play = ac;
-  // The LCD copy follows the Beat map the Board received with this Play
-  app.map = { marks: s.marks, sampleRate: s.sampleRate, meter: s.meter, firstDownbeat: s.firstDownbeat };
+  // The LCD copy follows the Beat map and the Song tag the Board received with this Play
+  app.map = { marks: s.marks, sampleRate: s.sampleRate, meter: s.meter, firstDownbeat: s.firstDownbeat, tag: s.tag };
   app.locator = new BeatLocator(app.map);
+  resetStall();
   // Nạp: the Board enters the Hole at START
   app.scene.go(SCENE.HOLE, performance.now());
   updatePlayButtons();
-  say('playMsg', 'Đang gửi START và Beat map, rồi nạp Playout buffer…');
+  say('playMsg', `Đang gửi bài [${s.tag}] tới Board…`);
   app.playMsgLoading = true;
-  log(`Play: ${s.name}, Meter ${s.meter || 'không rõ'}, ${num(s.marks.length)} Beat mark`);
+  log(`Play: ${s.name} [${s.tag}], Meter ${s.meter || 'không rõ'}, ${num(s.marks.length)} Beat mark`);
+  let finishedNormally = false;
   try {
-    const fin = await session.play(currentSpz(), ac.signal);
+    const fin = await session.play(currentSpz(), ac.signal, { tag: s.tag });
     // A Board that never says done is missing samples: a PCM frame died on the Link
-    if (fin.state === STATE.DONE) say('playMsg', `Xong bài · ${fin.underruns} Underrun.`, fin.underruns ? 'err' : 'ok');
-    else say('playMsg', 'Đã gửi hết PCM nhưng Board không báo xong: có thể một frame PCM bị mất trên Link.', 'err');
+    if (fin.state === STATE.DONE) {
+      finishedNormally = true;
+      say('playMsg', `Xong bài [${s.tag}] · ${fin.underruns} Underrun · Dam Dam nghỉ rồi quay lại Ready.`, fin.underruns ? 'err' : 'ok');
+    } else {
+      say('playMsg', 'Đã gửi hết PCM nhưng Board không báo xong: có thể một frame PCM bị mất trên Link.', 'err');
+    }
     log(`Play kết thúc ở trạng thái ${STATE_VI[fin.state] ?? fin.state}, ${fin.underruns} Underrun`);
   } catch (e) {
     const stopped = e.name === 'AbortError';
-    say('playMsg', stopped ? 'Đã dừng.' : `Play lỗi: ${e.message}`, stopped ? '' : 'err');
-    if (!stopped) log(`Play lỗi: ${e.message}`, 'err');
+    // A real kit restarted mid-Play: it reported IDLE without our STOP
+    if (e.code === 'BOARD_RESTART') boardRestarted('Board vừa khởi động lại giữa bài (RESET hoặc mất điện): bài đã dừng.');
+    // boardRestarted already said why it aborted this Play
+    else if (!app.rebooting) {
+      say('playMsg', stopped ? 'Đã dừng.' : `Play lỗi: ${e.message}`, stopped ? '' : 'err');
+      if (!stopped) log(`Play lỗi: ${e.message}`, 'err');
+    }
   } finally {
     app.play = null;
-    // STOP or done: back to Ready while the Link lives
-    app.scene.go(app.session ? SCENE.READY : SCENE.BEGIN, performance.now());
+    resetStall();
+    // Done: walk through Outro (sleep -> loading -> Ready); STOP: straight back to Ready
+    const linked = app.session && !app.rebooting;
+    app.scene.go(!linked ? SCENE.BEGIN : finishedNormally ? SCENE.OUTRO : SCENE.READY, performance.now());
     updatePlayButtons();
   }
 }
@@ -503,6 +594,36 @@ async function stop() {
 
 /* ------------------------------------------------------------ live view */
 
+/** A song that runs: clears the stall clock and the pause note. */
+function resetStall() {
+  app.stall = createStall();
+  app.stalled = 0;
+  app.stallPos = -1;
+  app.stallAt = 0;
+  app.pausedMsg = false;
+}
+
+/**
+ * Per STATUS: the song stands still when the Board paused it, or when the Play position did not
+ * move since the last STATUS although the song plays. stall_step turns that into the glare the
+ * kit shows after STALL_MS, give or take one STATUS period.
+ * @param {{state: number, playPos: number}} st the STATUS just received
+ */
+function trackStall(st) {
+  const now = performance.now();
+  const dt = app.stallAt ? Math.round(now - app.stallAt) : 0;
+  app.stallAt = now;
+  const still = !!app.play && songStill(st, app.stallPos);
+  app.stallPos = st.playPos;
+  app.stalled = stallStep(app.stall, still, dt);
+}
+
+/** Updates the 4-Scene stepper in the LCD card. */
+function updateSceneStepper(now) {
+  const key = app.scene.step(now);
+  for (const li of $('sceneSteps').children) li.classList.toggle('on', li.dataset.s === key);
+}
+
 /**
  * Per animation frame: stats, the waveform cursors, and the LCD copy.
  * @param {number} now rAF timestamp, ms
@@ -510,15 +631,37 @@ async function stop() {
 function frame(now) {
   requestAnimationFrame(frame);
   const session = app.session, st = session?.status;
-  // Play position counts only while the Board is sounding this song
-  const live = !!(app.play && st && st.state === STATE.PLAYING);
+  // Play position counts once the Board sounds this song; a pause holds it where it stands
+  const paused = !!(app.play && st && st.state === STATE.PAUSED);
+  const live = paused || !!(app.play && st && st.state === STATE.PLAYING);
+  // Loading: the Playout buffer fills first, then the rest of the 3 s after START runs out
+  if (app.play && app.playMsgLoading && st?.state === STATE.LOADING) {
+    const cap = session.info?.bufferBytes || 1;
+    const ready = st.buffered >= cap || session.sent >= app.song.pcm.length * 2;
+    const pct = Math.min(99, Math.floor((100 * st.buffered) / cap));
+    say('playMsg', ready ? `Bài [${app.map.tag}] đã nạp đủ đệm, chờ mở màn.` : `Đang nạp bài [${app.map.tag}] vào đệm: ${pct}%.`);
+  }
   if (live && app.playMsgLoading) { app.playMsgLoading = false; say('playMsg', 'Board đang phát; mèo nhảy theo Play position Board báo về.'); }
+  // The Board starts and ends a pause (USER on the kit); the App only reports it, and Dừng still works
+  if (paused !== app.pausedMsg) {
+    app.pausedMsg = paused;
+    say('playMsg', paused ? 'Board tạm dừng: bấm USER trên Board để phát tiếp, hoặc Dừng để bỏ bài.' : 'Board phát tiếp; mèo nhảy theo Play position Board báo về.');
+    log(paused ? 'Board tạm dừng' : 'Board phát tiếp');
+  }
   const pos = live ? st.playPos : null;
   const p = pos != null && app.locator ? app.locator.locate(pos) : null;
   // The Hole releases into Dance at max(START + 3 s, state playing); its arc follows the last STATUS
   app.scene.release(live, now);
   const arcQ16 = sceneRingQ16(Math.floor(now - app.scene.since), st?.buffered ?? 0, session?.info?.bufferBytes ?? 0);
-  app.lcd.draw(app.scene, now, { p, meter: app.play ? app.map.meter : app.song?.meter ?? 4, arcQ16 });
+  // app.map, not app.song: the user may pick another song while the outro still runs
+  const meter = app.play || app.scene.scene === SCENE.OUTRO ? app.map.meter : app.song?.meter ?? 4;
+  // Tilt exists only on the Board ảo (null outside Dance); the stall comes from STATUS, so a
+  // real Board's mirror glares too
+  const tilt = app.board?.showIn?.() ?? null;
+  const input = { lean: tilt?.lean ?? 0, panic: !!tilt?.panic, stall: app.stalled };
+  app.lcd.draw(app.scene, now, { p, meter, arcQ16, input, tag: app.map?.tag });
+  app.panel?.setLive({ sounding: live && !paused });
+  updateSceneStepper(now);
   drawWave(pos, app.play && session ? session.sent / 2 : 0);
   // Stats from the last STATUS
   if (!st || !session) return;
@@ -536,25 +679,63 @@ function frame(now) {
 /* ------------------------------------------------------------ beat check */
 
 /**
- * Scores the current Beat map against a reference beat file.
- * @param {File} file reference
+ * Clears the check for a new Song. A level 1 sample is scored at once against its truth.
+ * @param {object} song Song
  */
-async function checkBeats(file) {
-  const s = app.song;
-  const ref = parseBeats(await file.text(), s.sampleRate);
+async function resetCheck(song) {
+  $('refFile').disabled = false;
+  $('refFile').value = '';
+  $('checkHint').textContent = 'mỗi dòng một mốc, theo giây hoặc chỉ số mẫu';
+  $('checkOut').replaceChildren();
+  for (const url of truthUrls(song.name)) {
+    // Offline or not there: try the next place, else the picker still works
+    const text = await fetch(url).then((r) => (r.ok ? r.text() : null)).catch(() => null);
+    if (text === null) continue;
+    // Too late if another Song was loaded or a file was picked meanwhile
+    if (app.song !== song || $('refFile').value) return;
+    showCheck(text, song, `Đáp án ${url.split('/').pop()} (tìm theo tên file): `);
+    $('checkBox').open = true;
+    return;
+  }
+}
+
+/**
+ * Scores a Song's Beat map against a reference, or says why the file cannot be one.
+ * @param {string} text reference file contents
+ * @param {object} song Song
+ * @param {string} [source] where the reference came from, when the user did not pick it
+ */
+function showCheck(text, song, source = '') {
+  const refused = refuseReference(text, song.marks, song.sampleRate);
+  if (refused) {
+    const why = document.createElement('p');
+    why.className = 'msg err';
+    why.textContent = refused;
+    $('checkOut').replaceChildren(why);
+    return;
+  }
+  const ref = parseBeats(text, song.sampleRate);
   // Only marks inside the music count; the closing mark is bookkeeping
-  const est = Array.from(s.marks).filter((m) => m < s.pcm.length).map((m) => m / s.sampleRate);
+  const est = Array.from(song.marks).filter((m) => m < song.pcm.length).map((m) => m / song.sampleRate);
   const r = fMeasure(est, ref.times);
   const pass = r.f >= F_TARGET;
-  $('checkOut').innerHTML = '';
   const badge = document.createElement('span');
   badge.className = `verdict ${pass ? 'pass' : 'fail'}`;
   badge.textContent = `F = ${r.f.toFixed(3)} · ${pass ? 'đạt' : 'chưa đạt'}`;
   const txt = document.createElement('span');
-  txt.textContent = `precision ${r.precision.toFixed(3)}, recall ${r.recall.toFixed(3)}; ${r.hits} khớp trên ${est.length} Beat mark và ${ref.times.length} nhịp đáp án (đọc theo ${ref.unit}), cửa sổ ±${TOLERANCE_S * 1000} ms.`;
+  txt.textContent = `${source}precision ${r.precision.toFixed(3)}, recall ${r.recall.toFixed(3)}; ${r.hits} khớp trên ${est.length} Beat mark và ${ref.times.length} nhịp đáp án (đọc theo ${ref.unit}), cửa sổ ±${TOLERANCE_S * 1000} ms.`;
   // A short window shows one line of it; the whole text stays on hover
   txt.title = txt.textContent;
-  $('checkOut').append(badge, txt);
+  $('checkOut').replaceChildren(badge, txt);
+}
+
+/**
+ * Scores the current Beat map against the reference file the user picked.
+ * @param {File} file reference
+ */
+async function checkBeats(file) {
+  const s = app.song;
+  showCheck(await file.text(), s);
 }
 
 /* ------------------------------------------------------------ wiring */
@@ -566,6 +747,14 @@ function init() {
   checkSupport();
   // Source file: picker and drag and drop
   $('file').addEventListener('change', (e) => e.target.files[0] && loadFile(e.target.files[0]));
+  // One button per built-in song: its Meter, then its Dance in a span style.css hides once a song is loaded
+  $('builtin').append(...BUILT_IN.map((spec) => {
+    const [label, dance] = spec.name.replace(/^Nhịp /, '').split(' · ');
+    const b = Object.assign(document.createElement('button'), { type: 'button', textContent: label, title: spec.name });
+    b.append(Object.assign(document.createElement('span'), { textContent: ` · ${dance}` }));
+    b.addEventListener('click', () => loadBuiltIn(spec));
+    return b;
+  }));
   const drop = $('drop');
   drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
   drop.addEventListener('dragleave', () => drop.classList.remove('over'));
@@ -603,6 +792,14 @@ function init() {
   loadArt()
     .then((art) => app.lcd.setArt(art))
     .catch((e) => { $('lcdCap').textContent = `Không tải được hình Dam Dam (${e.message}).`; });
+  // The Virtual Board takes over #kit once kit-panel.js exists; until then the plain bezel stays.
+  // A Board ảo or real Board connected before the import lands is handed over at mount.
+  import('./kit-panel.js')
+    .then(({ mountKitPanel }) => {
+      app.panel = mountKitPanel($('kit'), app.kind === 'mock' ? app.board : null, { onPlug: () => connect('mock') });
+      app.panel.setBoard(app.kind === 'mock' ? app.board : null, app.kind ?? 'idle');
+    })
+    .catch((e) => console.info(`Virtual Board chưa có, giữ khung LCD tạm (${e.message})`));
   requestAnimationFrame(frame);
 }
 

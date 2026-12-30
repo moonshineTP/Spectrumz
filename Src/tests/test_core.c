@@ -198,7 +198,7 @@ static void test_path(void)
     }
 }
 
-/** @brief A Meter without a Dance of its own is an unknown one, in every frame: no dots, no Downbeat. */
+/** @brief A Meter without a Dance of its own is an unknown one, in every frame: two dots, no Downbeat. */
 static void test_unknown_meters(void)
 {
     static show_fb_t want, fb;
@@ -218,26 +218,45 @@ static void test_unknown_meters(void)
             }
 }
 
-/** @brief One dot per beat, all inside the footer box, for every Meter. */
+/**
+ * @brief One dot per Node, all inside the footer box, for every Meter and beat: M dots, or two for
+ *        an unknown Meter. The one lit dot is the Node the cat stands on at that beat, red only on
+ *        a known Downbeat (user, 30-12-2026).
+ */
 static void test_dots(void)
 {
     static show_fb_t fb;
-    for (int m = 0; m <= 8; ++m) {
-        beat_pos_t p = in_bar(1, 0, 3, m);
-        show_t s = {0};
-        show_update(&s, fb, &p, (uint8_t)m);
-        /* Runs of dot colour along the dots' middle row, y 298. */
-        int dots = 0, lit = 0;
-        for (int x = 0; x < SHOW_W; ++x) {
-            const uint8_t c = fb[298][x], was = x ? fb[298][x - 1] : THEME_MOCHA;
-            const bool dot = c == THEME_STONE || c == THEME_SNOW || c == THEME_HOLLY;
-            dots += dot && c != was && !(was == THEME_STONE || was == THEME_SNOW || was == THEME_HOLLY);
-            lit += c == THEME_SNOW && was != THEME_SNOW;
-            CHECK(!dot || (x >= 62 && x < 178));
+    for (int m = 0; m <= 8; ++m)
+        for (int32_t count = -2; count < 9; ++count) {
+            const bool known = m >= 2 && m <= 7;
+            const int nodes = known ? m : 2, node = known ? (count % m + m) % m : (count % 2 + 2) % 2;
+            beat_pos_t p = in_bar(count, 0, 3, m);
+            show_t s = {0};
+            show_update(&s, fb, &p, (uint8_t)m);
+            /* Runs of dot colour along the dots' middle row, y 298: count them and note the lit one. */
+            int dots = 0, lit = 0, at = -1;
+            uint8_t colour = 0;
+            for (int x = 0; x < SHOW_W; ++x) {
+                const uint8_t c = fb[298][x], was = x ? fb[298][x - 1] : THEME_MOCHA;
+                const bool dot = c == THEME_STONE || c == THEME_SNOW || c == THEME_HOLLY;
+                const bool was_dot = was == THEME_STONE || was == THEME_SNOW || was == THEME_HOLLY;
+                CHECK(!dot || (x >= 62 && x < 178));
+                if (!dot || was_dot)
+                    continue;
+                /* The first column of a dot: count it, and note it when it is lit. */
+                if (c != THEME_STONE) {
+                    ++lit;
+                    at = dots;
+                    colour = c;
+                }
+                ++dots;
+            }
+            CHECK(dots == nodes && lit == 1 && at == node);
+            CHECK(colour == (known && node == 0 ? THEME_HOLLY : THEME_SNOW));
+            /* At Flip 0 the cat stands on that same Node: the dots and the pose agree. */
+            const show_rig_t r = show_rig(&p, (uint8_t)m);
+            CHECK(is_node(&r, known ? m : 0, node));
         }
-        const bool known = m >= 2 && m <= 7;
-        CHECK(dots == (known ? m : 0) && lit == known);
-    }
 }
 
 /** @brief Screen edge of canvas column c, or of canvas row r, of the resting cat at 2.7 px per art px. */
@@ -469,6 +488,176 @@ static void test_notes(void)
     CHECK(peak < n[0].y);
 }
 
+/* ------------------------------------------------------------------ the LED sign */
+
+/* The sign's numbers, as docs/scenes.md gives them: change one there and in show.c. */
+#define DOC_LAMP_X 120  /* the light comes from the middle of the sign's bottom */
+#define DOC_LAMP_Y 35
+#define DOC_LED_X 64    /* the first LED; 1 px LEDs 2 px apart (user, 30-12-2026) */
+#define DOC_LED_Y 14    /* the text's top row */
+#define DOC_LED_COLS 56
+#define DOC_LED_PAD 2   /* unlit LED rows above and below the text (user, 30-12-2026) */
+#define DOC_HOP_TOP 44  /* the cat's highest row: 4/4, beat 2, at 16 or 19 Flips per beat */
+#define DOC_RAY_HALF 896 /* Q16 of a turn: half a ray's width */
+#define DOC_RAY_TURN 2112 /* Q16 of a turn per beat */
+#define DOC_STALL_DONE 255
+
+/** @brief A Meter 4 Dance frame from a fresh show_t with Song tag `tag`, at beat b, Flip j of k. */
+static void sign_frame(show_fb_t fb, const char *tag, int32_t b, uint32_t j, uint32_t k, uint8_t stall)
+{
+    beat_pos_t p = in_bar(b, j, k, 4);
+    show_t s = {0};
+    for (int i = 0; i < 4 && tag[i]; ++i)
+        s.tag[i] = tag[i];
+    show_update_in(&s, fb, &p, 4, &(show_in_t){0, false, stall});
+}
+
+/** @brief The colour of LED (c, r) on the sign; r < 0 and r >= 7 are the rows above and below the text. */
+static uint8_t led(const show_fb_t fb, int c, int r)
+{
+    return fb[DOC_LED_Y + 2 * r][DOC_LED_X + 2 * c];
+}
+
+/** @brief True when the LEDs of b are those of a moved `shift` columns to the left. */
+static bool leds_moved(const show_fb_t a, const show_fb_t b, int shift)
+{
+    for (int c = 0; c + shift < DOC_LED_COLS; ++c)
+        for (int r = 0; r < 7; ++r)
+            if (led(b, c, r) != led(a, c + shift, r))
+                return false;
+    return true;
+}
+
+/** @brief Pixels of rows y0..y1 that are not the background. */
+static int lit_in_rows(const show_fb_t fb, int y0, int y1)
+{
+    int n = 0;
+    for (int y = y0; y <= y1; ++y)
+        for (int x = 0; x < SHOW_W; ++x)
+            n += fb[y][x] != THEME_ESPRESSO;
+    return n;
+}
+
+/**
+ * @brief The LED sign (user, 30-12-2026): none without a Song tag; the text moves 6 columns per
+ *        beat, split over its Flips; the rays turn 2112/65536 of a turn per beat; a glare puts the
+ *        light out and keeps the text; the Outro hangs the sign dark.
+ */
+static void test_sign(void)
+{
+    static show_fb_t a, b;
+    /* No tag, no sign: above the highest hop (y 45) there is only background. */
+    sign_frame(a, "", 5, 0, 3, 0);
+    CHECK(lit_in_rows(a, 0, 44) == 0);
+    /* With one, the case hangs there and its LEDs show the tag in Snow and ".SPZ" in Holly. */
+    int snow = 0, holly = 0;
+    for (int32_t beat = 0; beat < 12; ++beat) {
+        sign_frame(a, "PINE", beat, 0, 3, 0);
+        CHECK(a[6][60] == THEME_MOCHA && a[8][62] == THEME_INK);
+        CHECK(a[DOC_LAMP_Y - 3][62] == THEME_INK && a[DOC_LAMP_Y - 1][60] == THEME_MOCHA);
+        for (int c = 0; c < DOC_LED_COLS; ++c)
+            for (int r = -DOC_LED_PAD; r < 7 + DOC_LED_PAD; ++r) {
+                /* The margin above and below the text is LEDs too, every one unlit. */
+                if (r < 0 || r >= 7) {
+                    CHECK(led(a, c, r) == THEME_ESPRESSO);
+                    continue;
+                }
+                snow += led(a, c, r) == THEME_SNOW;
+                holly += led(a, c, r) == THEME_HOLLY;
+            }
+    }
+    CHECK(snow > 0 && holly > 0);
+    /* The text moves one letter (6 columns) per beat, 6 j / k of them at Flip j of k. */
+    for (int32_t beat = 0; beat < 20; ++beat)
+        for (uint32_t k = 1; k <= 6; ++k)
+            for (uint32_t j = 0; j < k; ++j) {
+                sign_frame(a, "PINE", beat, 0, k, 0);
+                sign_frame(b, "PINE", beat, j, k, 0);
+                CHECK(leds_moved(a, b, (int)(6 * j / k)));
+                sign_frame(b, "PINE", beat + 1, 0, k, 0);
+                CHECK(leds_moved(a, b, 6));
+            }
+    /* The rays: where each pixel beside the cat falls, against a float model of the turning fan. */
+    int in_ray = 0, out_ray = 0;
+    for (int32_t beat = 0; beat < 40; ++beat)
+        for (uint32_t j = 0; j < 3; ++j) {
+            sign_frame(a, "PINE", beat, j, 3, 0);
+            const uint32_t turn = (DOC_RAY_TURN * (uint32_t)beat + DOC_RAY_TURN * j / 3) & 0xFFFFu;
+            for (int y = 43; y <= 60; ++y)
+                for (int x = 8; x <= 232; ++x) {
+                    const uint8_t v = a[y][x];
+                    /* Beside the cat only; glints are elsewhere tested by the vectors. */
+                    if ((x > 48 && x < 192) || v == THEME_SNOW || v == SHOW_FADE_SNOW + 1 || v >= SHOW_ART_BASE)
+                        continue;
+                    const double dy = y - DOC_LAMP_Y + 1;
+                    bool inside = false, near = false;
+                    for (int i = 0; i < 12; ++i)
+                        for (int wrap = 0; wrap < 2; ++wrap) {
+                            const double c = (double)((turn + (uint32_t)i * 65536u / 12) & 0xFFFFu) - wrap * 65536.0;
+                            const double lo = c - DOC_RAY_HALF, hi = c + DOC_RAY_HALF;
+                            if (hi <= 0 || lo >= 32768)
+                                continue;
+                            const double k2 = 2 * 3.14159265358979323846 / 65536; /* -std=c11 has no M_PI */
+                            const double xl = hi >= 32768 ? -1e9 : DOC_LAMP_X + dy * cos(hi * k2) / sin(hi * k2);
+                            const double xr = lo <= 0 ? 1e9 : DOC_LAMP_X + dy * cos(lo * k2) / sin(lo * k2);
+                            inside |= x > xl + 1.5 && x < xr - 1.5;
+                            near |= x >= xl - 1.5 && x <= xr + 1.5;
+                        }
+                    if (inside) {
+                        CHECK(v == THEME_MOCHA || v == SHOW_FADE_SNOW + 3);
+                        ++in_ray;
+                    } else if (!near) {
+                        CHECK(v == THEME_ESPRESSO);
+                        ++out_ray;
+                    }
+                }
+        }
+    CHECK(in_ray > 1000 && out_ray > 1000);
+    /* Falling (stall 128) keeps the light; the glare puts it out and keeps the text where it was. */
+    sign_frame(a, "PINE", 7, 1, 3, 128);
+    CHECK(a[DOC_LAMP_Y][DOC_LAMP_X] == THEME_SNOW);
+    sign_frame(a, "PINE", 7, 1, 3, 0);
+    sign_frame(b, "PINE", 7, 1, 3, DOC_STALL_DONE);
+    CHECK(b[DOC_LAMP_Y][DOC_LAMP_X] == THEME_ESPRESSO && lit_in_rows(b, DOC_LAMP_Y, 44) == 0);
+    CHECK(memcmp(a, b, sizeof a[0] * DOC_LAMP_Y) == 0);
+    /* The Outro: dark, every LED out, no light under it; without a tag, nothing hangs there. */
+    const show_rig_t rest = show_rig(NULL, 4);
+    show_after(a, &rest, 4, false, true);
+    CHECK(a[6][60] == THEME_MOCHA && lit_in_rows(a, DOC_LAMP_Y, 44) == 0);
+    for (int c = 0; c < DOC_LED_COLS; ++c)
+        for (int r = -DOC_LED_PAD; r < 7 + DOC_LED_PAD; ++r)
+            CHECK(led(a, c, r) == THEME_ESPRESSO);
+    show_after(a, &rest, 4, false, false);
+    CHECK(lit_in_rows(a, 0, 44) == 0);
+}
+
+/**
+ * @brief The cat's highest row (host, 30-12-2026): over every Meter, 2 to 20 Flips per beat and every
+ *        Flip of two bars, the highest cat pixel is on DOC_HOP_TOP, so the sign's light must end above it.
+ */
+static void test_hop_top(void)
+{
+    static show_fb_t fb;
+    int top = SHOW_H;
+    for (uint8_t meter = 0; meter <= 7; ++meter)
+        for (uint32_t k = 2; k <= 20; ++k)
+            for (int32_t b = 0; b < 2 * (meter ? meter : 2); ++b)
+                for (uint32_t j = 0; j < k; ++j) {
+                    /* A fresh show_t and no Song tag, so every Flip is drawn whole and only the cat is up there. */
+                    beat_pos_t p = in_bar(b, j, k, meter);
+                    show_t s = {0};
+                    show_update_in(&s, fb, &p, meter, NULL);
+                    /* The first row with a cat tone, if it is above the best so far. */
+                    for (int y = 0; y < top; ++y)
+                        for (int x = 0; x < SHOW_W; ++x)
+                            if (fb[y][x] >= SHOW_ART_BASE) {
+                                top = y;
+                                break;
+                            }
+                }
+    CHECK(top == DOC_HOP_TOP);
+}
+
 /** @brief The glow line: full Holly on the footer's edge at the centre, dimmer up and outward, nothing else. */
 static void test_glow(void)
 {
@@ -543,6 +732,8 @@ int main(int argc, char **argv)
     test_theme();
     test_notes();
     test_glow();
+    test_sign();
+    test_hop_top();
     /* Dumps are for eyes, not checks. */
     if (argc > 1)
         dump_dances(argv[1]);

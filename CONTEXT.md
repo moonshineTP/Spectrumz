@@ -44,6 +44,10 @@ _Avoid_: input, song file, track
 The file the App makes from one Source file, holding PCM plus a Beat map, and the only payload the Board accepts.
 _Avoid_: converted file, intermediate format
 
+**Song tag** (mã bài hát):
+A word of 3 or 4 letters the App makes from the song's name and shows while the song loads; two songs may share one.
+_Avoid_: song ID, song code
+
 ### Rhythm
 
 **Beat map**:
@@ -91,6 +95,10 @@ _Avoid_: cache, FIFO
 The Playout buffer running empty during Play, heard as a gap.
 _Avoid_: lag, glitch
 
+**Pause** (tạm dừng):
+A stop of the sound that the Board starts and ends with its USER button. The Play position and Credit stand still, so the App stops sending by itself, and the song goes on from the same sample.
+_Avoid_: Stop, which ends the song; stall, which nobody asked for
+
 **Credit**:
 The number of bytes the Board says its Playout buffer can take now.
 _Avoid_: ack, window, quota
@@ -110,7 +118,7 @@ The eight UI colours, ranked by screen share, that the Board's screens and the A
 _Avoid_: colour scheme, skin, bảng màu
 
 **Scene** (cảnh):
-One of the four screens that the Board and the App walk through together. **Begin**: Dam Dam turned away and dozing, waiting for Connect. **Ready**: connected, Dam Dam looking over its shoulder, waiting for a song and Play. **Hole**: the screen spirals into a loading ring for at least 3 s while the Playout buffer fills. **Dance**: the show, until Stop or the song ends.
+One of the five screens that the Board and the App walk through together. **Begin**: Dam Dam turned away and dozing, waiting for Connect. **Ready**: connected, Dam Dam looking over its shoulder, waiting for a song and Play. **Hole**: the screen spirals into a loading ring for at least 3 s while the Playout buffer fills. **Dance**: the show, until Stop or the song ends. **Outro**: after the last sample Dam Dam turns its back and sleeps, then a short Hole leads back to Ready.
 _Avoid_: page, view, mode, màn hình
 
 **Tilt** (độ nghiêng):

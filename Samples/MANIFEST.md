@@ -34,10 +34,10 @@ python scripts/make_samples.py convert
 | 3/4 | 96 | 3 | 96 | 0.993 |
 | 4/4 | 120 | 4 | 120 | 0.994 |
 | 2/2 | 92 | 2 | 92 | 0.993 |
-| 3/8 | 150 | 3 | 100 | 0.398 |
+| 3/8 | 150 | 3 | 150 | 0.991 |
 | 6/8 | 104 (dotted quarter) | 2 | 104 | 0.994 |
-| 5/4 | 108 (3+2) | 5 | 172.8 | 0.305 |
-| 7/8 | 168 (2+2+3) | 7 | 96 | 0.184 |
+| 5/4 | 108 (3+2) | 5 | 108 | 0.994 |
+| 7/8 | 168 (2+2+3) | 7 | 168 | 0.992 |
 
 Since 30-12-2026 Dam Dam has a Dance for every Meter from 2 to 7 (`docs/scenes.md`, "Dance path"): five Nodes for 5/4, seven for 7/8.
 Odd meters are rare but above the 1% bar for 5/4: the Echo Nest `time_signature = 5` value
@@ -45,7 +45,7 @@ covers 1,826 of 114,000 tracks (1.60%) in the [Spotify Tracks dataset](https://h
 and 594 of 41,099 tracks (1.45%) in the [2010s Spotify set](https://fxjollois.github.io/donnees/spotify_dataset.csv).
 Echo Nest has no separate 7/8 bucket; the [uncommon-meter dataset](https://github.com/anime-song/uncommon-meter-beat-dataset)
 lists 7/8 in 22 of its 114 targeted tracks, so 7/8 stays as the asymmetric 2+2+3 case.
-Measured in the App on 30-12-2026: Convert reads both odd samples at a wrong tempo, 8/5 of the true one for 5/4 and 4/7 for 7/8. So Dam Dam's Nodes fall beside the beats of these two songs until the beat detection (UC2) handles them. The Dance itself is right when the Beat marks are: the kit demo plays exact marks for every Meter.
+Until 30-12-2026 Convert read 3/8, 5/4 and 7/8 at 2/3, 8/5 and 4/7 of the true tempo (F 0.398, 0.305 and 0.184), because the beat library timed bars instead of beats. `App/js/tempo.js` now checks its answer against the bass onsets; the table holds the numbers measured with it in Chrome, the same for all five formats.
 
 ## Level 2: instrumental
 

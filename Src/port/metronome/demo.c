@@ -5,9 +5,11 @@
 #include "demo.h"
 
 #ifdef DEMO_MEASURE
-const demo_song_t demo_songs[DEMO_SONGS] = {{2, 120}, {3, 60}, {4, 180}, {5, 100}, {6, 120}, {7, 105}};
+const demo_song_t demo_songs[DEMO_SONGS] = {{2, 120, "FUNK"}, {3, 60, "RAY"}, {4, 180, "PURR"},
+                                             {5, 100, "LILY"}, {6, 120, "SEA"}, {7, 105, "ROSE"}};
 #else
-const demo_song_t demo_songs[DEMO_SONGS] = {{2, 100}, {3, 90}, {4, 120}, {5, 100}, {6, 150}, {7, 140}};
+const demo_song_t demo_songs[DEMO_SONGS] = {{2, 100, "FUNK"}, {3, 90, "RAY"}, {4, 120, "PURR"},
+                                             {5, 100, "LILY"}, {6, 150, "SEA"}, {7, 140, "ROSE"}};
 #endif
 
 /** One line of the script: how long a scene stays, and the event that then ends it. */
@@ -19,6 +21,7 @@ static const struct {
     [SCENE_READY] = {DEMO_READY_MS, EV_START},
     [SCENE_HOLE] = {SCENE_HOLE_MIN_MS, EV_PLAYING},
     [SCENE_DANCE] = {DEMO_DANCE_MS, EV_DONE},
+    [SCENE_OUTRO] = {SCENE_OUTRO_MS, EV_OUTRO_DONE},
 };
 
 /** @brief Lays the current song's Beat marks: one every 60 / BPM s, from sample 0. */
@@ -62,8 +65,9 @@ bool demo_tick(demo_t *d, uint32_t now_ms)
     const scene_t from = d->scene;
     d->scene = scene_next(from, SCRIPT[from].event);
     d->since_ms = d->song_ms;
-    /* Leaving a Dance moves on to the next song. */
-    if (from == SCENE_DANCE) {
+    /* The next song comes up in Ready, so the Outro still shows the bar dots and the tag of the one
+     * that ended. */
+    if (from == SCENE_OUTRO) {
         d->song = (d->song + 1u) % DEMO_SONGS;
         lay_marks(d);
     }

@@ -1,6 +1,6 @@
 /**
  * @file uc1.c
- * @brief UC1 demo for the STM32F429I-DISC1: the four Scenes and the Dances, alone on the
+ * @brief UC1 demo for the STM32F429I-DISC1: the five Scenes and the Dances, alone on the
  *        Board, driven by a script and a silent metronome (demo.h) instead of the App.
  *
  * main.c of the CubeMX project (Src/port/board/) calls uc1_init() once and uc1_step() for ever.
@@ -45,9 +45,9 @@ static const scene_work_t WORK = {
 
 static uint16_t lut565[SHOW_PALETTE_SIZE];
 
-/** The four scene_t, and the Dance's opening on its own: it draws twice as much. */
-#define PART_OPENING 4
-#define PARTS 5
+/** The five scene_t, and the Dance's opening on its own: it draws twice as much. */
+#define PART_OPENING 5
+#define PARTS 6
 
 /** What one tempo showed, summed over its finished Dances. */
 typedef struct {
@@ -164,7 +164,8 @@ static uint32_t last; /* tick of the last step */
 /** @brief Tells the App's log, or any serial terminal, which Scene has just begun. */
 static void log_scene(void)
 {
-    static const char *const names[] = {"Begin", "Ready", "Hole", "Dance"};
+    static const char *const names[] = {"Begin", "Ready", "Hole", "Dance", "Outro"};
+    _Static_assert(sizeof names / sizeof names[0] == SCENE_OUTRO + 1, "every Scene has a name");
     const demo_song_t *song = &demo_songs[demo.song];
     char text[LINK_UART_LOG_BYTES];
     snprintf(text, sizeof text, "%s: song %lu, Meter %u, %u BPM\r\n", names[demo.scene],
@@ -269,8 +270,11 @@ void uc1_step(void)
     beat_pos_t p;
     const bool beat = demo_beat(&demo, now, &p);
     const uint8_t *frame = NULL;
+    const demo_song_t *playing = &demo_songs[demo.song];
     if (open_dance || now - drawn >= FRAME_MS)
-        frame = scene_draw(demo.scene, t, beat ? &p : NULL, demo_songs[demo.song].meter, &in);
+        /* The demo has no stream: its buffer counts as full, and time alone fills the ring. */
+        frame = scene_draw(demo.scene, t, beat ? &p : NULL, playing->meter, &in, playing->tag,
+                           scene_ring_q16(t, 1, 1));
     if (frame == NULL) {
         __WFI(); /* nothing new: sleep until the next tick */
         return;

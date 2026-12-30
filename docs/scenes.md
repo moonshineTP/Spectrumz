@@ -1,13 +1,13 @@
 ---
 title: Scenes and Theme
-updated: 29-12-2026
+updated: 30-12-2026
 status: approved by the user on 29-12-2026 ("duyệt nhé"); written by the board session with the Frontend session and the host
 tags: [spectrumz, ui, ux, theme, scenes]
 ---
 
 # Scenes and Theme
 
-The Board's LCD and the App walk the same four **Scenes**. Each of the first three waits for one App task, and the last one is the dance:
+The Board's LCD and the App walk the same five **Scenes**. Each of the first three waits for one App task, the fourth is the dance, and the last one leads back:
 
 | # | Scene | VN | Board LCD shows | App task that leaves it |
 |---|---|---|---|---|
@@ -15,10 +15,24 @@ The Board's LCD and the App walk the same four **Scenes**. Each of the first thr
 | 2 | **Ready** | Sẵn sàng | same layout; only the face and neck turn to the front, so the cat looks over its shoulder; "● Đã kết nối" | **Chọn bài** (Convert), then **Nạp Spectrumz** (Play) |
 | 3 | **Hole** | Hố | the screen spirals into a black hole that becomes a loading ring; it lasts at least 3 s, longer if the Playout buffer needs it | none: the Board leaves it at max(START + 3 s, buffer full or stream ended) |
 | 4 | **Dance** | Nhảy | the hole opens like an iris onto Dam Dam dancing; notes rise from a glow line on the footer and fade | **Dừng** (Stop), or the song ends |
+| 5 | **Outro** | Hết bài | Dam Dam turns its back and sleeps on the stage, then a short Hole leads back to Ready | none: it lasts 3.6 s |
 
 User decisions of 29-12-2026 (verbatim, relayed by the Frontend session): "cho nó quay ngược người ngả lưng lên screen, nhảy kiểu du dương ấy, cho nó bí hiểm"; "kích thước nhỏ lại xíu, để title nằm xuống dưới tầm tỉ lệ vàng 1:1.61"; "cứ để chữ z to dần lên đến chữ z ở Spectrumz"; on Ready "chỉ quay mặt và cổ lại nhé, xong đến cảnh vòng xoáy và cho chờ nạp tầm 3 giây bắt buộc và đệm thêm nếu cần".
 
 Second round, the same day (verbatim, relayed by the simulator session), which replaces the layout and motion of the first: the title is in the upper part, "thế thì chữ z sẽ đi một đoạn ngắn và liền mạch hơn"; "2-3 chữ z hiện lên liên tục"; "cảnh mèo ngủ không nên lắc thân. Chỉ gật gù đầu lên xuống nhẹ nhàng"; in Dance "những nốt nhạc trồi lên từ một đường gradient ở trên cái hộp đếm nhịp", "cái đường gradient chỉ nên dài ngang cái hộp thôi"; and finally "chốt. Spectrumz chia màn hình thành 1 phần nửa trên và 4 phần nửa dưới".
+
+### End of a song
+
+When a song plays to its end, the Outro walks back to Ready in 3.6 s (user, 30-12-2026: "hết nhạc mèo quay lưng đi ngủ → loading screen → quay lại trang ready"). **Dừng** skips this and goes straight to Ready.
+
+| Time | LCD shows |
+|---|---|
+| 0 to 0.3 s | Dance stage without glow or notes, every bar dot out; the cat stands still, facing us |
+| 0.3 to 2.2 s | the cat has turned its back on the same spot, at the same size; it nods as in Begin, 3/2 as far, and "z"s rise from its head. No wordmark, status line or footer hint |
+| 2.2 to 2.8 s | the spiral swallows that stage |
+| 2.8 to 3.6 s | the loading ring with the Song tag; it is full for the last 0.15 s |
+
+Pressing **Phát** at any moment of this starts the next song's Hole at once, and a lost Link leads to Begin. The times and the pose are in `Src/core/scene.{h,c}` and the stage is `show_after` in `show.c`, so the kit, Renode and the App draw the same frames.
 
 ## Renders
 
@@ -77,7 +91,7 @@ flowchart LR
 | UC4 Dừng | user presses **Dừng**, or the song ends | STOP, or Board state done | **Ready** |
 | UC5 Link lost | cable pulled, tab closed | no frame for 3 s (a playing Board first plays out its buffer) | Board in **Begin**; App shows **Begin** with "mất kết nối Board" |
 
-Each scene keeps exactly one task. "Dùng Board ảo" is also a Connect: the in-page Board answers HELLO_ACK, so it lands in Ready too, and it is the offline path. A converted song survives a fall back to Begin, so after reconnecting the user can Nạp again without converting twice. The App's scene machine mirrors the Board's 1:1: HELLO_ACK → Ready, Nạp → Hole, STATUS state 2 → Dance, STOP or done → Ready, Link lost → Begin.
+Each scene keeps exactly one task. "Dùng Board ảo" is also a Connect: the in-page Board answers HELLO_ACK, so it lands in Ready too, and it is the offline path. A converted song survives a fall back to Begin, so after reconnecting the user can Nạp again without converting twice. The App's scene machine mirrors the Board's 1:1: HELLO_ACK → Ready, Nạp → Hole, STATUS state 2 → Dance, STOP → Ready, Link lost → Begin. Only "done" differs: the App adds the walk back of "End of a song" before Ready.
 
 ## Sequence
 
@@ -103,7 +117,7 @@ sequenceDiagram
   B-->>A: STATUS (state 2 playing)
   Note over A,B: Hole releases, iris opens, 400 ms, then Dance
   B-->>A: STATUS (state 3 done)
-  Note over A,B: back to Ready
+  Note over A,B: Outro: nap, spiral, ring, 3.6 s, then Ready
 ```
 
 ## Board scene machine
@@ -115,10 +129,14 @@ stateDiagram-v2
   Ready --> Hole: START
   Hole --> Dance: state playing (3 s passed, and buffer full or stream ended)
   Hole --> Ready: STOP
-  Dance --> Ready: STOP or state done
+  Dance --> Ready: STOP
+  Dance --> Outro: state done
+  Outro --> Ready: 3.6 s have passed
+  Outro --> Hole: START
   Ready --> Begin: link silent 3 s
   Hole --> Begin: link silent 3 s (stream dropped)
   Dance --> Begin: link silent 3 s, after the buffer plays out
+  Outro --> Begin: link silent 3 s
 ```
 
 Liveness (docs/protocol.md, 10ff629): the App sends HELLO after 1 s without any frame, so the Link never goes quiet, even during the 2 s drain after the last PCM. HELLO moves the Board only from Begin to Ready. The App falls back to Begin, with "mất kết nối Board", after 3 s without HELLO_ACK or STATUS.
@@ -135,11 +153,13 @@ Liveness (docs/protocol.md, 10ff629): the App sends HELLO after 1 s without any 
 | Footer with hint line | Begin, Ready | full-width Mocha band, y 286–320, one 15 px line centred: "Mở App, bấm Kết nối" / "Chọn bài, bấm Nạp Spectrumz" | Sand on Mocha |
 | Dam Dam | Dance | 2.7 screen pixels per art pixel, 90 % of zoom 3 (172 × 194), x 34–206, head top y 65, feet y 259: 27 px above the footer, the height the user chose on the kit on 30-12-2026. Rigs still count in zoom-3 pixels and are scaled when drawn, so an art pixel is 2 or 3 pixels wide. Shadow rx 47, ry 5 on y 259 | art tones: `ART_HEAD`, `ART_BODY`; `ART_HEAD_PANIC` and `ART_HEAD_SULK` replace the head only |
 | Ring | Hole | centre (120, 160), radius 48, 6 px wide; arc = min(t / 3 s, buffered / buffer bytes) | Stone track, Holly arc, Snow percent |
-| Footer, beat dots, Flips | Dance | half-width footer (FOOT_W 120) | Mocha, Snow / Holly / Stone, Sand / Ash |
+| Footer, beat dots, Flips | Dance | half-width footer (FOOT_W 120); one dot per Node of the Dance, lit on the Node the cat is at and Holly only on a known Downbeat. An unknown Meter shows the two dots of its two Nodes, never Holly (user, 30-12-2026) | Mocha, Snow / Holly / Stone, Sand / Ash |
+| LED sign | Dance, Outro | hangs on two cables from the top edge: case x 60–179, y 6–34, as wide as the footer box. 56 × 11 LEDs of 1 px at pitch 2: the middle 7 rows show "<Song tag>.SPZ" coming in from the right, one letter per beat, with 8 dark columns between two passes. The 2 rows above and below stay unlit, so the margin round the text is LEDs too, and the whole name fits (user, 30-12-2026). The highest hop, in 4/4, reaches y 45 from 60 BPM up. No tag, no sign | name Snow, ".SPZ" Holly, unlit LEDs Espresso on Ink, case Mocha |
+| Sign light | Dance | from the middle of the sign's bottom (120, 35), behind everything else: rays 30° apart that turn 33/1024 of a turn per beat and dim with distance, about 60 glints that change every beat, and at y 35–44 the floor's glow line turned over. A glare puts the light out and keeps the text; in the Outro the sign hangs dark | Mocha and the Snow fade ramp, glints Snow |
 | Glow line | Dance | x 60–179, y 276–285, exactly as long as the footer box and resting on it; brightest at the centre, 3 steps dimmer at both ends, fading upward | Holly and its fade ramp |
 | Notes | Dance | one per beat, out of the glow near one end, alternating left and right, over the shadow and behind the cat. Each hops during its first beat, leaps outward beside the cat, then slows; it lives 3 beats and starts fading halfway | a beamed pair in Holly on a Downbeat, an eighth note in Snow on other beats, all Snow when the Meter is unknown |
 
-The footer changes width on purpose. Begin and Ready need the full 240 px for a hint line (192 px at most). Dance needs only the beat dots and Flips, and a half-width stage under the cat frames the dance. The jump is never seen: the Hole covers the whole screen between Ready and Dance, and STOP or done goes back through the Ready scene, which redraws everything. Text uses Snow or Sand only. Stone appears as dots and tracks, never as text below 18 px.
+The footer changes width on purpose. Begin and Ready need the full 240 px for a hint line (192 px at most). Dance needs only the beat dots and Flips, and a half-width stage under the cat frames the dance. The jump is never seen: the Hole covers the whole screen between Ready and Dance, STOP goes back to the Ready scene, which redraws everything, and the Outro has a Hole of its own. Text uses Snow or Sand only. Stone appears as dots and tracks, never as text below 18 px.
 
 ## Dance path
 
@@ -195,7 +215,7 @@ Nodes, in pixels at zoom 3. `*` marks the strong beats, one at the head of each 
 
 `p(t) = ½ · [2·P1 + (P2 − P0)·t + (2·P0 − 5·P1 + 4·P2 − P3)·t² + (3·P1 − P0 − 3·P2 + P3)·t³]`
 
-The jump is a second curve on body y alone, `−4 · hop · t · (1 − t)`: a parabola that is 0 on both beats. Everything is integer math with one rounding at the end, so the kit, Renode and the App draw the same frame. The head stays inside the art's slack as before.
+The jump is a second curve on body y alone, `−4 · hop · t · (1 − t)`: a parabola that is 0 on both beats. Everything is integer math with one rounding at the end, so the kit, Renode and the App draw the same frame. The LED sign and its light move by the same beat position and by nothing else: they redraw on a Flip like the cat, and a pause freezes them. The head stays inside the art's slack as before.
 
 ## Button and Tilt
 
@@ -208,16 +228,28 @@ Both act in Dance only; the other Scenes ignore them. The rules live in `Src/cor
 | Tilt (F8) | turn rates below 2°/s are noise; the rest add up to an angle, held within ±30° and leaking back with a time constant of 3 s | the neck moves by 90 % of 72 × tan(angle), 37 px on the LCD at 30°; the feet, shadow and notes stay. The head always keeps 2 px to the edge of the screen |
 | Tilt past 20° | on at 20°, off at 15° | the startled face, `ART_HEAD_PANIC` |
 
-The pause here is the rule of the screen and of the kit demo, which has no Link. How a Board tells the App that it is paused (Board state 4 in STATUS) belongs to the Link protocol and comes with the Virtual Board, in the pull request after this one.
+The pause here is the rule of the screen and of the kit demo, which has no Link. How a Board tells the App that it is paused (Board state 4 in STATUS) belongs to the Link protocol (`docs/protocol.md`); the Virtual Board does it.
 
-The kit has no gravity sensor, so a kit held tilted lets Dam Dam stand up again. The user chose the steering-wheel axis, the startled face, the pause and its 1.2 s limit on 29-12-2026. On 30-12-2026 the user tried a pause that takes a hold of 1 s on the kit and went back to this one, because a press that stops the song at once feels more natural.
+The kit has no gravity sensor, so a kit held tilted lets Dam Dam stand up again, and turning it back then leans the cat the **other** way: the angle that leaked away is missing. After a turn of 30° in 1/3 s, held for a time *t* and turned back as fast, the upright kit shows −28° · (1 − e^(−(t + 0.33 s) / 3 s)):
+
+| Held at 30° for | Lean on the upright kit | |
+|---|---|---|
+| 0 s | −2.9° (−3 px) | gone after 0.6 s |
+| 1 s | −10.1° (−12 px) | gone after 4.3 s |
+| 2 s | −15.2° (−19 px) | gone after 5.6 s |
+| 3 s | −18.8° (−24 px) | gone after 6.2 s |
+| 3.4 s or more | past −20° | the startled face shows |
+
+So in a demo, rock the kit left and right **without holding it tilted**. A gyroscope measures how fast the kit turns, not where it points; only an accelerometer would give the true angle.
+
+The user chose the steering-wheel axis, the startled face, the pause and its 1.2 s limit on 29-12-2026. On 30-12-2026 the user tried a pause that takes a hold of 1 s on the kit and went back to this one, because a press that stops the song at once feels more natural.
 
 ## Hole timing
 
 | Phase | Time | Motion |
 |---|---|---|
 | Spiral in | 0–600 ms after START | the Ready frame at START turns and shrinks towards the centre, twisting harder near the middle; an Ink disc grows to radius 56 |
-| Loading | until max(START + HOLE_MIN_MS, state playing) | Ink disc, ring arc = min(t / HOLE_MIN_MS, buffered / buffer bytes) |
+| Loading | until max(START + HOLE_MIN_MS, state playing) | Ink disc, ring arc = min(t / HOLE_MIN_MS, buffered / buffer bytes); the Song tag in Snow at 2x, 12 px above the disc, when START carries one |
 | Release | 400 ms, ease-out | Dance shows through the hole: the hole's Ink rim, 24 px wide with a 2 px Holly edge, widens from the centre past the corners; outside the rim the finished loading frame stays until the rim passes |
 
 HOLE_MIN_MS = 3000 (user: "chờ nạp tầm 3 giây bắt buộc và đệm thêm nếu cần"). Two rules bind both sides:
