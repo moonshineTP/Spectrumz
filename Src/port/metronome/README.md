@@ -89,6 +89,8 @@ All on one kit, ST-LINK serial `0670FF53…1519`, gyroscope I3G4250D (`0xD3`). L
 | Slowest drawing: the Dance's opening | | 23 ms |
 | Slowest drawing: the Hole's spiral | | 34 ms |
 
+With the Outro and the LED sign, 30-12-2026 17:34 +07, plain demo build of `08d6edf`, one song of each Meter: 0 Flips missed; slowest drawing 13 ms for an open Dance, 27 ms for its opening, 34 ms for the spirals of the Hole and of the Outro.
+
 Earlier runs on the same kit still stand for what has not changed since:
 
 | What | Limit | Measured |

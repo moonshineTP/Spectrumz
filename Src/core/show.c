@@ -485,14 +485,15 @@ static void fall_rig(show_rig_t *rig, uint8_t stall)
 #define SIGN_X SHOW_GLOW_X          /* as wide as the footer box */
 #define SIGN_W SHOW_GLOW_W
 #define SIGN_Y 6                    /* the case hangs on two cables from the top edge */
-#define SIGN_H 21                   /* 2 px of rim, 2 px of black, the 13 px text, 2 and 2 again */
+#define SIGN_H 29                   /* 2 px of rim, 2 px of black, 21 px of LEDs, 2 and 2 again */
 #define SIGN_CABLE_L (SIGN_X + 22)
 #define SIGN_CABLE_R (SIGN_X + SIGN_W - 24)
 #define SIGN_COLS 56                /* LEDs across: over 9 letters, each 5 x 7 in 6 columns */
-#define SIGN_ROWS 7
+#define SIGN_PAD 2                  /* unlit LED rows above and below the text: 4 px each way (user, 30-12-2026) */
+#define SIGN_ROWS (7 + 2 * SIGN_PAD) /* the 7 rows of a letter in the middle */
 #define SIGN_PITCH 2                /* px from one LED to the next; each LED is 1 px: small text (user, 30-12-2026) */
 #define SIGN_LED 1
-#define SIGN_LX (SIGN_X + 4)        /* 2 px of black between the rim and the text, on every side */
+#define SIGN_LX (SIGN_X + 4)        /* 2 px of black between the rim and the LEDs, on every side */
 #define SIGN_LY (SIGN_Y + 4)
 #define SIGN_GAP 8                  /* dark columns between two passes of the text */
 #define SIGN_STEP 6                 /* columns the text moves per beat: one letter */
@@ -508,7 +509,7 @@ static void fall_rig(show_rig_t *rig, uint8_t stall)
 #define GLITTER 60                  /* Snow glints per beat */
 #define GLITTER_NEAR 110            /* farther glints are one step dimmer */
 _Static_assert(SIGN_LX + (SIGN_COLS - 1) * SIGN_PITCH + SIGN_LED <= SIGN_X + SIGN_W - 4, "the LEDs leave 2 px of black on the right");
-_Static_assert(SIGN_LY + (SIGN_ROWS - 1) * SIGN_PITCH + SIGN_LED == SIGN_Y + SIGN_H - 4, "the text leaves 2 px of black below");
+_Static_assert(SIGN_LY + (SIGN_ROWS - 1) * SIGN_PITCH + SIGN_LED == SIGN_Y + SIGN_H - 4, "the LEDs leave 2 px of black below");
 _Static_assert(SIGN_COLS >= 7 * 6 - 1, "seven letters fit on the sign at once");
 
 /* 5 x 7 LED font: one byte per column, bit 0 on top; digits, then A to Z, then '.'. */
@@ -683,9 +684,13 @@ static void sign_case(show_fb_t fb, const char *tag, const beat_pos_t *p, bool l
         const int ch = (int)(at / 6), col = (int)(at % 6);
         const char letter = ch < n ? tag[ch] : ".SPZ"[ch < chars ? ch - n : 0];
         const uint8_t bits = lit && ch < chars && col < 5 ? sign_column(letter, col) : 0;
-        for (int r = 0; r < SIGN_ROWS; ++r)
+        for (int r = 0; r < SIGN_ROWS; ++r) {
+            /* Row r shows the letter's bit r - SIGN_PAD; the SIGN_PAD rows above and below stay unlit. */
+            const int bit = r - SIGN_PAD;
+            const bool on = bit >= 0 && bit < 7 && (bits >> bit & 1u);
             fill_rect(fb, SIGN_LX + c * SIGN_PITCH, SIGN_LY + r * SIGN_PITCH, SIGN_LED, SIGN_LED,
-                      (bits >> r & 1u) ? (ch < n ? THEME_SNOW : THEME_HOLLY) : THEME_ESPRESSO);
+                      on ? (ch < n ? THEME_SNOW : THEME_HOLLY) : THEME_ESPRESSO);
+        }
     }
 }
 

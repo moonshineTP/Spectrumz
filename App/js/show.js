@@ -494,10 +494,11 @@ function drawCat(fb, art, px, head = art.head) {
 /* ---------------------------------------------------------------- the LED sign (user, 30-12-2026) */
 
 const SIGN_X = SHOW_K.GLOW_X, SIGN_W = SHOW_K.GLOW_W;            // as wide as the footer box
-const SIGN_Y = 6, SIGN_H = 21;                                   // on two cables from the top; 2 + 2 px around the text
+const SIGN_Y = 6, SIGN_H = 29;                                   // on two cables from the top; 2 + 2 px around 21 px of LEDs
 const SIGN_CABLE_L = SIGN_X + 22, SIGN_CABLE_R = SIGN_X + SIGN_W - 24;
-const SIGN_COLS = 56, SIGN_ROWS = 7, SIGN_PITCH = 2, SIGN_LED = 1; // 1 px LEDs 2 px apart: small text, over 9 letters
-const SIGN_LX = SIGN_X + 4, SIGN_LY = SIGN_Y + 4;                // 2 px of black between the rim and the text
+const SIGN_PAD = 2, SIGN_ROWS = 7 + 2 * SIGN_PAD;                // unlit LED rows above and below the text (user, 30-12-2026)
+const SIGN_COLS = 56, SIGN_PITCH = 2, SIGN_LED = 1;              // 1 px LEDs 2 px apart: small text, over 9 letters
+const SIGN_LX = SIGN_X + 4, SIGN_LY = SIGN_Y + 4;                // 2 px of black between the rim and the LEDs
 const SIGN_GAP = 8, SIGN_STEP = 6;                               // dark columns between passes; columns per beat
 const LAMP_X = SIGN_X + SIGN_W / 2, LAMP_Y = SIGN_Y + SIGN_H;    // the light comes from the sign's bottom middle
 const RAY_N = 12, RAY_HALF = 896, RAY_TURN = 2112;               // 30 degrees apart; Q16 half width and turn per beat
@@ -659,8 +660,11 @@ function signCase(fb, tag, p, lit) {
     const at = (at0 + c + len - (SIGN_COLS % len)) % len, ch = Math.floor(at / 6), col = at % 6;
     const letter = ch < n ? tag[ch] : '.SPZ'[ch < chars ? ch - n : 0];
     const bits = lit && ch < chars && col < 5 ? signColumn(letter, col) : 0;
-    for (let r = 0; r < SIGN_ROWS; r++)
-      fillRect(fb, SIGN_LX + c * SIGN_PITCH, SIGN_LY + r * SIGN_PITCH, SIGN_LED, SIGN_LED, (bits >> r) & 1 ? (ch < n ? THEME.SNOW : THEME.HOLLY) : THEME.ESPRESSO);
+    for (let r = 0; r < SIGN_ROWS; r++) {
+      // Row r shows the letter's bit r - SIGN_PAD; the SIGN_PAD rows above and below stay unlit
+      const bit = r - SIGN_PAD, on = bit >= 0 && bit < 7 && ((bits >> bit) & 1) === 1;
+      fillRect(fb, SIGN_LX + c * SIGN_PITCH, SIGN_LY + r * SIGN_PITCH, SIGN_LED, SIGN_LED, on ? (ch < n ? THEME.SNOW : THEME.HOLLY) : THEME.ESPRESSO);
+    }
   }
 }
 
