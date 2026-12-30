@@ -615,12 +615,6 @@ function trackStall(st) {
   app.stalled = stallStep(app.stall, still, dt);
 }
 
-/** Updates the 4-Scene stepper in the LCD card. */
-function updateSceneStepper(now) {
-  const key = app.scene.step(now);
-  for (const li of $('sceneSteps').children) li.classList.toggle('on', li.dataset.s === key);
-}
-
 /**
  * Per animation frame: stats, the waveform cursors, and the LCD copy.
  * @param {number} now rAF timestamp, ms
@@ -659,7 +653,8 @@ function frame(now) {
   const input = { lean: tilt?.lean ?? 0, panic: !!tilt?.panic, stall: app.stalled };
   app.lcd.draw(app.scene, now, { p, meter, arcQ16, input, tag: app.map?.tag });
   app.panel?.setLive({ sounding: live && !paused });
-  updateSceneStepper(now);
+  const stepKey = app.scene.step(now);
+  for (const li of $('sceneSteps').children) li.classList.toggle('on', li.dataset.s === stepKey);
   drawWave(pos, app.play && session ? session.sent / 2 : 0);
   // Stats from the last STATUS
   if (!st || !session) return;
@@ -726,15 +721,6 @@ function showCheck(text, song, source = '') {
   $('checkOut').replaceChildren(badge, txt);
 }
 
-/**
- * Scores the current Beat map against the reference file the user picked.
- * @param {File} file reference
- */
-async function checkBeats(file) {
-  const s = app.song;
-  showCheck(await file.text(), s);
-}
-
 /* ------------------------------------------------------------ wiring */
 
 /** Hooks every control, loads the art, and starts the frame loop. */
@@ -777,7 +763,12 @@ function init() {
   document.querySelectorAll('.seg .cut').forEach((b) => b.addEventListener('click', () => disconnect()));
   $('playBtn').addEventListener('click', play);
   $('stopBtn').addEventListener('click', stop);
-  $('refFile').addEventListener('change', (e) => e.target.files[0] && checkBeats(e.target.files[0]));
+  $('refFile').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const song = app.song;
+    showCheck(await file.text(), song);
+  });
   // Cable events for ports this page was granted
   if (SerialTransport.supported()) {
     navigator.serial.addEventListener('disconnect', (e) => { if (e.target === app.session?.port) lostLink('Board đã rút cáp: Link mất.'); });
