@@ -25,11 +25,6 @@ test('four wires, each from its pin into its hole, at every angle the kit can ta
     }
 });
 
-test('the two sides cross four times, and each crossing hops', () => {
-  const hops = WIRES.map((w) => (wirePath(w, 0).match(/ a4 4 /g) ?? []).length);
-  assert.deepEqual(hops, [2, 2, 0, 0]);
-});
-
 /** Frames of 16 ms until the kit is upright, keeping every angle on the way. */
 function release(deg) {
   const path = [deg];

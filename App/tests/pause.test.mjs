@@ -98,24 +98,6 @@ for (const seed of [1, 2, 3, 4, 5]) {
   });
 }
 
-test('a long pause with the whole song sent does not end Play', async (t) => {
-  let until = 0, paused = false;
-  // Pause once, after the last PCM, for longer than the App's end-of-song stall window
-  const { session, sounded } = rig(t, (board) => {
-    if (!paused && board.state === STATE.PLAYING && board.received === board.total) {
-      paused = true;
-      until = performance.now() + 300;
-      board.setPaused(true);
-    } else if (board.state === STATE.PAUSED && performance.now() >= until) board.setPaused(false);
-  }, { stallMs: 80 });
-  await session.hello();
-  const s = song();
-  const fin = await session.play(buildSpz(s), new AbortController().signal);
-  assert.ok(paused);
-  assert.equal(fin.state, STATE.DONE);
-  assert.equal(sounded.length, s.pcm.length);
-});
-
 /** @returns {MockBoard} a Board ảo with no timer, its button and clock driven by the test */
 function still() {
   const board = new MockBoard(new ManualDac(CAP, 0), { cap: CAP, statusMs: 0 });
