@@ -229,7 +229,6 @@ function showMeter() {
   const dur = s.pcm.length / s.sampleRate;
   const bytes = 24 + 4 * s.marks.length + 2 * s.pcm.length; // header, marks, PCM
   $('facts').textContent = `${clock(dur)} · ${s.tempo.toFixed(1)} BPM · ${num(s.marks.length - 1)} Beat mark · ${size(bytes)}`;
-  // Downbeat shifting only means something with a known Meter
   $('dbVal').textContent = s.meter ? `${s.firstDownbeat + 1}/${s.meter}` : '–';
   const auto = s.auto.meter ? `ước lượng: ${METER_LABEL[s.auto.meter] ?? s.auto.meter}, Downbeat ${s.auto.firstDownbeat + 1}` : 'ước lượng: không rõ Meter';
   // 6/8 and 12/8 are counted the way they are danced: fast 6/8 in two, 12/8 in four
@@ -459,17 +458,23 @@ function showBoardInfo(info) {
 }
 
 /**
- * Lets go of the Link in the page state: drops the references, stops Play and clears its view.
+ * Drops the page's references to the Link and stops Play.
+ * @returns {LinkSession | null} the session that was live, if any
  */
-function dropLink() {
+function detachLink() {
+  const s = app.session;
   app.session = null;
   app.serialPort = null;
   app.board = null;
   app.play?.abort();
+  return s;
+}
+
+/** Clears the Link's view: kit panel, board facts and Play stats. */
+function clearLinkView() {
   showLink(null);
   $('boardInfo').hidden = true;
   resetStats();
-  updatePlayButtons();
 }
 
 /**
@@ -477,15 +482,16 @@ function dropLink() {
  * @param {boolean} [quiet] leave the status line alone
  */
 async function disconnect(quiet = false) {
-  const s = app.session;
-  dropLink();
+  const s = detachLink();
   if (s) {
     // Leave the Board idle before letting go of the cable
     try { await s.stop(); } catch { /* already gone */ }
     await s.close();
     log('Đã ngắt Link.');
   }
+  clearLinkView();
   if (!quiet) say('linkMsg', 'Đã ngắt Link.');
+  updatePlayButtons();
 }
 
 /**
@@ -493,12 +499,13 @@ async function disconnect(quiet = false) {
  * @param {string} why message for the user
  */
 function lostLink(why) {
-  const s = app.session;
-  dropLink();
+  const s = detachLink();
   // Release the port too, or the next Connect finds it still open
   s?.close().catch(() => {});
+  clearLinkView();
   say('linkMsg', why, 'err');
   log(why, 'err');
+  updatePlayButtons();
 }
 
 /* ------------------------------------------------------------ Play */
