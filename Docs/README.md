@@ -37,6 +37,7 @@ flowchart TB
 | [[course-map]] | Maps each subsystem to IT4210 lecture slides (chapters 3–6) | Current |
 | [[protocol]] | Wire framing (`0xA5`, CRC-16), `SPZ1` file layout, Credit, liveness | Current: Board states `0..4`, `4` = paused |
 | [[scenes]] | 5 Scenes, 8-colour Theme, Meters 2–7 Nodes & Bézier curve, F7/F8 input rules | Current |
+| [[acceptance]] | Measured numbers for `N1`–`N6`, `F7` and `F8`, with time, commit and evidence | Open: being measured (PR #10) |
 | [[use-case/README\|Use Cases Overview]] | 4-Use-Case DAG, ownership, budgets, acceptance codes (`N1`–`N6`, `F7`–`F8`) | Current (30-12-2026) |
 
 ## Architecture Decision Records
