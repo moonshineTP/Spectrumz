@@ -14,6 +14,8 @@ This folder is the firmware as the course builds it (ch.3 p36–45): `board.ioc`
 2. Choose **Project > Build Project**. The console ends with `0 errors, 0 warnings`.
 3. Plug in the kit's ST-LINK cable, then choose **Run > Run Configurations > STM32 C/C++ Application > board Debug > Run**.
 
+To set up a second computer from nothing, in Vietnamese and step by step, see [CAI-DAT.md](CAI-DAT.md).
+
 `Src/port/metronome/build.py --live` compiles the same sources from the command line with CubeIDE's compiler.
 
 The kit then waits in Begin for the App. To run it without one, add `STAGE_DEMO` under **Project > Properties > C/C++ Build > Settings > MCU GCC Compiler > Preprocessor**: a script then plays the App's part ([demo](../metronome/README.md)).

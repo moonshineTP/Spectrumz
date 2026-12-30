@@ -14,6 +14,7 @@ Trang này dành cho Minh. Làm từ trên xuống, **bước nào chưa đạt 
 | 2. Phát 10 phút | Như trên | 15 phút | Số liệu N2 |
 | 3. Cắm ampli, kiểm tụ | PAM8403 có chân kim, 4 dây cái-cái, đồng hồ đo điện | 15 phút | Biết nối loa có an toàn không |
 | 4. Nối loa | Loa 4 đến 8 Ω, từ 0.5 W | 10 phút | Có tiếng |
+| [Máy dự phòng](../port/board/CAI-DAT.md) | Máy của Minh, mạng để tải CubeIDE và CubeMX | Cài ngay tối 30-12 | Máy Minh tự nạp được kit và chạy được App |
 
 Không cần breadboard hay điện trở. Bo ampli chỉ có lỗ tròn thì phải hàn chân kim trước, vì dây xỏ qua lỗ sẽ chập chờn.
 
@@ -23,7 +24,7 @@ Trong kit đã có sẵn firmware mới nhất. **Không cần nạp lại.**
 
 1. Cắm cáp vào cổng USB ở phía ST-LINK (CN1). Màn hình hiện mèo ngủ.
 2. Mở <https://moonshinetp.github.io/Spectrumz/App/> bằng Chrome trên máy tính.
-3. Thả một file nhạc vào ô **1 Convert**. Nên bắt đầu bằng [metro-4-4-120bpm.mp3](https://github.com/moonshineTP/Spectrumz/blob/main/Samples/L1-metronome/mp3/metro-4-4-120bpm.mp3).
+3. Ở ô **1 Convert**, bấm bài có sẵn **4/4 · Hào Hứng**. Với file tự thả vào, App chưa đoán được loại nhịp, nên phải tự chọn ở ô **Meter** trước khi phát.
 4. Bấm **Kết nối Board**, chọn cổng ST-LINK. Mèo trên kit thức dậy.
 5. Bấm **▶ Phát**. Kit nạp khoảng 3 giây rồi mèo nhảy.
 6. Bấm nút xanh **USER**: mèo dừng. Bấm lần nữa: nhảy tiếp đúng chỗ cũ. Nghiêng kit sang hai bên: mèo nghiêng theo.
@@ -106,6 +107,7 @@ Chép bảng này vào bình luận của PR #8. Bước nào chưa làm thì gh
 | Phát 10 phút: Khung lỗi CRC | Ghi số | |
 | Điện áp `lout +` tới `lout −`, hoặc `kit.py wiring` | Dưới 0.1 V, hoặc PASS | |
 | Có tiếng, khớp nhịp | Có | |
+| Máy Minh dựng, nạp được kit và chạy được App | Được | |
 | Dòng chân 5V khi to nhất | Dưới 100 mA | |
 
 ## Phần Minh cần giải thích được
