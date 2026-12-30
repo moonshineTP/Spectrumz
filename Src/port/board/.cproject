@@ -55,7 +55,6 @@
 									<listOptionValue builtIn="false" value="../Drivers/BSP/STM32F429I-Discovery"/>
 									<listOptionValue builtIn="false" value="../Drivers/BSP/Components/ili9341"/>
 									<listOptionValue builtIn="false" value="../Utilities/Fonts"/>
-									<listOptionValue builtIn="false" value="../../metronome"/>
 									<listOptionValue builtIn="false" value="../../../core"/>
 									<listOptionValue builtIn="false" value="../../.."/>
 								</option>
@@ -88,7 +87,6 @@
 						<entry excluding="CMSIS/Device/ST/STM32F4xx/Source" flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="Drivers"/>
 						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="Middlewares"/>
 						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="spectrumz-core"/>
-						<entry excluding="test_demo.c|build" flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="spectrumz-uc1"/>
 					</sourceEntries>
 				</configuration>
 			</storageModule>
@@ -144,7 +142,6 @@
 									<listOptionValue builtIn="false" value="../Drivers/BSP/STM32F429I-Discovery"/>
 									<listOptionValue builtIn="false" value="../Drivers/BSP/Components/ili9341"/>
 									<listOptionValue builtIn="false" value="../Utilities/Fonts"/>
-									<listOptionValue builtIn="false" value="../../metronome"/>
 									<listOptionValue builtIn="false" value="../../../core"/>
 									<listOptionValue builtIn="false" value="../../.."/>
 								</option>
@@ -177,7 +174,6 @@
 						<entry excluding="CMSIS/Device/ST/STM32F4xx/Source" flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="Drivers"/>
 						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="Middlewares"/>
 						<entry flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="spectrumz-core"/>
-						<entry excluding="test_demo.c|build" flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name="spectrumz-uc1"/>
 					</sourceEntries>
 				</configuration>
 			</storageModule>

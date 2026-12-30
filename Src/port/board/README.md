@@ -10,7 +10,7 @@ This folder is the firmware as the course builds it (ch.3 p36–45): `board.ioc`
 
 ## Build and flash
 
-1. In STM32CubeIDE 2.2, choose **File > Import > General > Existing Projects into Workspace** and select `Src/port/board`. Leave **Copy projects into workspace** off: `spectrumz-core` and `spectrumz-uc1` are linked folders that point at `Src/core` and `Src/port/metronome`.
+1. In STM32CubeIDE 2.2, choose **File > Import > General > Existing Projects into Workspace** and select `Src/port/board`. Leave **Copy projects into workspace** off: the only linked folder is `spectrumz-core`, which points at `Src/core`.
 2. Choose **Project > Build Project**. The console ends with `0 errors, 0 warnings`.
 3. Plug in the kit's ST-LINK cable, then choose **Run > Run Configurations > STM32 C/C++ Application > board Debug > Run**.
 
@@ -18,7 +18,7 @@ To set up a second computer from nothing, in Vietnamese and step by step, see [C
 
 `Src/port/metronome/build.py --live` compiles the same sources from the command line with CubeIDE's compiler.
 
-The kit then waits in Begin for the App. To run it without one, add `STAGE_DEMO` under **Project > Properties > C/C++ Build > Settings > MCU GCC Compiler > Preprocessor**: a script then plays the App's part ([demo](../metronome/README.md)).
+The kit then waits in Begin for the App. To run it without one, `Src/port/metronome/build.py` builds the demo, whose script plays the App's part ([demo](../metronome/README.md)).
 
 ## Link and sound
 
@@ -36,10 +36,14 @@ flowchart LR
 | File | Holds |
 |---|---|
 | `Src/core/board.{h,c}` | the Board's half of [the protocol](../../../Docs/protocol.md), in plain C, so the PC tests run it too |
+| `Src/core/scene_machine.{h,c}` | which Scene follows which event, shared by the Board and the PC tests |
 | `Core/Src/link_uart.c` | USART1 with DMA both ways |
 | `Core/Src/audio_out.c` | the DAC, paced by TIM7; `audio_out_volume` sets the level |
 | `Core/Src/board_port.c` | joins the three, and reports to the App |
 | `Core/Src/freertos.c` | the three tasks and the queue, created by CubeMX |
+| `Core/Src/screen.c`, `screen_stats.c` | the screen task and the SWD counters |
+| `Core/Src/panel.c` | RGB565 buffers in SDRAM and LTDC layer 0 |
+| `Core/Src/scene_draw.c`, `stage_live.c`, `io.c` | L8 Scenes, the stage from the Link, the USER button and gyroscope |
 
 - **Interrupts** carry what cannot wait: the DAC's DMA on level 11, the Link on 12. Neither calls the kernel, so no task can delay them for longer than one of its short critical sections.
 - **Line errors do not stop reception.** By default the HAL aborts the DMA on a single noisy bit and loses all it held. We turn that interrupt off, so only the frame that was hit is dropped, by its CRC.
@@ -86,7 +90,7 @@ The last row has **Do Not Generate Function Call** ticked (Project Manager > Adv
 
 ## Change the settings
 
-Edit `board.ioc`, save, then press **GENERATE CODE**. CubeMX rewrites `Core/` and keeps only what stands between `USER CODE BEGIN` and `USER CODE END`, so our lines in `main.c`, `freertos.c` and `stm32f4xx_it.c` live there. Files that CubeMX does not know, such as `link_uart.c`, stay as they are.
+Edit `board.ioc`, save, then press **GENERATE CODE**. CubeMX rewrites `Core/` and keeps only what stands between `USER CODE BEGIN` and `USER CODE END`, so our lines in `main.c`, `freertos.c` and `stm32f4xx_it.c` live there. Files that CubeMX does not know, such as `link_uart.c`, `audio_out.c`, `board_port.c`, `screen.c`, `screen_stats.c`, `panel.c`, `scene_draw.c`, `stage_live.c` and `io.c`, stay as they are. The portable core in `Src/core` is reached through the `spectrumz-core` linked folder and is not generated.
 
 - Save open work first: one generation took 4 to 5 minutes on our machine, most of it in the CubeIDE project update.
 - Keep FMC's **Write recovery time** at 3 or more. With 2, CubeMX calls the FMC not ready and stops.
@@ -96,6 +100,7 @@ Edit `board.ioc`, save, then press **GENERATE CODE**. CubeMX rewrites `Core/` an
 
 - Clean build in CubeIDE 2.2.0: 0 errors, 0 warnings.
 - Renode, scenarios K1 to K8 of `Sim/tools/run_uc1.py`: all pass, no Flip missed. The gyroscope is read 100.0 times a second.
+- After moving the screen and input modules into `Core/` (no behaviour change): clean CubeIDE build, 0 errors, 0 warnings; the project no longer links `Src/port/metronome`, and `git grep -l cmsis_os2 -- Src/port` lists `Core/Src/panel.c` alone.
 - Memory, in Renode after 18 s with tilts and presses: the table above; the main stack, which only interrupts use once the kernel runs, reached 328 B of 3.2 KB.
 
 Not yet on the kit: this build has run in Renode only, which has no model of the DAC. The sound and the Link need the kit.

@@ -39,7 +39,7 @@ git -C C:\Spectrumz sparse-checkout set Src App
 ## 3. Dựng và nạp
 
 1. Mở CubeIDE, chọn workspace `C:\Spectrumz-ws`, tức là nằm ngoài thư mục code.
-2. **File > Import > General > Existing Projects into Workspace**, chọn `C:\Spectrumz\Src\port\board`. **Không** tích **Copy projects into workspace**, vì project trỏ sang `Src/core` và `Src/port/metronome` bằng đường dẫn tương đối.
+2. **File > Import > General > Existing Projects into Workspace**, chọn `C:\Spectrumz\Src\port\board`. **Không** tích **Copy projects into workspace**, vì project chỉ trỏ sang `Src/core` bằng đường dẫn tương đối; mã firmware khác đã nằm sẵn trong `Core/Src` và `Core/Inc`.
 3. **Project > Build Project**. Đúng khi dòng cuối là `0 errors, 0 warnings`.
 4. Cắm kit vào cổng ST-LINK (CN1), đóng tab App nếu đang mở.
 5. **Run > Run Configurations > STM32 C/C++ Application > board Debug > Run**. Từ lần sau chỉ cần nút **Run**.

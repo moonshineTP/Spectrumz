@@ -35,10 +35,5 @@
 			<type>2</type>
 			<locationURI>PARENT-2-PROJECT_LOC/core</locationURI>
 		</link>
-		<link>
-			<name>spectrumz-uc1</name>
-			<type>2</type>
-			<locationURI>PARENT-1-PROJECT_LOC/metronome</locationURI>
-		</link>
 	</linkedResources>
 </projectDescription>

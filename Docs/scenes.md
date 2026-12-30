@@ -36,7 +36,7 @@ Pressing **Phát** at any moment of this starts the next song's Hole at once, an
 
 ## Renders
 
-Seven frames of the UC1 demo (`Src/port/metronome/`), dumped from the Board's SDRAM in Renode (240 × 320, shown at 2×).
+Seven frames of the UC1 firmware (`Src/port/board/Core/Src/scene_draw.c`), dumped from the Board's SDRAM in Renode (240 × 320, shown at 2×).
 
 | Begin, first z | Begin, z merging | Ready | Hole, spiral |
 |---|---|---|---|

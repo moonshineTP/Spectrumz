@@ -34,7 +34,8 @@ OPTIONS = {"measure": "DEMO_MEASURE", "hold_dance": "DEMO_HOLD_DANCE", "stub_gyr
 CPU = ["-mcpu=cortex-m4", "-mthumb", "-mfpu=fpv4-sp-d16", "-mfloat-abi=hard"]
 WARN = ["-Wall", "-Wextra"]
 BOARD = HERE.parent / "board"  # the CubeMX project
-EDITED = {"main.c", "freertos.c", "stm32f4xx_it.c", "link_uart.c", "audio_out.c", "board_port.c"}  # files in Core/Src with code of ours
+EDITED = {"main.c", "freertos.c", "stm32f4xx_it.c", "link_uart.c", "audio_out.c", "board_port.c",
+          "screen.c", "screen_stats.c", "panel.c", "stage_live.c", "scene_draw.c", "io.c"}  # files in Core/Src with code of ours
 
 
 def run(cmd: list) -> subprocess.CompletedProcess:
@@ -50,7 +51,7 @@ def test() -> int:
                           ("hold", ["-DDEMO_MEASURE", "-DDEMO_HOLD_DANCE"])):
         # Relative paths: MinGW's linker cannot write to an absolute path with non-ASCII letters.
         r = run([os.environ.get("CC", "gcc"), "-std=c11", "-O1", *WARN, "-Werror", *define,
-                 "-I../../core", "-I.", "test_demo.c", "demo.c", "scene_machine.c",
+                 "-I../../core", "-I.", "test_demo.c", "demo.c", "../../core/scene_machine.c",
                  "../../core/beat.c", "../../core/input.c", "-o", "build/test_demo.exe"])
         if r.returncode:
             print(r.stderr)
@@ -79,9 +80,9 @@ def firmware(ide: Path, options: list, live: bool) -> int:
 
     core = sorted((BOARD / "Core/Src").glob("*.c"))
     ours = [f for f in core if f.name in EDITED]
-    ours += [HERE / f for f in ("screen.c", "screen_stats.c", "panel.c", "stage_live.c", "stage_demo.c", "demo.c", "scene_machine.c",
-                              "scene_draw.c", "io.c")]
-    ours += [SRC / "core" / f for f in ("beat.c", "show.c", "scene.c", "input.c", "link.c", "board.c")]
+    ours += [HERE / f for f in ("stage_demo.c", "demo.c")]
+    ours += [SRC / "core" / f for f in ("beat.c", "show.c", "scene.c", "input.c", "link.c", "board.c",
+                                       "scene_machine.c")]
     theirs = [f for f in core if f.name not in EDITED]
     theirs += [BOARD / "Core/Startup/startup_stm32f429zitx.s", *sorted((hal / "Src").glob("*.c")),
                *sorted(bsp.rglob("*.c")), *sorted(rtos.rglob("*.c"))]

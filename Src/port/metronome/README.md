@@ -56,7 +56,7 @@ Let the kit rest for one second after start-up: that second gives the gyroscope 
 
 ## Build and flash
 
-In STM32CubeIDE, import [`Src/port/board`](../board/README.md): `main()`, the clock and the interrupts come from its CubeMX project, and this folder is linked into it. From the command line, `build.py` compiles the same sources with CubeIDE's compiler; give CubeIDE's folder, or set `CUBEIDE_DIR`:
+In STM32CubeIDE, import [`Src/port/board`](../board/README.md): `main()`, the clock, the tasks and the production screen and input modules come from its CubeMX project (`Core/`). This folder holds the script, its PC test and `build.py`; `build.py` compiles the demo with the production modules from `Core/` and `Src/core/`. Give CubeIDE's folder, or set `CUBEIDE_DIR`:
 
 ```
 python Src/port/metronome/build.py --ide <STM32CubeIDE folder>
@@ -118,14 +118,9 @@ The words are, in order: `magic`; for each song `bpm, dances, ms, flips, missed,
 
 | File | Holds |
 |---|---|
-| `scene_machine.{h,c}` | which Scene follows which event ([Docs/scenes.md](../../../Docs/scenes.md)) |
 | `demo.{h,c}` | the script, the metronome and its pause |
-| `io.{h,c}` | USER button, gyroscope, green LED |
-| `scene_draw.{h,c}` | the L8 drawing of the five Scenes |
-| `stage.h` | what the screen has to show now, whoever decides it |
-| `stage_demo.c`, `stage_live.c` | the two that decide: this script, or the App over the Link |
-| `panel.{h,c}` | the LCD as one call: show this frame |
-| `screen.{h,c}` | one turn of the screen task: ask the stage, draw, show |
-| `screen_stats.{h,c}` | the numbers read over SWD: Flips a second, drawing times, input delays |
-| `gen_text.py`, `text_vi.h` | the Vietnamese lines as bitmaps, since BSP fonts are ASCII only |
+| `stage_demo.c` | the stage as the script directs it, for a kit without an App |
 | `test_demo.c` | the PC test |
+| `gen_text.py` | bakes `../board/Core/Inc/text_vi.h` |
+| `../board/Core/{Src,Inc}/` | production `io`, `scene_draw`, `stage*`, `panel`, `screen*`, `text_vi.h` |
+| `../../../core/scene_machine.{h,c}` | which Scene follows which event ([Docs/scenes.md](../../../Docs/scenes.md)) |
