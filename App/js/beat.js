@@ -45,10 +45,7 @@ function findBeat(marks, n, hint) {
   }
   // Seek: binary search with invariant marks[lo] <= n < marks[hi]
   let lo = 0, hi = marks.length - 1;
-  while (hi - lo > 1) {
-    const mid = lo + ((hi - lo) >> 1);
-    if (marks[mid] <= n) lo = mid; else hi = mid;
-  }
+  while (hi - lo > 1) { const mid = lo + ((hi - lo) >> 1); if (marks[mid] <= n) lo = mid; else hi = mid; }
   return lo;
 }
 
@@ -57,10 +54,7 @@ export class BeatLocator {
   /**
    * @param {BeatMap} map Beat map to search
    */
-  constructor(map) {
-    this.map = map;
-    this.cursor = 0;
-  }
+  constructor(map) { this.map = map; this.cursor = 0; }
 
   /**
    * Locates Play position n (beat_locate).
@@ -72,14 +66,10 @@ export class BeatLocator {
     // No beat spans n outside the Beat map
     if (marks.length < 2 || n < marks[0] || n >= marks[marks.length - 1]) return null;
     // Find the beat and remember it for the next look
-    const i = findBeat(marks, n, this.cursor);
+    const i = findBeat(marks, n, this.cursor), span = marks[i + 1] - marks[i], into = n - marks[i];
     this.cursor = i;
     // Flip rule in integers: k = ceil(f * span / fs), j = floor(into * k / span)
-    const span = marks[i + 1] - marks[i];
-    const into = n - marks[i];
-    const k = Math.floor((FLIP_FLOOR_HZ * span + m.sampleRate - 1) / m.sampleRate);
-    const flip = Math.floor((into * k) / span);
-    const phaseQ16 = Math.floor((into * 65536) / span);
+    const k = Math.floor((FLIP_FLOOR_HZ * span + m.sampleRate - 1) / m.sampleRate), flip = Math.floor((into * k) / span), phaseQ16 = Math.floor((into * 65536) / span);
     // Bar position counts from the first Downbeat; pickups wrap to the bar's end
     const count = i - m.firstDownbeat;
     let barBeat = 0;

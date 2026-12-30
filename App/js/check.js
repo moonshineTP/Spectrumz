@@ -20,8 +20,7 @@ export function parseBeats(text, fs) {
   // Take the first number on each line; annotation files often add a second column
   const nums = text.split(/\r?\n/).map((l) => parseFloat(l.trim().split(/[\s,;]+/)[0])).filter(Number.isFinite);
   // Large integers can only be sample indices
-  const samples = nums.length > 0 && nums.every(Number.isInteger) && Math.max(...nums) > 10000;
-  const times = nums.map((v) => (samples ? v / fs : v)).sort((a, b) => a - b);
+  const samples = nums.length > 0 && nums.every(Number.isInteger) && Math.max(...nums) > 10000, times = nums.map((v) => (samples ? v / fs : v)).sort((a, b) => a - b);
   return { times, unit: samples ? 'mẫu' : 'giây' };
 }
 
@@ -44,8 +43,7 @@ export function fMeasure(est, ref, tol = TOLERANCE_S) {
     else if (d < 0) i++;
     else j++;
   }
-  const precision = hits / est.length, recall = hits / ref.length;
-  const f = hits ? (2 * precision * recall) / (precision + recall) : 0;
+  const precision = hits / est.length, recall = hits / ref.length, f = hits ? (2 * precision * recall) / (precision + recall) : 0;
   return { f, precision, recall, hits, worst };
 }
 
@@ -61,16 +59,12 @@ export function refuseReference(text, marks, fs) {
   // A lone number is not a beat file
   if (times.length < 2) return 'Không đọc được mốc phách nào trong file này. Mỗi dòng cần một con số.';
   // The App's own export holds these marks to the sample, so scoring it proves nothing
-  const own = unit === 'mẫu' && times.length >= marks.length - 1
-    && times.every((t, i) => Math.abs(t * fs - marks[i]) <= 1);
+  const own = unit === 'mẫu' && times.length >= marks.length - 1 && times.every((t, i) => Math.abs(t * fs - marks[i]) <= 1);
   return own ? 'Đây là Beat map do chính App xuất ra, không dùng làm đáp án được. Cần mốc phách do người đánh dấu.' : null;
 }
 
 /** Truth of the level 1 samples: in a repo checkout, else on GitHub (Pages ships App/ only). */
-export const TRUTH_DIRS = [
-  '../Samples/L1-metronome/truth/',
-  'https://raw.githubusercontent.com/moonshineTP/Spectrumz/main/Samples/L1-metronome/truth/',
-];
+export const TRUTH_DIRS = ['../Samples/L1-metronome/truth/', 'https://raw.githubusercontent.com/moonshineTP/Spectrumz/main/Samples/L1-metronome/truth/'];
 
 /**
  * Where the reference of a song may be found, from its file name.

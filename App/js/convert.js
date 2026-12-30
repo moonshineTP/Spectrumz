@@ -20,15 +20,9 @@ const DETECTOR_URL = 'https://cdn.jsdelivr.net/npm/web-audio-beat-detector@8.2.3
  */
 export async function decodeMono(data) {
   // decodeAudioData resamples to its context's rate with Chrome's own resampler
-  const ctx = new OfflineAudioContext(1, 1, SAMPLE_RATE);
-  const buf = await ctx.decodeAudioData(data);
+  const ctx = new OfflineAudioContext(1, 1, SAMPLE_RATE), buf = await ctx.decodeAudioData(data), ch = buf.numberOfChannels, mono = new Float32Array(buf.length);
   // Downmix: the plain average of all channels
-  const ch = buf.numberOfChannels;
-  const mono = new Float32Array(buf.length);
-  for (let c = 0; c < ch; c++) {
-    const d = buf.getChannelData(c);
-    for (let i = 0; i < d.length; i++) mono[i] += d[i] / ch;
-  }
+  for (let c = 0; c < ch; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i++) mono[i] += d[i] / ch; }
   return mono;
 }
 
@@ -40,10 +34,7 @@ export async function decodeMono(data) {
 export function toS16(mono) {
   const out = new Int16Array(mono.length);
   // Scale, round, and clip what overshoots full scale
-  for (let i = 0; i < mono.length; i++) {
-    const v = Math.round(mono[i] * 32767);
-    out[i] = v > 32767 ? 32767 : v < -32768 ? -32768 : v;
-  }
+  for (let i = 0; i < mono.length; i++) { const v = Math.round(mono[i] * 32767); out[i] = v > 32767 ? 32767 : v < -32768 ? -32768 : v; }
   return out;
 }
 
@@ -67,8 +58,7 @@ export function toFloat(pcm) {
  */
 function asBuffer(mono, rate = SAMPLE_RATE) {
   const buf = new AudioBuffer({ length: mono.length, numberOfChannels: 1, sampleRate: rate });
-  buf.copyToChannel(mono, 0);
-  return buf;
+  buf.copyToChannel(mono, 0); return buf;
 }
 
 /**
@@ -84,11 +74,9 @@ export async function detectTempo(mono, guess) {
   // integer, so every later read lands between samples and it finds a single peak. Analyse a
   // 44,100 Hz copy instead (each sample twice; its 240 Hz low-pass removes the images), scaled
   // to full scale because it ignores songs whose filtered peak stays under 0.25.
-  let peak = 0;
-  for (let i = 0; i < mono.length; i++) peak = Math.max(peak, Math.abs(mono[i]));
+  let peak = 0; for (let i = 0; i < mono.length; i++) peak = Math.max(peak, Math.abs(mono[i]));
   if (peak === 0) throw new Error('bài toàn im lặng');
-  const copy = new Float32Array(mono.length * 2);
-  for (let i = 0; i < mono.length; i++) copy[2 * i] = copy[2 * i + 1] = mono[i] / peak;
+  const copy = new Float32Array(mono.length * 2); for (let i = 0; i < mono.length; i++) copy[2 * i] = copy[2 * i + 1] = mono[i] / peak;
   try {
     const r = await guess(asBuffer(copy, 2 * SAMPLE_RATE));
     // Fix the tempo if the library timed bars instead of beats
@@ -114,12 +102,7 @@ export function beatGrid(tempo, offset, total, fs = SAMPLE_RATE) {
   const first = offset * fs - Math.floor((offset * fs) / period) * period;
   const marks = [];
   // Round each mark from its own time, so rounding never adds up along the song
-  for (let i = 0; ; i++) {
-    const m = Math.round(first + i * period);
-    marks.push(m);
-    // The closing mark keeps a full beat's span, so the last beat flips at its true phase
-    if (m >= total) break;
-  }
+  for (let i = 0; ; i++) { const m = Math.round(first + i * period); marks.push(m); if (m >= total) break; }
   return Uint32Array.from(marks);
 }
 
@@ -138,11 +121,9 @@ export async function bassAccents(mono, marks) {
   src.start();
   const bass = (await ctx.startRendering()).getChannelData(0);
   // Mean square in a short window around each mark
-  const pre = Math.round(0.01 * SAMPLE_RATE), post = Math.round(0.06 * SAMPLE_RATE);
-  const out = new Float32Array(marks.length);
+  const pre = Math.round(0.01 * SAMPLE_RATE), post = Math.round(0.06 * SAMPLE_RATE), out = new Float32Array(marks.length);
   marks.forEach((m, i) => {
-    const a = Math.max(0, m - pre), b = Math.min(bass.length, m + post);
-    let e = 0;
+    const a = Math.max(0, m - pre), b = Math.min(bass.length, m + post); let e = 0;
     for (let j = a; j < b; j++) e += bass[j] * bass[j];
     out[i] = b > a ? e / (b - a) : 0;
   });

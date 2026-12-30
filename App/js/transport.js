@@ -27,10 +27,7 @@ export class SerialTransport {
 
   /** @param {SerialPort} port an open port */
   constructor(port) {
-    this.port = port;
-    this.onData = null;
-    this.onClose = null;
-    this.closing = false;
+    this.port = port; this.onData = null; this.onClose = null; this.closing = false;
     this.writer = port.writable.getWriter();
     const { usbVendorId, usbProductId } = port.getInfo();
     this.label = `ST-LINK ${hex4(usbVendorId)}:${hex4(usbProductId)}`;
@@ -48,11 +45,7 @@ export class SerialTransport {
           if (done) break;
           this.onData?.(value);
         }
-      } catch (e) {
-        if (!this.closing) console.warn('serial read:', e);
-      } finally {
-        this.reader.releaseLock();
-      }
+      } catch (e) { if (!this.closing) console.warn('serial read:', e); } finally { this.reader.releaseLock(); }
     }
     this.onClose?.();
   }
@@ -80,12 +73,7 @@ export class MockTransport {
    * @param {number} [bytesPerSec] simulated Link rate; 921,600 baud 8N1 = 92,160 B/s
    */
   constructor(board, bytesPerSec = BAUD / 10) {
-    this.board = board;
-    this.bps = bytesPerSec;
-    this.busyUntil = 0;
-    this.onData = null;
-    this.onClose = null;
-    this.label = 'Board ảo';
+    this.board = board; this.bps = bytesPerSec; this.busyUntil = 0; this.onData = null; this.onClose = null; this.label = 'Board ảo';
     board.onBytes = (b) => this.onData?.(b);
   }
 
@@ -104,10 +92,7 @@ export class MockTransport {
   }
 
   /** Stops the Board ảo. */
-  async close() {
-    this.board.close();
-    this.onClose?.();
-  }
+  async close() { this.board.close(); this.onClose?.(); }
 }
 
 /** @param {number | undefined} v USB id @returns {string} four hex digits */
