@@ -28,13 +28,13 @@ Nhóm Hug, IT4210 Hệ nhúng. Vấn đáp **31-12-2026 14:00 +07, phòng 803-B1
 
 | Ưu tiên / Câu hỏi | Trả lời ngắn, thẳng vào cơ chế |
 |---|---|
-| **1. Board chỉ là cái loa?** | Không: Board gánh mọi tác vụ thời gian thực có hạn chót cứng gồm DAC qua DMA vòng (11.6 ms/nửa đệm), nhận USART1 DMA, tách khung + CRC-16, cấp Credit, luồng FreeRTOS CMSIS-OS2, TouchGFX và tính pha nhịp khóa theo mẫu đã phát (§1.2–1.7). |
+| **1. Board chỉ là cái loa?** | Không: Board gánh mọi tác vụ thời gian thực có hạn chót cứng gồm DAC qua DMA vòng (11.6 ms/nửa đệm), nhận USART1 DMA, tách khung + CRC-16, cấp Credit, vẽ hoạt hình qua LTDC và tính pha nhịp khóa theo mẫu đã phát (§1.2–1.7). Không cần RTOS: việc gấp nằm ở ngắt có mức ưu tiên, vòng lặp chính chỉ vẽ. |
 | **2. Board đã phát tiếng & chạy TouchGFX chưa? Dự phòng?** | Chưa ghép xong: mới có demo UC1 (HAL/BSP: bốn Scene, Dance, nút, Gyro trên Board thật); USART1 DMA đã chạy hai chiều trên kit, DAC TIM7 DMA đang ghép; TouchGFX là bước sau. Dự phòng demo: Board ảo trên App (chạy chung giao thức) và bản xem trước SDL2. |
 | **3. UART không có flow control, sao đệm không tràn?** | Board gửi Credit `K = min(2(r + C), 2T)` trong STATUS mỗi 20 ms; App chỉ gửi khi `s + len ≤ K`, suy ra `w − r ≤ C` nên đệm 64 KB không bao giờ tràn dù STATUS mất (§1.4). |
 | **4. Đồng hồ máy tính lệch Board thì sao?** | Đồng hồ DAC của Board quyết định `r` (mẫu rời Playout buffer), kéo tốc độ gửi của App qua Credit; lệch thạch anh không dồn vào đệm, còn pha nhịp đếm chính xác theo `n = r − 2H + d` lấy từ `NDTR` (§1.4–1.5). |
 | **5. Sao không bám nhịp trên chip?** | Xử lý DSP âm thanh trên MCU tốn công hơn trọng tâm phần nhúng; tính ngoại tuyến trên App nhìn nhịp từ hai phía nên đúng ngay ô nhịp đầu và giúp Board chỉ cần số nguyên. |
-| **6. Sao 22.05 kHz mono, 921,600 baud, 64 KB CCM?** | Stereo 44.1 kHz cần 176.4 KB/s vượt quá 92.16 KB/s của VCP; 22.05 kHz mono cần 44.1 KB/s nên còn dư 2.08× cho khung và tab khựng. Đệm 64 KB là lũy thừa của 2 (index bằng phép AND), đặt trọn vào CCM 64 KB (chỉ CPU truy cập) để dành 192 KB SRAM cho DMA/FreeRTOS. |
-| **7. Sao dùng TouchGFX và chỉ 6 Flip/s?** | Chương 6 học phần dạy TouchGFX; vì widget `Image` chỉ dời nguyên khối nên `show_place` dời cả đầu và thân nửa độ nghiêng (cổ chồng 14 hàng không hở). Sàn `f = 6` Hz cho 6–9 Flip/s, `j = 0` trùng đầu nhịp, đủ mượt cho pixel art. |
+| **6. Sao 22.05 kHz mono, 921,600 baud, 64 KB CCM?** | Stereo 44.1 kHz cần 176.4 KB/s vượt quá 92.16 KB/s của VCP; 22.05 kHz mono cần 44.1 KB/s nên còn dư 2.08× cho khung và tab khựng. Đệm 64 KB là lũy thừa của 2 (index bằng phép AND), đặt trọn vào CCM 64 KB (chỉ CPU truy cập) để dành 192 KB SRAM cho đệm DMA và ngăn xếp. |
+| **7. Sao chưa dùng TouchGFX, sao chỉ 6 Flip/s?** | TouchGFX (chương 6) là bước sau; hiện nhóm tự vẽ rồi đưa lên LTDC. Ảnh chỉ dời nguyên khối nên `show_place` dời cả đầu và thân nửa độ nghiêng (cổ chồng 14 hàng không hở). Sàn `f = 6` Hz cho 6–9 Flip/s, `j = 0` trùng đầu nhịp, đủ mượt cho pixel art. |
 | **8. Rơi byte hoặc rút cáp giữa chừng?** | CRC-16 sai thì bỏ khung và dò lại `0xA5`; Board ghi LOG, App dừng sau 1.5 s đứng yên. USB tự sửa lỗi nên mất khung chỉ do UART tràn nhận. App gửi HELLO mỗi 1 s giữ sống; im 3 s thì Board phát nốt đệm rồi về Begin, App báo mất kết nối. |
 | **9. Không có Board / chưa có Meter tự động?** | Board ảo trong App chạy trọn giao thức qua `encodeFrame`/`FrameParser` (`stream.test.mjs`). Meter từ 2 tới 7 do người dùng chọn trong App; ước lượng tự động `< 200` Hz đang hoàn thiện, chưa rõ thì nhảy Hào Hứng. |
 
@@ -113,4 +113,4 @@ Trong CubeIDE, **Ctrl+Shift+T** gõ tên hàm để nhảy tới, **F3** vào h�
 
 ## TouchGFX (chương 6)
 
-Bước sau, trên project riêng: **Create New**, board **STM32F429I-DISCO Rev E**; kéo PNG đầu và thân vào **Images**; **F5** mô phỏng, **F4** sinh code; viết `handleTickEvent()`. Đường dẫn không dấu, không khoảng trắng. Mẫu board tải qua mạng ở lần đầu, nên tải trước.
+Bước sau, trên project riêng: **Create New**, board **STM32F429 Discovery Kit** (slide ghi STM32F429I-DISCO Rev E); kéo PNG đầu và thân vào **Images**; **F5** mô phỏng, **F4** sinh code; viết `handleTickEvent()`. Đường dẫn không dấu, không khoảng trắng. Mẫu board tải qua mạng ở lần đầu, nên tải trước.
