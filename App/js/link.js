@@ -219,3 +219,16 @@ export function statusPayload({ state, underruns, playPos, credit, buffered }) {
   v.setUint32(12, buffered, true);
   return p;
 }
+
+/**
+ * Whether the song stands still at this STATUS: the Board paused it, or says it plays while the
+ * Play position has not moved since the last STATUS. Feed the answer to stallStep. A healthy song
+ * may stand still for one STATUS now and then: the Board ảo's DAC reports every 23 ms, STATUS
+ * comes every 20 ms, and stallStep forgives anything shorter than a second.
+ * @param {{state: number, playPos: number}} st the STATUS just received
+ * @param {number} lastPos Play position of the STATUS before it, -1 for none
+ * @returns {boolean} false while nothing has started to sound
+ */
+export function songStill(st, lastPos) {
+  return st.state === STATE.PAUSED || (st.state === STATE.PLAYING && st.playPos === lastPos);
+}

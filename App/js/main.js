@@ -9,7 +9,7 @@
 import { decodeMono, toS16, detectTempo, beatGrid, bassAccents, tempoOfMarks } from './convert.js';
 import { estimateMeter } from './meter.js';
 import { SAMPLE_RATE, buildSpz, parseSpz, toWav, beatsText } from './spz.js';
-import { STATE } from './link.js';
+import { STATE, songStill } from './link.js';
 import { SerialTransport, MockTransport } from './transport.js';
 import { MockBoard, WorkletDac, MOCK_CAP } from './board-mock.js';
 import { LinkSession } from './session.js';
@@ -428,7 +428,7 @@ function showLink(kind) {
   pill.textContent = kind === 'board' ? 'Board cứng' : kind === 'mock' ? 'Board ảo' : 'Chờ kết nối';
   pill.classList.toggle('live', kind !== null);
   $('lcdCap').textContent = kind === 'board'
-    ? 'Đang phản chiếu LCD Board cứng qua Link; nút USER và nghiêng thao tác trực tiếp trên kit.'
+    ? 'Bản sao LCD, vẽ lại theo vị trí phát của Board; độ nghiêng chỉ thấy trên kit.'
     : kind === 'mock'
       ? 'Board ảo chạy đúng giao thức Link & Playout buffer: kéo bo để nghiêng, bấm USER/RESET/USB ngay trên hình.'
       : 'Bản sao LCD 240 × 320, đi qua năm cảnh như Board, cùng phép tính số nguyên với Src/core/scene.c và show.c.';
@@ -613,9 +613,7 @@ function trackStall(st) {
   const now = performance.now();
   const dt = app.stallAt ? Math.round(now - app.stallAt) : 0;
   app.stallAt = now;
-  // Only a song that has started to sound can stand still
-  const sounding = !!app.play && (st.state === STATE.PLAYING || st.state === STATE.PAUSED);
-  const still = sounding && (st.state === STATE.PAUSED || st.playPos === app.stallPos);
+  const still = !!app.play && songStill(st, app.stallPos);
   app.stallPos = st.playPos;
   app.stalled = stallStep(app.stall, still, dt);
 }

@@ -228,7 +228,19 @@ Both act in Dance only; the other Scenes ignore them. The rules live in `Src/cor
 
 The pause here is the rule of the screen and of the kit demo, which has no Link. How a Board tells the App that it is paused (Board state 4 in STATUS) belongs to the Link protocol (`docs/protocol.md`); the Virtual Board does it.
 
-The kit has no gravity sensor, so a kit held tilted lets Dam Dam stand up again. The user chose the steering-wheel axis, the startled face, the pause and its 1.2 s limit on 29-12-2026. On 30-12-2026 the user tried a pause that takes a hold of 1 s on the kit and went back to this one, because a press that stops the song at once feels more natural.
+The kit has no gravity sensor, so a kit held tilted lets Dam Dam stand up again, and turning it back then leans the cat the **other** way: the angle that leaked away is missing. After a turn of 30° in 1/3 s, held for a time *t* and turned back as fast, the upright kit shows −28° · (1 − e^(−(t + 0.33 s) / 3 s)):
+
+| Held at 30° for | Lean on the upright kit | |
+|---|---|---|
+| 0 s | −2.9° (−3 px) | gone after 0.6 s |
+| 1 s | −10.1° (−12 px) | gone after 4.3 s |
+| 2 s | −15.2° (−19 px) | gone after 5.6 s |
+| 3 s | −18.8° (−24 px) | gone after 6.2 s |
+| 3.4 s or more | past −20° | the startled face shows |
+
+So in a demo, rock the kit left and right **without holding it tilted**. A gyroscope measures how fast the kit turns, not where it points; only an accelerometer would give the true angle.
+
+The user chose the steering-wheel axis, the startled face, the pause and its 1.2 s limit on 29-12-2026. On 30-12-2026 the user tried a pause that takes a hold of 1 s on the kit and went back to this one, because a press that stops the song at once feels more natural.
 
 ## Hole timing
 
