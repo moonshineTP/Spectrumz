@@ -1,12 +1,14 @@
 ---
 title: Course map
-updated: 28-12-2026
+updated: 30-12-2026
 tags: [spectrumz, course, it4210]
 ---
 
 # Course map
 
 Team rule (28-12-2026): every function, library, operation and the project as a whole follow what IT4210 teaches in its lecture slides (`material/`, chapters 1 to 7, NLT 2024). This page ties each part of Spectrumz to the slide that teaches it, so any member can cite the source at the viva.
+
+Status on 30-12-2026: the board firmware being written (`Src/port/board/`, PR #7) uses HAL and BSP with prioritised interrupts and one main loop. The FreeRTOS and TouchGFX rows below are the plan for a later build.
 
 ## Chapters
 
@@ -25,7 +27,7 @@ Team rule (28-12-2026): every function, library, operation and the project as a 
 | Link | USART1, which the kit wires to the ST-LINK debug circuit as a virtual COM port; configured in CubeMX → Connectivity | ch.4 p40–43 |
 | Receiving the stream | UART RX by DMA in circular mode, handled in HAL callbacks | ch.5 p26–28 (same pattern as ADC DMA) |
 | Sound out | DAC fed by DMA in circular mode; the half and full callbacks refill each half from the Playout buffer | ch.5 p6–11 (DAC), p26–28 (DMA) |
-| Sample clock | a basic timer triggers the DAC; TIM6 stays the HAL timebase because FreeRTOS owns SysTick, so the DAC uses TIM7 | ch.3 (TIM), ch.6 p21 |
+| Sample clock | basic timer TIM7 triggers the DAC; SysTick is the HAL timebase, which moves to TIM6 if FreeRTOS takes SysTick | ch.3 (TIM), ch.6 p21 |
 | Tasks | FreeRTOS threads (`osThreadNew`), data handed over with `osMessageQueuePut/Get`, pacing with `osDelay` | ch.6 |
 | Dam Dam on the LCD | TouchGFX project for STM32F429I-DISCO Rev E; the cat's frame changes in `handleTickEvent()`; Beat phase reaches the UI through the Model tick or a FreeRTOS queue | ch.6 p38–54 |
 | USER button (F7) | PA0 as an external interrupt, `EXTI0_IRQHandler`; debounced in `Src/core/input.c` | ch.3 p56–63 |

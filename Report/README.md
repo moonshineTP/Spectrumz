@@ -40,7 +40,7 @@ Hai nửa chia việc theo một luật dễ nhớ: **việc nào phải xong đ
 4. **Pha nhịp và Flip.** Board biết mẫu nào đang ra loa, so với Beat map để biết mình đang ở đâu trong nhịp (từ 0 tới 1), rồi đổi khung hình mèo ít nhất 6 lần mỗi giây, lần đầu đúng đầu nhịp. Mọi phép tính dùng số nguyên, nên Board, bản giả lập trên máy tính và App vẽ ra đúng cùng một khung.
 5. **Một lõi, ba nơi chạy.** Logic nằm trong `Src/core/` bằng C thuần. Board, bản xem trước trên máy tính và bộ test cùng dùng lõi này. App có bản JavaScript sao chép lõi, và một bài test buộc hai bản ra cùng kết quả.
 
-Mỗi thuật ngữ viết hoa ở trên (App, Board, Link, Beat map, Credit, Flip...) có định nghĩa chính thức trong [`CONTEXT.md`](../CONTEXT.md) ở gốc repo. Lý do của từng lựa chọn lớn nằm trong [`docs/adr/`](../docs/adr/).
+Mỗi thuật ngữ viết hoa ở trên (App, Board, Link, Beat map, Credit, Flip...) có định nghĩa chính thức trong [`CONTEXT.md`](../CONTEXT.md) ở gốc repo. Lý do của từng lựa chọn lớn nằm trong [`Docs/adr/`](../Docs/adr/).
 
 ## Muốn xem tận mắt
 
