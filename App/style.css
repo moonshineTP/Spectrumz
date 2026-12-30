@@ -297,12 +297,13 @@ select, input[type="file"] {
 
 /* ------------------------------------------------------------ one screen */
 
-/* One screen, no page scroll, on a laptop or desktop window from 1280 x 640. The page is
-   exactly the viewport: a header row, then three columns, Convert over Kiểm bám nhịp,
+/* One screen, no page scroll. js/fit.js sets :root.fit when the window can hold it, and scales the
+   page down when the window is smaller than 1280 x 640. :where() keeps these rules as weak as they
+   were in a media query. The page is exactly the viewport: a header row, then three columns, Convert over Kiểm bám nhịp,
    Connect over Play, and the LCD. Spare height goes to the waveform and the Link log; the LCD scales with the
    window height, between 1x (320 px) and 2x (640 px). */
-@media (min-width: 1280px) and (min-height: 640px) {
-  body { height: 100dvh; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+:where(:root.fit) {
+  body { zoom: var(--fit); height: var(--page-h); min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
   .top { width: 100%; height: var(--head); flex: none; flex-wrap: nowrap; padding-block: 0; }
   .layout {
     width: 100%;
@@ -348,10 +349,10 @@ select, input[type="file"] {
   #log { flex: 1 1 0; min-height: 40px; max-height: none; }
 
   /* LCD: as tall as the viewport leaves after the header and the card's other rows, and no
-     wider than 100vw - 1000 px, so each step column keeps about 430 px at 1280 px */
+     wider than the page - 1000 px, so each step column keeps about 430 px at 1280 px */
   .screen {
     position: static; display: flex; flex-direction: column; align-items: center; min-height: 0; overflow: hidden;
-    --lcd-h: clamp(320px, min(100dvh - var(--head) - 214px, (100vw - 1000px) * 4 / 3), 640px);
+    --lcd-h: clamp(320px, min(var(--page-h) - var(--head) - 214px, (var(--page-w) - 1000px) * 4 / 3), 640px);
   }
   /* The kit box takes the card's spare height, and the bezel's width at that LCD height sets the
      column's width (the panel's stage has none of its own) */
@@ -362,8 +363,8 @@ select, input[type="file"] {
 
 /* A short window: the wordmark drops to 3x and the header to 60 px; the Convert card's waveform
    may shrink to 32 px and its rows close up, so a loaded song still fits at 1280 x 640 */
-@media (min-width: 1280px) and (min-height: 640px) and (max-height: 719px) {
-  :root { --head: 60px; }
+:root.short { --head: 60px; }
+:where(:root.short) {
   .wordmark { width: 189px; height: 36px; }
   .wave { min-height: 32px; }
   .song-head { margin-top: 8px; }
