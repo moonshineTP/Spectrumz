@@ -84,29 +84,32 @@ test('SONG_WORDS: 128 valid words, all in use', () => {
   }
 });
 
-test('sanitizeTag keeps what the LCD font can draw, at most 4 letters', () => {
-  assert.equal(sanitizeTag('echo!'), 'ECHO');
-  assert.equal(sanitizeTag('abcdef'), 'ABCD');
-  assert.equal(sanitizeTag('a-1_b2'), 'A1B2');
-  assert.equal(sanitizeTag('mưa'), 'MA');
-  assert.equal(sanitizeTag(undefined), '');
-});
-
-test('START carries the Song tag in 4 zero-padded bytes, and stays 20 bytes without one', () => {
-  const start = Uint8Array.from({ length: START_BYTES }, (_, i) => i + 1);
-  // No tag: the very same 20 bytes as before the tag existed
-  assert.deepEqual(startPayload(start), start);
-  assert.deepEqual(startPayload(start, '!!'), start);
-  assert.equal(startTag(start), '');
-  // A tag never touches the first 20 bytes
-  for (const tag of ['OWL', 'JAZZ']) {
-    const p = startPayload(start, tag);
-    assert.equal(p.length, START_BYTES + TAG_MAX);
-    assert.deepEqual(p.subarray(0, START_BYTES), start);
-    assert.equal(startTag(p), tag);
+test('sanitizeTag keeps what the LCD draws, and START carries the tag in 4 zero-padded bytes', () => {
+  {
+    // sanitizeTag keeps what the LCD font can draw, at most 4 letters
+    assert.equal(sanitizeTag('echo!'), 'ECHO');
+    assert.equal(sanitizeTag('abcdef'), 'ABCD');
+    assert.equal(sanitizeTag('a-1_b2'), 'A1B2');
+    assert.equal(sanitizeTag('mưa'), 'MA');
+    assert.equal(sanitizeTag(undefined), '');
   }
-  assert.equal(startPayload(start, 'OWL')[START_BYTES + 3], 0);
-  // A START cut inside the tag has none; line noise in it cannot reach the LCD font
-  assert.equal(startTag(startPayload(start, 'JAZZ').subarray(0, 23)), '');
-  assert.equal(startTag(Uint8Array.from([...start, 0xff, 0x41, 0x00, 0x7f])), 'A');
+  {
+    // START carries the Song tag in 4 zero-padded bytes, and stays 20 bytes without one
+    const start = Uint8Array.from({ length: START_BYTES }, (_, i) => i + 1);
+    // No tag: the very same 20 bytes as before the tag existed
+    assert.deepEqual(startPayload(start), start);
+    assert.deepEqual(startPayload(start, '!!'), start);
+    assert.equal(startTag(start), '');
+    // A tag never touches the first 20 bytes
+    for (const tag of ['OWL', 'JAZZ']) {
+      const p = startPayload(start, tag);
+      assert.equal(p.length, START_BYTES + TAG_MAX);
+      assert.deepEqual(p.subarray(0, START_BYTES), start);
+      assert.equal(startTag(p), tag);
+    }
+    assert.equal(startPayload(start, 'OWL')[START_BYTES + 3], 0);
+    // A START cut inside the tag has none; line noise in it cannot reach the LCD font
+    assert.equal(startTag(startPayload(start, 'JAZZ').subarray(0, 23)), '');
+    assert.equal(startTag(Uint8Array.from([...start, 0xff, 0x41, 0x00, 0x7f])), 'A');
+  }
 });

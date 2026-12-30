@@ -113,7 +113,7 @@ static void test_hello(void)
     check(board_says(LINK_HELLO_ACK) == NULL, "one HELLO_ACK per HELLO");
 }
 
-/** @brief A whole song: 3 s of silence, every sample once and in order, then done. */
+/** @brief A whole song: 3 s of silence, every sample once and in order, then done on time. */
 static void test_song(void)
 {
     enum { TOTAL = 100003 }; /* longer than the buffer, and no whole number of blocks */
@@ -144,13 +144,9 @@ static void test_song(void)
     check(board.state == BOARD_DONE && board_played(&board, 0) == TOTAL, "done at the last sample");
     const uint8_t *p = board_says(LINK_STATUS);
     check(p && p[0] == BOARD_DONE && link_rd_u32(p + 4) == TOTAL && link_rd_u32(p + 12) == 0, "STATUS done");
-}
 
-/** @brief done comes after the last block has sounded, not when it was handed over. */
-static void test_done_time(void)
-{
-    uint32_t sent = 0;
-    int16_t out[BLOCK];
+    /* done comes after the last block has sounded, not when it was handed over. */
+    sent = 0;
     power_up();
     app_starts(BLOCK, 0, 0, NULL);
     app_streams(&sent);
@@ -308,7 +304,7 @@ static void test_silence(void)
     check(heard == BOARD_CAP, "what was buffered has sounded");
 }
 
-/** @brief The App closes in the middle of a frame: the next HELLO is heard 100 ms later. */
+/** @brief Frame loss: cuts and slow frames, and a lost PCM frame still plays. */
 static void test_cut(void)
 {
     static uint8_t frame[LINK_MAX_PAYLOAD + LINK_OVERHEAD], pcm[LINK_MAX_PAYLOAD];
@@ -337,32 +333,31 @@ static void test_cut(void)
             board_poll(&board, now_ms, 0, out);
     }
     check(board.linked && board.link.crc_errors == 0, "a slow frame is not cut");
-}
 
-/** @brief A PCM frame is lost while the song loads: it plays all the same, a frame short. */
-static void test_lost_frame(void)
-{
-    static const uint32_t totals[] = {100000, 20000}; /* longer and shorter than the buffer */
-    static uint8_t bad[LINK_MAX_PAYLOAD + LINK_OVERHEAD], pcm[LINK_MAX_PAYLOAD];
-    int16_t out[BLOCK];
-    for (int k = 0; k < 2; k++) {
-        power_up();
-        app_sends(LINK_HELLO, NULL, 0);
-        app_starts(totals[k], 4, 4, NULL);
-        /* The first frame arrives damaged; the App counts it as sent. */
-        const size_t n = link_encode(bad, LINK_PCM, pcm, sizeof pcm);
-        bad[100] ^= 1;
-        for (size_t i = 0; i < n; i++)
-            if (link_feed(&board.link, bad[i]))
-                board_on_frame(&board, now_ms);
-        for (uint32_t sent = sizeof pcm / 2; sent < totals[k] && sent * 2u < link_credit(&board.link); sent += sizeof pcm / 2)
-            app_sends(LINK_PCM, pcm, sizeof pcm);
-        for (uint32_t s = 0; s < BOARD_HOLD; s += BLOCK)
-            dac_block(out);
-        check(board.state == BOARD_LOADING, "3 s of silence come first");
-        dac_block(out);
-        dac_block(out);
-        check(board.state == BOARD_PLAYING, "a lost frame does not stop the song from starting");
+    {
+        /* A PCM frame lost while the song loads: it plays all the same, a frame short. */
+        static const uint32_t totals[] = {100000, 20000}; /* longer and shorter than the buffer */
+        static uint8_t bad[LINK_MAX_PAYLOAD + LINK_OVERHEAD], lost_pcm[LINK_MAX_PAYLOAD];
+        int16_t dac_out[BLOCK];
+        for (int k = 0; k < 2; k++) {
+            power_up();
+            app_sends(LINK_HELLO, NULL, 0);
+            app_starts(totals[k], 4, 4, NULL);
+            /* The first frame arrives damaged; the App counts it as sent. */
+            const size_t lost = link_encode(bad, LINK_PCM, lost_pcm, sizeof lost_pcm);
+            bad[100] ^= 1;
+            for (size_t i = 0; i < lost; i++)
+                if (link_feed(&board.link, bad[i]))
+                    board_on_frame(&board, now_ms);
+            for (uint32_t sent = sizeof lost_pcm / 2; sent < totals[k] && sent * 2u < link_credit(&board.link); sent += sizeof lost_pcm / 2)
+                app_sends(LINK_PCM, lost_pcm, sizeof lost_pcm);
+            for (uint32_t s = 0; s < BOARD_HOLD; s += BLOCK)
+                dac_block(dac_out);
+            check(board.state == BOARD_LOADING, "3 s of silence come first");
+            dac_block(dac_out);
+            dac_block(dac_out);
+            check(board.state == BOARD_PLAYING, "a lost frame does not stop the song from starting");
+        }
     }
 }
 
@@ -371,14 +366,12 @@ int main(void)
 {
     test_hello();
     test_song();
-    test_done_time();
     test_pause();
     test_underrun();
     test_stop();
     test_bad_input();
     test_silence();
     test_cut();
-    test_lost_frame();
     printf(failures ? "%d failure(s)\n" : "all board tests passed\n", failures);
     return failures;
 }

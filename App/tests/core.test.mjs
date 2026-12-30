@@ -20,7 +20,7 @@ function parseAll(bytes) {
   return { frames: out, parser: p };
 }
 
-test('Link frames: CRC, round trip, noise, false SYNC, size limit', () => {
+test('Link frames and codecs: CRC, noise, false SYNC, size limit, STATUS and HELLO_ACK', () => {
   {
     // CRC-16/CCITT-FALSE check value, same as test_link.c
     assert.equal(crc16(0xffff, new TextEncoder().encode('123456789')), 0x29b1);
@@ -51,34 +51,37 @@ test('Link frames: CRC, round trip, noise, false SYNC, size limit', () => {
     // Payload over 1,024 bytes is refused
     assert.throws(() => encodeFrame(MSG.PCM, new Uint8Array(1025)));
   }
+  {
+    // STATUS and HELLO_ACK codecs round trip
+    const s = { state: 2, underruns: 3, playPos: 123456, credit: 789012, buffered: 4096 };
+    assert.deepEqual(parseStatus(statusPayload(s)), s);
+    const a = parseHelloAck(helloAckPayload({ version: 7, bufferBytes: 65536, sampleRate: 22050 }));
+    assert.deepEqual(a, { ok: true, version: 7, bufferBytes: 65536, sampleRate: 22050 });
+  }
 });
 
-test('STATUS and HELLO_ACK codecs round trip', () => {
-  const s = { state: 2, underruns: 3, playPos: 123456, credit: 789012, buffered: 4096 };
-  assert.deepEqual(parseStatus(statusPayload(s)), s);
-  const a = parseHelloAck(helloAckPayload({ version: 7, bufferBytes: 65536, sampleRate: 22050 }));
-  assert.deepEqual(a, { ok: true, version: 7, bufferBytes: 65536, sampleRate: 22050 });
-});
-
-test('Spectrumz file round trip; START payload is file bytes 4 to 23', () => {
-  const song = { sampleRate: 22050, meter: 3, firstDownbeat: 1, marks: Uint32Array.of(10, 20, 30), pcm: Int16Array.of(-32768, -1, 0, 1, 32767) };
-  const bytes = buildSpz(song);
-  assert.equal(bytes.length, HEADER_BYTES + 12 + 10);
-  assert.deepEqual(parseSpz(bytes), song);
-  const sec = spzSections(bytes);
-  assert.equal(sec.start.length, 20);
-  assert.deepEqual([...sec.start], [...bytes.subarray(4, 24)]);
-  assert.equal(sec.beats.length, 12);
-  assert.equal(sec.pcm.length, 10);
-  assert.throws(() => parseSpz(bytes.subarray(0, bytes.length - 1)));
-});
-
-test('WAV header describes 22,050 Hz mono 16-bit', () => {
-  const w = new DataView(toWav(new Int16Array(100), 22050).buffer);
-  assert.equal(w.getUint32(24, true), 22050);
-  assert.equal(w.getUint16(22, true), 1);
-  assert.equal(w.getUint16(34, true), 16);
-  assert.equal(w.getUint32(40, true), 200);
+test('Spectrumz file and WAV round trip; START payload is file bytes 4 to 23', () => {
+  {
+    // Spectrumz file round trip; START payload is file bytes 4 to 23
+    const song = { sampleRate: 22050, meter: 3, firstDownbeat: 1, marks: Uint32Array.of(10, 20, 30), pcm: Int16Array.of(-32768, -1, 0, 1, 32767) };
+    const bytes = buildSpz(song);
+    assert.equal(bytes.length, HEADER_BYTES + 12 + 10);
+    assert.deepEqual(parseSpz(bytes), song);
+    const sec = spzSections(bytes);
+    assert.equal(sec.start.length, 20);
+    assert.deepEqual([...sec.start], [...bytes.subarray(4, 24)]);
+    assert.equal(sec.beats.length, 12);
+    assert.equal(sec.pcm.length, 10);
+    assert.throws(() => parseSpz(bytes.subarray(0, bytes.length - 1)));
+  }
+  {
+    // WAV header describes 22,050 Hz mono 16-bit
+    const w = new DataView(toWav(new Int16Array(100), 22050).buffer);
+    assert.equal(w.getUint32(24, true), 22050);
+    assert.equal(w.getUint16(22, true), 1);
+    assert.equal(w.getUint16(34, true), 16);
+    assert.equal(w.getUint32(40, true), 200);
+  }
 });
 
 test('ring: Credit, clamp to free space, wraparound', () => {
@@ -122,29 +125,32 @@ function silenceBeforeSound(d, each = () => {}) {
   }
 }
 
-test('When sound starts: a fast fill still waits 3 s (66,150 silent samples) after START', () => {
-  const d = new Dac(256);
-  d.reset(100000);
-  d.ring.write(new Int16Array(256)); // full at once
-  const silent = silenceBeforeSound(d);
-  // The first sounding block is the first one that starts at or after the 3 s mark
-  assert.ok(silent >= HOLD_SAMPLES && silent < HOLD_SAMPLES + 128, `sounded after ${silent} silent samples`);
-  assert.equal(d.ring.rd, 128);
-});
-
-test('When sound starts: a slow fill sounds the moment it is full, after the 3 s', () => {
-  const d = new Dac(1024);
-  d.reset(100000);
-  d.ring.write(new Int16Array(500)); // half full at START
-  // The rest arrives only 10 blocks after the 3 s mark
-  const fullAt = HOLD_SAMPLES + 10 * 128;
-  let clock = 0; // samples played so far
-  const silent = silenceBeforeSound(d, () => {
-    if (clock >= fullAt && d.ring.buffered() < 1024) d.ring.write(new Int16Array(524));
-    clock += 128;
-  });
-  // Not at the 3 s mark (still half full), but in the very block where it becomes full
-  assert.ok(silent >= fullAt && silent < fullAt + 128, `sounded after ${silent} silent samples`);
+test('When sound starts: wait 3 s, then a fast fill waits and a slow fill sounds when full', () => {
+  {
+    // A fast fill still waits 3 s (66,150 silent samples) after START
+    const d = new Dac(256);
+    d.reset(100000);
+    d.ring.write(new Int16Array(256)); // full at once
+    const silent = silenceBeforeSound(d);
+    // The first sounding block is the first one that starts at or after the 3 s mark
+    assert.ok(silent >= HOLD_SAMPLES && silent < HOLD_SAMPLES + 128, `sounded after ${silent} silent samples`);
+    assert.equal(d.ring.rd, 128);
+  }
+  {
+    // A slow fill sounds the moment it is full, after the 3 s
+    const d = new Dac(1024);
+    d.reset(100000);
+    d.ring.write(new Int16Array(500)); // half full at START
+    // The rest arrives only 10 blocks after the 3 s mark
+    const fullAt = HOLD_SAMPLES + 10 * 128;
+    let clock = 0; // samples played so far
+    const silent = silenceBeforeSound(d, () => {
+      if (clock >= fullAt && d.ring.buffered() < 1024) d.ring.write(new Int16Array(524));
+      clock += 128;
+    });
+    // Not at the 3 s mark (still half full), but in the very block where it becomes full
+    assert.ok(silent >= fullAt && silent < fullAt + 128, `sounded after ${silent} silent samples`);
+  }
 });
 
 test('beat grid: closing mark at or past the end, no drift', () => {

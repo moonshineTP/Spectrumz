@@ -111,7 +111,7 @@ test('a PCM frame lost on the Link still ends Play, without done', async (t) => 
   assert.equal(fin.buffered, 0);
 });
 
-test('liveness: HELLOs keep a quiet Link up, and a silent Board is reported lost', async (t) => {
+test('liveness: HELLOs keep the Link, a silent App drops the stream, a silent Board is lost', async (t) => {
   {
     // Liveness: a quiet App sends HELLO and the Board ảo stays in Ready
     const { session, board } = rig(t, 0, FAST);
@@ -142,48 +142,48 @@ test('liveness: HELLOs keep a quiet Link up, and a silent Board is reported lost
     assert.ok(await until(() => lostAt > 0, 1000), 'onLost never fired');
     assert.ok(lostAt - t0 >= FAST.silentMs - 20, `fired after only ${Math.round(lostAt - t0)} ms`);
   }
-});
-
-test('liveness: a silent App sends a loading Board ảo back to Begin, stream dropped', async (t) => {
-  const { session, board } = rig(t, 0, FAST); // the DAC never drains, so the Board stays loading
-  await session.hello();
-  const ac = new AbortController();
-  const run = session.play(buildSpz(song()), ac.signal).catch((e) => e.code ?? e.name);
-  assert.ok(await until(() => board.state === STATE.LOADING && board.received > 0, 1000));
-  silenceApp(session);
-  assert.ok(await until(() => board.scene === 'begin', 1000), 'Board never went to Begin');
-  assert.equal(board.state, STATE.IDLE);
-  assert.equal(board.total, 0);
-  // The App still hears STATUS: an idle Board under its Play ends the Play, no abort needed
-  assert.equal(await run, 'BOARD_RESTART');
-});
-
-test('liveness: a silent App lets a playing Board ảo play out its buffer, then Begin', async (t) => {
-  // One block per tick: a full buffer lasts CAP / 128 = 32 ticks, at least 64 ms, which outlasts
-  // a 40 ms silence window at any timer granularity; HELLOs every 10 ms keep the Link up before
-  const { session, board, dac } = rig(t, 128, { helloEveryMs: 10, silentMs: 40 });
-  await session.hello();
-  const ac = new AbortController();
-  const run = session.play(buildSpz(song()), ac.signal).catch((e) => e.name);
-  assert.ok(await until(() => board.state === STATE.PLAYING, 1000));
-  silenceApp(session);
-  const received = board.received;
-  // Count the ticks the Board spends past the silence window yet still playing what it holds
-  let heldWhileSilent = 0;
-  const tick = board.tick;
-  board.tick = () => {
-    if (performance.now() - board.lastRxAt >= board.silentMs && board.state === STATE.PLAYING && board.received > dac.report.rd) heldWhileSilent++;
-    tick();
-  };
-  // Note the Play position at the moment the Board drops the stream
-  let rdAtDrop = -1;
-  const arm = dac.arm.bind(dac);
-  dac.arm = (total) => { if (total === 0) rdAtDrop = dac.dac.ring.rd; arm(total); };
-  assert.ok(await until(() => board.scene === 'begin', 3000), 'Board never went to Begin');
-  assert.ok(heldWhileSilent > 0, 'the buffer ran dry before the silence window: nothing to play out');
-  assert.equal(rdAtDrop, received, 'Board dropped samples it still held');
-  ac.abort();
-  await run;
+  {
+    // Liveness: a silent App sends a loading Board ảo back to Begin, stream dropped
+    const { session, board } = rig(t, 0, FAST); // the DAC never drains, so the Board stays loading
+    await session.hello();
+    const ac = new AbortController();
+    const run = session.play(buildSpz(song()), ac.signal).catch((e) => e.code ?? e.name);
+    assert.ok(await until(() => board.state === STATE.LOADING && board.received > 0, 1000));
+    silenceApp(session);
+    assert.ok(await until(() => board.scene === 'begin', 1000), 'Board never went to Begin');
+    assert.equal(board.state, STATE.IDLE);
+    assert.equal(board.total, 0);
+    // The App still hears STATUS: an idle Board under its Play ends the Play, no abort needed
+    assert.equal(await run, 'BOARD_RESTART');
+  }
+  {
+    // Liveness: a silent App lets a playing Board ảo play out its buffer, then Begin
+    // One block per tick: a full buffer lasts CAP / 128 = 32 ticks, at least 64 ms, which outlasts
+    // a 40 ms silence window at any timer granularity; HELLOs every 10 ms keep the Link up before
+    const { session, board, dac } = rig(t, 128, { helloEveryMs: 10, silentMs: 40 });
+    await session.hello();
+    const ac = new AbortController();
+    const run = session.play(buildSpz(song()), ac.signal).catch((e) => e.name);
+    assert.ok(await until(() => board.state === STATE.PLAYING, 1000));
+    silenceApp(session);
+    const received = board.received;
+    // Count the ticks the Board spends past the silence window yet still playing what it holds
+    let heldWhileSilent = 0;
+    const tick = board.tick;
+    board.tick = () => {
+      if (performance.now() - board.lastRxAt >= board.silentMs && board.state === STATE.PLAYING && board.received > dac.report.rd) heldWhileSilent++;
+      tick();
+    };
+    // Note the Play position at the moment the Board drops the stream
+    let rdAtDrop = -1;
+    const arm = dac.arm.bind(dac);
+    dac.arm = (total) => { if (total === 0) rdAtDrop = dac.dac.ring.rd; arm(total); };
+    assert.ok(await until(() => board.scene === 'begin', 3000), 'Board never went to Begin');
+    assert.ok(heldWhileSilent > 0, 'the buffer ran dry before the silence window: nothing to play out');
+    assert.equal(rdAtDrop, received, 'Board dropped samples it still held');
+    ac.abort();
+    await run;
+  }
 });
 
 test('When sound starts: the stall rule cannot end Play during the wait before sound', async (t) => {

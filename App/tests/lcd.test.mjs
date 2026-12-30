@@ -156,7 +156,7 @@ test('the scene clock: 3 s Hole, the Outro and its steps', () => {
   }
 });
 
-test('Outro: the cat naps on the Dance stage, then turns its back', () => {
+test('Outro: the cat naps, turns its back, and the ring carries the Song tag to Ready', () => {
   {
     // Outro: the nap is on the Dance stage, never on the title screen
     const fb = frame(), stage = frame();
@@ -198,16 +198,16 @@ test('Outro: the cat naps on the Dance stage, then turns its back', () => {
     assert.equal(count(front, THEME.HOLLY), 0);
     assert.ok(count(back, THEME.HOLLY, [140, 0, SHOW_W, 80]) > 10, 'z above the head');
   }
-});
-
-test('Outro: the ring carries the Song tag and is full before Ready', () => {
-  const fb = frame(), full = frame();
-  const ring = SCENE_K.OUTRO_SLEEP_MS + SCENE_K.SPIRAL_MS;
-  drawer.outro(fb, ring + 300, 4, 'JAZZ');
-  assert.ok(count(fb, THEME.HOLLY) > 0, 'an arc');
-  assert.ok(count(fb, THEME.STONE) > 0, 'not full yet');
-  assert.ok(count(fb, THEME.SNOW, [0, 56, SHOW_W, 100]) > 30, 'the tag');
-  drawer.outro(fb, SCENE_K.OUTRO_MS - 100, 4, 'JAZZ');
-  drawer.loading(full, 65535, 'JAZZ');
-  same(fb, full, 'the full ring');
+  {
+    // Outro: the ring carries the Song tag and is full before Ready
+    const fb = frame(), full = frame();
+    const ring = SCENE_K.OUTRO_SLEEP_MS + SCENE_K.SPIRAL_MS;
+    drawer.outro(fb, ring + 300, 4, 'JAZZ');
+    assert.ok(count(fb, THEME.HOLLY) > 0, 'an arc');
+    assert.ok(count(fb, THEME.STONE) > 0, 'not full yet');
+    assert.ok(count(fb, THEME.SNOW, [0, 56, SHOW_W, 100]) > 30, 'the tag');
+    drawer.outro(fb, SCENE_K.OUTRO_MS - 100, 4, 'JAZZ');
+    drawer.loading(full, 65535, 'JAZZ');
+    same(fb, full, 'the full ring');
+  }
 });

@@ -71,7 +71,7 @@ test('detectTempo hands the library answer to the correction', async () => {
   assert.ok(Math.abs(r.tempo - 150) < 0.01, `tempo ${r.tempo}`);
 });
 
-test('a wrong tempo is corrected in a long song and at both range ends', () => {
+test('a wrong tempo is corrected in hard songs, and only a regular bass pulse can change it', () => {
   {
     // A 3 min 3/4 song read at 4/3 of its tempo is corrected too
     const r = correctTempo({ bpm: 128, tempo: 128, offset: 0.03 }, drum(96, 3, 180), FS);
@@ -85,9 +85,6 @@ test('a wrong tempo is corrected in a long song and at both range ends', () => {
       assert.ok(Math.abs(r.tempo - bpm) < 0.01, `true ${bpm}: tempo ${r.tempo}`);
     }
   }
-});
-
-test('only a regular bass pulse can change the tempo', () => {
   {
     // Loud ticks between the beats do not count: only the bass does
     const song = drum(96, 3, 45);

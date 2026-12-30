@@ -63,7 +63,7 @@ App và Board đi qua năm Scene theo một bài nhạc: số `1` đến `5` là
 | 1 | Phạm Gia Hưng | `20230036` | **UC1: Hoạt họa Dam Dam, App và Tương tác kit**, `WP1.1–WP1.4`: thiết kế pixel-art 2 lớp và bảng màu Theme 8 sắc; biên đạo Dance số nguyên cho Meter 2 tới 7, mỗi phách một nút, với $f = 6\text{ Hz}$; máy trạng thái 5 Scene gồm `Begin`, `Ready`, `Hole`, `Dance`, `Outro`; giao diện App, Board ảo AudioWorklet, GitHub Pages; chức năng `F7` nút `USER` `PA0` tạm dừng/phát tiếp và `F8` Gyro `SPI5` nghiêng mèo |
 | 2 | Nguyễn Khắc Duy | `202400100` | **UC2: Xử lý file Spectrumz**, `WP2.1–WP2.4`: giải mã âm thanh sang PCM `22.05 kHz` mono 16-bit; nhân đôi `44.1 kHz` để phân tích nhịp và tạo lưới Beat mark; lọc dải trầm dưới `200 Hz` ước lượng Meter và Downbeat; đóng gói nhị phân `SPZ1` sang `.spz` và xuất WAV |
 | 3 | Dương Thanh Minh | `20230047` | **UC3: Phần cứng và Firmware**, `WP3.1–WP3.4`: đấu nối mạch âm thanh sau chân `P2-21` `PA5`, module `PAM8403`, chốt nối thẳng hay lọc RC sau đo bàn thử theo giới hạn `100 mA` chân `5V`; lập trình `USART1` DMA vòng và Credit `64 KB` CCM; `TIM7` kích `DAC` DMA vòng; dựng nền LCD và FreeRTOS CMSIS-OS2 trên kit |
-| 4 | Phạm Lâm Tùng | `20235867` | **UC4: Kiểm thử, Đo thực và Phân tích tín hiệu**, `WP4.1–WP4.4`: xây dựng bộ 89 test Node, 44 ca test C và 3 job CI; phân tích phổ Nyquist, SNR `74 dB` và chấm F-measure `±70 ms` cho `N1`; đo thông lượng VCP, dòng chân 5 V, độ trôi đồng hồ mẫu và độ ổn định 10 phút `0 Underrun` cho `N2`; quay chậm `240 fps` kiểm định đồng bộ hình–tiếng `±40 ms` cho `N3` |
+| 4 | Phạm Lâm Tùng | `20235867` | **UC4: Kiểm thử, Đo thực và Phân tích tín hiệu**, `WP4.1–WP4.4`: xây dựng bộ 75 test Node, 61 ca test C và 3 job CI; phân tích phổ Nyquist, SNR `74 dB` và chấm F-measure `±70 ms` cho `N1`; đo thông lượng VCP, dòng chân 5 V, độ trôi đồng hồ mẫu và độ ổn định 10 phút `0 Underrun` cho `N2`; quay chậm `240 fps` kiểm định đồng bộ hình–tiếng `±40 ms` cho `N3` |
 
 ---
 
@@ -76,7 +76,7 @@ App và Board đi qua năm Scene theo một bài nhạc: số `1` đến `5` là
 **Lệnh dựng và kiểm thử cục bộ:**
 
 ```powershell
-# Kiểm thử App: 89 test gồm giao thức, vòng đệm, luật 3 s, đối chiếu JS-C và Board ảo
+# Kiểm thử App: 75 test gồm giao thức, vòng đệm, luật 3 s, đối chiếu JS-C và Board ảo
 node --test "App/tests/*.test.mjs"
 
 # Biên dịch và kiểm thử lõi C11 cùng bản xem trước SDL2 trên MSYS2 MINGW64
@@ -220,9 +220,9 @@ void show_shadow(const show_rig_t *rig, int16_t *cx, int16_t *cy, int16_t *rx, i
 
 | Tầng kiểm chứng | Phạm vi kiểm thử | Kết quả |
 |---|---|---|
-| **Đơn vị C11:** `test_link`, `test_core`, `test_scene`, `test_input` | CRC `0x29B1`, tách khung, bất biến Credit, `k` và `j` tại mép nhịp, mỗi phách đúng một nút, cổ liền ở Meter 2 tới 7, 5 Scene, cung vòng nạp Q0.16, nút `USER`, độ nghiêng và luật `1.2 s` | **Đạt:** 44 ca gồm 3 link, 14 core, 8 scene, 19 input |
-| **App và đối chiếu JS–C:** `App/tests/*.test.mjs` | Tệp `.spz`, luật chờ `3 s`, F-measure, mã băm từng khung `240 × 320` giữa JS và lõi C, Board ảo | **Đạt:** 89/89 test trên Windows và trên CI |
-| **CI GitHub Actions:** `windows-msys2`, `arm-core`, `app` | Biên dịch sạch trên Windows, biên dịch lõi cho Cortex-M4F với `-Werror`, thực thi 89 test Node | **3/3 job xanh** |
+| **Đơn vị C11 và Board:** `test_link`, `test_core`, `test_scene`, `test_input`, `test_board`, `test_stage`, `test_demo` | CRC `0x29B1`, tách khung, bất biến Credit, `k` và `j` tại mép nhịp, mỗi phách đúng một nút, cổ liền ở Meter 2 tới 7, 5 Scene, cung vòng nạp Q0.16, nút `USER`, độ nghiêng, luật `1.2 s`, Board ảo với App/DAC giả lập | **Đạt:** 61 ca gồm 3 link, 14 core, 8 scene, 19 input, 8 board, 5 stage, 4 demo |
+| **App và đối chiếu JS–C:** `App/tests/*.test.mjs` | Tệp `.spz`, luật chờ `3 s`, F-measure, mã băm từng khung `240 × 320` giữa JS và lõi C, Board ảo | **Đạt:** 75/75 test trên Windows và trên CI |
+| **CI GitHub Actions:** `windows-msys2`, `arm-core`, `app` | Biên dịch sạch trên Windows, biên dịch lõi cho Cortex-M4F với `-Werror`, thực thi 75 test Node | **3/3 job xanh** |
 | **Demo UC1 trên kit thật:** `Src/port/metronome/` | Năm Scene và các Dance theo bài nhịp gõ không tiếng, vẽ bằng BSP/LTDC; nút `USER` và Gyro; số đo đọc qua SWD | **Đạt `N4`** ngày 30-12-2026: ít nhất `6.000 Flip/s` ở Meter 2 tới 7, sót `0/452`; Gyro không trôi sau `69 s` yên; chờ ghép Link, DAC và TouchGFX |
 
 ### 2. Sáu tiêu chí nghiệm thu
