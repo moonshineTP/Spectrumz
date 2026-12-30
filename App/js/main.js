@@ -313,7 +313,8 @@ function drawWave(pos, sentSamples) {
   // Skip when nothing moved by a pixel
   const w = cv.width, h = cv.height, total = s.pcm.length;
   const px = (n) => Math.round((n / total) * w);
-  const key = `${pos == null ? -1 : px(pos)}:${px(sentSamples)}:${w}`;
+  const at = pos == null ? -1 : px(pos), sent = px(sentSamples);
+  const key = `${at}:${sent}:${w}`;
   if (key === app.lastDraw) return;
   app.lastDraw = key;
   const g = cv.getContext('2d');
@@ -321,15 +322,16 @@ function drawWave(pos, sentSamples) {
   g.drawImage(app.waveBase, 0, 0);
   // The gap between the two lines is the Playout buffer (ADR 0003)
   if (sentSamples > 0) {
+    const from = pos == null ? 0 : at;
     g.fillStyle = theme('stone');
     g.globalAlpha = 0.25;
-    g.fillRect(pos == null ? 0 : px(pos), 0, px(sentSamples) - (pos == null ? 0 : px(pos)), h);
+    g.fillRect(from, 0, sent - from, h);
     g.globalAlpha = 1;
-    g.fillRect(px(sentSamples), 0, 1.5, h);
+    g.fillRect(sent, 0, 1.5, h);
   }
   if (pos != null) {
     g.fillStyle = theme('snow');
-    g.fillRect(px(pos) - 1, 0, 2.5, h);
+    g.fillRect(at - 1, 0, 2.5, h);
   }
 }
 
@@ -419,7 +421,7 @@ function showLink() {
   }
   $('connectBoard').classList.toggle('primary', kind === null);
   // Tilt and USER act only on the Board ảo; a real Board keeps cable plugged and mirrors live state
-  app.panel?.setBoard(kind === 'mock' ? app.session?.board ?? null : null, kind ?? 'idle');
+  app.panel?.setBoard(app.session?.board ?? null, kind ?? 'idle');
   const pill = $('modePill');
   pill.textContent = kind === 'board' ? 'Board cứng' : kind === 'mock' ? 'Board ảo' : 'Chờ kết nối';
   pill.classList.toggle('live', kind !== null);
