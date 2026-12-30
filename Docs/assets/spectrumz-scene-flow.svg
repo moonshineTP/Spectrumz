@@ -1,12 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 1165" font-family="'Segoe UI', system-ui, sans-serif" role="img" aria-label="Sơ đồ giao tiếp giữa App và Board của Spectrumz qua bốn cảnh Begin, Ready, Loading, Dance và đoạn hết bài">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 1125" font-family="'Segoe UI', system-ui, sans-serif" role="img" aria-label="Sơ đồ giao tiếp giữa App và Board của Spectrumz qua bốn cảnh Begin, Ready, Loading, Dance và đoạn hết bài">
 <defs>
 <marker id="main" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4.2" markerHeight="4.2" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#FBF8F1"/></marker>
 <marker id="msg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#C9B9A3"/></marker>
 <marker id="branch" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#FF6B6B"/></marker>
 </defs>
-<rect width="1500" height="1165" fill="#2A201B"/>
+<rect width="1500" height="1125" fill="#2A201B"/>
 <text x="30" y="42" text-anchor="start" font-size="26" font-weight="700" fill="#FBF8F1">Spectrumz: đi từ cảnh nào sang cảnh nào</text>
-<text x="30" y="66" text-anchor="start" font-size="15" font-weight="400" fill="#C9B9A3">App và Board đi cùng cảnh, chỉ tách nhau lúc hết bài. Số 1 đến 5 là đường chính của một bài; chữ A đến G là các nhánh rẽ.</text>
+<text x="30" y="66" text-anchor="start" font-size="15" font-weight="400" fill="#C9B9A3">App và Board đi cùng cảnh. Số 1 đến 5 là đường chính của một bài; chữ A đến G là các nhánh rẽ.</text>
 <path d="M1010 38 H1050" fill="none" stroke="#FBF8F1" stroke-width="3" marker-end="url(#main)"/>
 <text x="1060" y="43" text-anchor="start" font-size="14" font-weight="400" fill="#C9B9A3">đổi cảnh</text>
 <path d="M1140 38 H1180" fill="none" stroke="#C9B9A3" stroke-width="1.8" marker-end="url(#msg)"/>
@@ -41,7 +41,7 @@
 <image x="1364" y="288" width="96" height="128" href="data:image/png;base64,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"/>
 <text x="1412" y="442" text-anchor="middle" font-size="15" font-weight="700" fill="#FBF8F1">Loading</text>
 <text x="1412" y="460" text-anchor="middle" font-size="13" font-weight="400" fill="#C9B9A3">1.4 giây</text>
-<text x="1353" y="270" text-anchor="middle" font-size="13" font-weight="700" fill="#FBF8F1">Hết bài: chỉ App vẽ</text>
+<text x="1353" y="270" text-anchor="middle" font-size="13" font-weight="700" fill="#FBF8F1">Hết bài: Outro</text>
 <circle cx="1252" cy="495" r="14" fill="#FF6B6B"/>
 <text x="1252" y="500" text-anchor="middle" font-size="15" font-weight="700" fill="#0F0B09">G</text>
 <text x="1272" y="500" text-anchor="start" font-size="13" font-weight="400" fill="#FBF8F1">bấm Phát: vào Loading ngay</text>
@@ -175,6 +175,5 @@
 <path d="M1040 1056 V1098 H440 V1056" fill="none" stroke="#FBF8F1" stroke-width="3" marker-end="url(#main)"/>
 <path d="M740 1056 V1098" fill="none" stroke="#FBF8F1" stroke-width="3"/>
 <rect x="510.57000000000005" y="1088" width="458.85999999999996" height="22" fill="#2A201B"/>
-<text x="740" y="1103" text-anchor="middle" font-size="14" font-weight="400" fill="#FBF8F1">hết bài (5) hoặc nhận STOP (A): về Ready ngay, chưa có đoạn mèo ngủ</text>
-<text x="30" y="1140" text-anchor="start" font-size="14" font-weight="400" fill="#FBF8F1">Kit thật ngày 30-12-2026 chưa đọc tin qua cáp: bốn cảnh của nó tự chạy theo giờ hẹn (6, 4, 3, 12 giây), chỉ B và C là tương tác thật. Bấm Kết nối Board với kit thật sẽ rẽ vào F.</text>
+<text x="740" y="1103" text-anchor="middle" font-size="14" font-weight="400" fill="#FBF8F1">hết bài (5): qua Outro 3.6 giây; STOP (A): về Ready ngay</text>
 </svg>

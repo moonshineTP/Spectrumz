@@ -1,5 +1,6 @@
 % Report/ledger/ledger-ide.tex: page two of the ledger, input by ledger.tex only. How to open, build
-% and flash the Board from source in CubeMX, CubeIDE and TouchGFX, and which code to show.
+% and flash the Board from source in CubeMX and CubeIDE,
+% and which code to show.
 % Markdown twin: ledger.md.
 \begingroup\footnotesize\setlength{\parskip}{0.15em}
 \newcommand{\blk}[1]{\par\vspace{3pt}{\color{damblue}\normalsize\bfseries #1}\par\vspace{1pt}}
@@ -9,14 +10,12 @@
 
 \spzwordmark[0.042cm]{\color{damblue}\LARGE\bfseries , dựng từ nguồn trên Cube}\hfill{\footnotesize trang 2, bản \docdate}\par
 
-% Flow: what each tool takes in and gives out. Solid: runs on the kit. Dashed amber: not joined yet.
+% Flow: what each tool takes in and gives out.
 \begin{center}
 \begin{tikzpicture}[font=\footnotesize,
   blk/.style={draw=damblue, fill=damblue!8, rounded corners=2pt, align=center, minimum height=10.5mm, inner sep=2.5pt, text width=#1},
   blk/.default=2.55cm,
-  next/.style={blk=#1, draw=okamber!90!black, dashed, fill=okamber!10},
   arr/.style={-{Stealth[length=2mm]}, thick, damblue!80!black},
-  todo/.style={-{Stealth[length=2mm]}, thick, okamber!90!black, dashed},
   lab/.style={font=\scriptsize\bfseries, midway, above=0.5pt}]
   \node[blk] (mx) at (0,0) {\textbf{1. CubeMX}\\\texttt{board.ioc}: chân,\\đồng hồ, DMA, NVIC};
   \node[blk=2.9cm] (src) at (4.8,0) {\textbf{2.} \texttt{Src/port/board}\\HAL + BSP của ST, code\\nhóm ở \texttt{USER CODE}};
@@ -24,13 +23,11 @@
   \node[blk=2.0cm] (kit) at (12.6,0) {\textbf{4. Board}\\LCD hiện\\Begin};
   \node[blk=1.6cm] (app) at (16.1,0) {\textbf{5. App}\\bấm Phát};
   \node[blk=2.9cm, minimum height=7mm] (core) at (4.8,-1.35) {\texttt{core}, \texttt{metronome}:\\logic C11, liên kết vào};
-  \node[next=2.55cm, minimum height=7mm] (tgfx) at (0,-1.35) {\textbf{TouchGFX}\\vẽ màn hình, \ui{F4}};
   \draw[arr] (mx) -- node[lab]{GENERATE} (src);
   \draw[arr] (src) -- node[lab]{Import} (ide);
   \draw[arr] (ide) -- node[lab]{Run} node[midway, below, font=\scriptsize]{ST-LINK} (kit);
   \draw[arr, {Stealth[length=2mm]}-{Stealth[length=2mm]}] (kit) -- node[lab]{USART1} node[midway, below, font=\scriptsize]{921{,}600} (app);
   \draw[arr] (core.east) -| (ide.south);
-  \draw[todo] (tgfx.south) -- ++(0,-0.2) -| node[pos=0.25, below=-1pt, font=\scriptsize, text=okamber!70!black]{project riêng, chưa ghép vào chương trình chính} ([xshift=6mm]ide.south);
 \end{tikzpicture}
 \end{center}
 \vspace{-8pt}
@@ -41,58 +38,54 @@
 \textbf{Việc} & \textbf{Bấm} & \textbf{Đúng khi thấy} & \textbf{Nhớ}\\
 \midrule
 Sơ đồ chân & CubeMX: \ui{File > Load Project}, chọn \texttt{Src/port/board/board.ioc} & Hình 1; PA5 \texttt{AUDIO\_OUT}, PA9 và PA10 \texttt{STLINK}, PA0 \texttt{B1} & Bấm đúp \texttt{.ioc} trong CubeIDE 2.2 mở CubeMX riêng, khác slide chương 3.\\
-\srow Sinh code & \ui{Ctrl+S} rồi \ui{GENERATE CODE} & \texttt{Core/Src} mới, khối \texttt{USER CODE} giữ nguyên & Mất 4--5 phút. FMC: \ui{Write recovery time} $\ge 3$, không thì CubeMX từ chối.\\
+\srow Sinh code & \ui{Ctrl+S} rồi \ui{GENERATE CODE} & \texttt{Core/Src} mới, khối \texttt{USER CODE} giữ nguyên & Mất vài phút. FMC: \ui{Write recovery time} $\ge 3$, không thì CubeMX từ chối.\\
 Import & CubeIDE: \ui{File > Import > General > Existing Projects into Workspace}, chọn \texttt{Src/port/board} & Project \texttt{board}, có \texttt{spectrumz-core} và \texttt{spectrumz-uc1} & \textbf{Không} tích \ui{Copy projects into workspace}: thư mục liên kết sẽ gãy.\\
 \srow Build & \ui{Project > Build Project}, nút búa \dotmark{1} & \texttt{0 errors, 0 warnings}; \ui{Build Analyzer} hiện Flash, RAM & GCC 14.3 của CubeIDE, \texttt{-O2}.\\
-Nạp & \ui{Run > Run Configurations > STM32 C/C++ Application > board Debug > Run}; lần sau chỉ bấm \dotmark{2} & \texttt{Download verified successfully}, LCD hiện Begin & Board khởi động lại: vào App bấm \ui{Kết nối Board} lần nữa.\\
+Nạp & \ui{Run > Run Configurations > STM32 C/C++ > board Debug}, \ui{Run}; lần sau chỉ bấm \dotmark{2} & \texttt{Download verified successfully}, LCD hiện Begin & Board khởi động lại: vào App bấm \ui{Kết nối Board} lần nữa.\\
 \srow Gỡ lỗi & \ui{F11}; \ui{Window > Show View > Live Expressions}, thêm \texttt{link\_uart\_stats} & \texttt{rx\_frames} tăng, \texttt{crc\_errors} đứng ở 0 & Đọc RAM qua SWD, chương trình vẫn chạy.\\
 \bottomrule
 \end{tabularx}
 
 \vspace{4pt}
-\begin{minipage}[t]{0.26\textwidth}\vspace{0pt}
-\centering\includegraphics[height=4.1cm]{mx-pinout.jpg}\par
-{\scriptsize\textbf{Hình 1.} \texttt{board.ioc} trong CubeMX.\par}
+\begin{minipage}[t]{0.215\textwidth}\vspace{0pt}
+\centering\includegraphics[height=2.75cm]{mx-pinout.jpg}\par
+{\scriptsize\textbf{Hình 1.} \texttt{board.ioc}, CubeMX.\par}
 \end{minipage}\hfill
-\begin{minipage}[t]{0.415\textwidth}\vspace{0pt}
+\begin{minipage}[t]{0.765\textwidth}\vspace{0pt}
 \centering
+\vspace{8pt}
 \begin{tikzpicture}[tag/.style={circle, fill=okamber, text=black, inner sep=0.9pt, font=\scriptsize\bfseries}]
-  \node[anchor=south west, inner sep=0] (p) {\includegraphics[height=4.1cm]{ide-main.jpg}};
+  \node[anchor=south west, inner sep=0] (p) {\includegraphics[width=\linewidth]{ide-main.jpg}};
   \begin{scope}[x={(p.south east)}, y={(p.north west)}]
-    \node[tag] at (0.137,0.955) {1}; \node[tag] at (0.437,0.955) {2};
-    \node[tag] at (0.665,0.855) {3}; \node[tag] at (0.60,0.605) {4};
+    \node[tag] at (0.197,1.12) {1}; \node[tag] at (0.629,1.12) {2}; \node[tag] at (0.93,0.34) {3};
   \end{scope}
 \end{tikzpicture}\par
-{\scriptsize\textbf{Hình 2.} CubeIDE: 1 build, 2 nạp, 3 năm file, 4 code nhóm.\par}
-\end{minipage}\hfill
-\begin{minipage}[t]{0.295\textwidth}\vspace{0pt}
-{\color{damblue}\normalsize\bfseries TouchGFX (chương 6)}\par\vspace{1pt}
-\raggedright Bước sau, trên project riêng: \ui{Create New}, board \ui{STM32F429 Discovery Kit} (slide ghi STM32F429I-DISCO Rev E); kéo PNG đầu và thân vào \ui{Images}; \ui{F5} mô phỏng, \ui{F4} sinh code; viết \texttt{handleTickEvent()}. Đường dẫn không dấu, không khoảng trắng. Mẫu board tải qua mạng ở lần đầu, nên tải trước.
+{\scriptsize\textbf{Hình 2.} Thanh công cụ CubeIDE: 1 build, 2 nạp, 3 năm file mở sẵn.\par}
 \end{minipage}
 
 \blk{Năm file mở sẵn, theo đường đi của dữ liệu}
 \begin{tabularx}{\textwidth}{@{}L{1.9cm}L{4.5cm}Y@{}}
 \toprule
-\texttt{main.c} & \texttt{MX\_...\_Init()}, \texttt{while (1)} & CubeMX sinh phần khởi tạo, nhóm thêm ba lời gọi trong \texttt{USER CODE}. Việc gấp nằm ở ngắt.\\
-\srow \texttt{io.c} & \texttt{HAL\_GPIO\_EXTI\_Callback} & Nút USER (EXTI0) và con quay (TIM3) chạy trong ngắt, vòng lặp chính chỉ đọc kết quả.\\
+\texttt{main.c} & \texttt{MX\_...\_Init()}, \texttt{osKernelStart()} & CubeMX sinh phần khởi tạo; nhóm gọi \texttt{board\_port\_start} và \texttt{screen\_init}, rồi bộ lập lịch chạy. Ba task nằm ở \texttt{freertos.c}.\\
+\srow \texttt{io.c} & \texttt{io\_sample} & Ngắt EXTI0 ghi giờ nhấn; task \texttt{input} chống dội mỗi 1~ms và đọc con quay mỗi 10~ms.\\
 \texttt{link\_uart.c} & \texttt{HAL\_UARTEx\_RxEventCallback} & DMA tự ghi byte vào vòng 2{,}048~B; ngắt đọc vị trí DMA rồi đưa từng byte cho \texttt{link.c}.\\
 \srow \texttt{link.c} & \texttt{link\_crc16}, \texttt{link\_feed} & Tách khung, kiểm CRC, giữ đệm nhạc 64~KB. Không gọi HAL nên test được trên PC.\\
-\texttt{audio\_out.c} & \texttt{refill}, hai callback của DAC & TIM7 kéo DAC, DMA chạy vòng; nửa đệm nào phát xong thì chép 256 mẫu mới, hạn 11.6~ms.\\
+\texttt{audio\_out.c} & \texttt{refill}, hai callback của DAC & TIM7 kéo DAC, DMA vòng; nửa đệm nào phát xong thì chép 256 mẫu mới, hạn 11.6~ms.\\
 \bottomrule
 \end{tabularx}
 
 \blk{Thầy hỏi kỹ phần cứng: trả lời rồi chỉ code (\ui{Ctrl+Shift+T} gõ tên hàm, \ui{F3} vào hàm, \ui{Alt+$\leftarrow$} quay lại)}
 \begin{tabularx}{\textwidth}{@{}L{2.75cm}YL{5.6cm}@{}}
 \toprule
-Nút bấm chạy sao? & Ngắt ngoài EXTI0 ở PA0, cạnh lên. Ngắt chỉ ghi giờ của cạnh đầu tiên rồi thoát. & \texttt{HAL\_GPIO\_EXTI\_Callback} (\texttt{io.c}); chân ở \texttt{gpio.c}\\
-\srow Chống dội phím? & SysTick đọc chân mỗi 1~ms; mức mới phải đứng yên hơn 20~ms mới tính, dội một lần là đếm lại. & \texttt{io\_tick\_1ms} $\to$ \texttt{button\_step} (\texttt{input.c}); test 20 lần nhấn có dội: \texttt{test\_bounce}\\
-Đầu to hay đầu nhỏ? & Đầu nhỏ: $22{,}050 = \texttt{0x5622}$ đi trên dây là \texttt{22 56 00 00}. Ghép bằng dịch bit nên CPU nào cũng đúng. & \texttt{link\_rd\_u32}, \texttt{link\_wr\_u32} (\texttt{link.h}); App: \texttt{getUint32(..., true)}\\
-\srow Checksum tính sao? & CRC-16: đa thức \texttt{0x1021}, bắt đầu \texttt{0xFFFF}, tính trên TYPE, LEN, dữ liệu. Dịch trái từng bit, bit rơi ra là 1 thì XOR. HELLO là \texttt{A5 01 00 00 AC FB}. & \texttt{link\_crc16}; so khớp ở \texttt{S\_CRC1} trong \texttt{link\_feed}, sai thì bỏ khung\\
-Sao không dùng khối CRC của chip? & Khối CRC của F4 chỉ tính CRC-32 với đa thức cố định; khung của nhóm cần CRC-16. & \texttt{link\_encode} gắn CRC vào khung gửi\\
-\srow Con quay đọc thế nào? & TIM3 ngắt 100~Hz, đọc qua SPI5. Giây đầu đứng yên lấy mốc 0, sau đó cộng dồn tốc độ quay thành góc; góc tự rò về 0 để mèo không trôi. & \texttt{HAL\_TIM\_PeriodElapsedCallback} $\to$ \texttt{tilt\_step}\\
-Sao mèo ngả ngược? & Con quay đo tốc độ, không đo góc. Giữ $30^\circ$ trong 3~s, góc rò bớt nên quay về lố $-19^\circ$, chừng 6~s mới hết. Demo thì lắc, đừng giữ. & \texttt{TILT\_TAU\_MS} 3{,}000 (\texttt{input.h})\\
-\srow LCD vẽ thế nào? & LTDC tự quét khung hình trong SDRAM. Nhóm vẽ vào khung phụ rồi tráo lúc LCD nghỉ, nên hình không xé. & \texttt{uc1\_step}: \texttt{expand}, \texttt{present}\\
-Dùng cảm ứng không? & Không: nhóm chọn nút USER và nghiêng kit. Chip cảm ứng nằm trên I2C3, chân đã giữ sẵn. & \texttt{board.ioc}: PA8, PC9\\
+Nút bấm chạy sao? & Ngắt ngoài EXTI0 ở PA0, cạnh lên. Ngắt chỉ ghi giờ cạnh đầu tiên. & \texttt{HAL\_GPIO\_EXTI\_Callback} (\texttt{io.c})\\
+\srow Chống dội phím? & Task \texttt{input} đọc chân mỗi 1~ms; mức mới phải đứng yên hơn 20~ms mới tính, dội một lần là đếm lại. & \texttt{button\_1ms} $\to$ \texttt{button\_step} (\texttt{input.c}); test 20 lần nhấn có dội: \texttt{test\_bounce}\\
+Đầu to hay đầu nhỏ? & Đầu nhỏ: $22{,}050 = \texttt{0x5622}$ đi trên dây là \texttt{22 56 00 00}, ghép bằng dịch bit. & \texttt{link\_rd\_u32}, \texttt{link\_wr\_u32} (\texttt{link.h})\\
+\srow Checksum tính sao? & CRC-16: đa thức \texttt{0x1021}, bắt đầu \texttt{0xFFFF}, tính trên TYPE, LEN, dữ liệu. Dịch trái từng bit, bit rơi ra là 1 thì XOR. HELLO là \texttt{A5 01 00 00 AC FB}. Khối CRC của F4 chỉ có CRC-32 đa thức cố định nên không dùng được. & \texttt{link\_crc16}; so khớp ở \texttt{S\_CRC1} trong \texttt{link\_feed}, sai thì bỏ khung\\
+Con quay đọc thế nào? & Task \texttt{input} đọc qua SPI5, 100 lần mỗi giây. Giây đầu đứng yên lấy mốc 0, sau đó cộng dồn tốc độ quay thành góc; góc tự rò về 0 để mèo không trôi. & \texttt{gyro\_10ms} (\texttt{io.c}) $\to$ \texttt{tilt\_step} (\texttt{input.c})\\
+\srow Sao mèo ngả ngược? & Con quay đo tốc độ, không đo góc. Giữ $30^\circ$ trong 3~s, góc rò bớt nên quay về lố $-19^\circ$, chừng 6~s mới hết. Thao tác đúng là lắc, không giữ nghiêng. & \texttt{TILT\_TAU\_MS} 3{,}000 (\texttt{input.h})\\
+LCD vẽ thế nào? & LTDC tự quét khung hình trong SDRAM. Nhóm vẽ vào khung phụ rồi tráo lúc LCD nghỉ, nên hình không xé. & \texttt{screen\_step} $\to$ \texttt{scene\_draw}, \texttt{panel\_show}\\
+\srow Dùng cảm ứng không? & Không: nút USER và nghiêng kit là đủ. & \texttt{io\_sample} (\texttt{io.c})\\
+Ba task, sao cần queue? & Ưu tiên \texttt{report} > \texttt{input} > \texttt{screen}. Vẽ một khung có thể mất vài chục ms; lần nhấn chờ trong queue nên không mất. & \texttt{osMessageQueuePut}, \texttt{osMessageQueueGet} (\texttt{freertos.c})\\
 \bottomrule
 \end{tabularx}
 
@@ -103,15 +96,15 @@ Dùng cảm ứng không? & Không: nhóm chọn nút USER và nghiêng kit. Chi
 \toprule
 Đồng hồ & HSE $8/8 \times 360/2 = 180$~MHz; APB1 45, timer của nó 90; APB2 90\\
 \srow USART1 & 921{,}600 8N1; RX \texttt{DMA2 Stream2} vòng, TX \texttt{Stream7}\\
-DAC kênh 2 & PA5; TIM7 $90~\text{MHz}/4{,}082 = 22{,}048$~Hz; \texttt{DMA1 Stream6} vòng\\
-\srow Mức ngắt & số nhỏ chen số lớn: DAC 11, UART 12, SysTick 14, nút và con quay 15\\
+DAC kênh 2 & PA5; TIM7 $90~\text{MHz}/4{,}082 = 22{,}048$~Hz\\
+\srow Mức ngắt & số nhỏ chen số lớn: DAC 11, UART 12, TIM6 14, nút 15\\
 \bottomrule
 \end{tabularx}
 \end{minipage}\hfill
 \begin{minipage}[t]{0.51\textwidth}\vspace{0pt}
 {\color{damblue}\normalsize\bfseries Câu về IDE}\par\vspace{1pt}
 \begin{itemize}
-\item \textbf{HAL ở đâu, sao thấy C thuần?} HAL nằm ở \texttt{Drivers/}, được gọi trong \texttt{Core/Src}, \texttt{io.c}, \texttt{uc1.c}. Lõi \texttt{Src/core} cố ý không gọi HAL để test trên máy tính.
+\item \textbf{HAL ở đâu, sao thấy C thuần?} HAL nằm ở \texttt{Drivers/}, được gọi trong \texttt{Core/Src}, như \texttt{io.c}, \texttt{panel.c}. Lõi \texttt{Src/core} cố ý không gọi HAL để test trên máy tính.
 \item \textbf{Vì sao \texttt{MX\_LTDC\_Init} không được gọi?} \texttt{BSP\_LCD\_Init} đã cấu hình LTDC và SDRAM; gọi thêm là làm hai lần.
 \item \textbf{Hai chân cam PD6, PC10?} B2, R2 của LCD 18 bit; RGB565 không dùng.
 \end{itemize}

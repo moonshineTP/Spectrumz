@@ -32,11 +32,12 @@ body {
 code, output, .kv dd, .stats b, #log { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
 a { color: var(--sand); }
 a:hover { color: var(--snow); }
+.links, .drop span, .hint, .facts, .log-head { color: var(--sand); font-size: 13px; }
 :focus-visible { outline: 2px solid var(--sand); outline-offset: 2px; }
 
 /* ------------------------------------------------------------ header */
 
-/* One row: wordmark and tagline on the left, links on the right */
+/* One row: wordmark on the left, links on the right */
 .top {
   display: flex;
   gap: 12px 24px;
@@ -47,16 +48,13 @@ a:hover { color: var(--snow); }
   margin: 0 auto;
   padding: 12px 20px;
 }
-.brand { display: flex; align-items: center; gap: 10px 22px; flex-wrap: wrap; }
-.links { color: var(--sand); font-size: 13px; }
 
 /* Wordmark: the Board's own pixel font (BSP Font12, 7 x 12 per glyph) at an integer 4x,
    "Spectrum" in Snow and the "z" in Holly, as on the Begin screen */
-.brand h1 { margin: 0; line-height: 0; }
+.top h1 { margin: 0; line-height: 0; }
 .wordmark { width: 252px; height: 48px; display: block; }
 .wm-word { fill: var(--snow); }
 .wm-z { fill: var(--holly); }
-.brand p { margin: 0; color: var(--sand); max-width: 52ch; font-size: 14px; line-height: 1.4; }
 
 /* ------------------------------------------------------------ layout */
 
@@ -137,18 +135,6 @@ button.primary:hover:not(:disabled) { border-color: var(--snow); box-shadow: 0 0
 .seg .cut:hover:not(:disabled) { background: var(--ink); color: var(--holly); border-color: var(--holly); }
 button.icon { padding: 2px 8px; font-size: 12px; border-radius: 8px; }
 
-select, input[type="file"] {
-  font: inherit;
-  color: var(--snow);
-  background: var(--espresso);
-  border: 1px solid var(--ash);
-  border-radius: 8px;
-  padding: 5px 8px;
-}
-
-.field { display: inline-flex; align-items: center; gap: 8px; color: var(--sand); font-size: 14px; }
-.field output { min-width: 4ch; text-align: center; color: var(--snow); }
-
 .drop {
   display: grid;
   place-items: center;
@@ -161,9 +147,10 @@ select, input[type="file"] {
   cursor: pointer;
   transition: border-color 0.15s;
 }
-.drop span { color: var(--sand); font-size: 13px; }
 .drop:hover, .drop.over { border-color: var(--sand); }
 .drop.busy { opacity: 0.6; pointer-events: none; }
+/* Convert's status line lives in the drop zone: at most two lines, the whole text on hover */
+.drop .msg { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin: 4px 0 0; font-size: 14px; }
 /* Built-in songs: one small button per Meter under the drop zone */
 .builtin { gap: 6px; margin-top: 8px; }
 .builtin button { padding: 4px 10px; font-size: 13px; }
@@ -171,14 +158,19 @@ select, input[type="file"] {
 .msg { min-height: 1.5em; margin: 10px 0 0; color: var(--sand); font-size: 14px; }
 .msg.err { color: var(--holly); }
 .msg.ok { color: var(--snow); }
-.note { color: var(--sand); font-size: 13px; margin: 0 0 10px; }
-.hint { color: var(--sand); font-size: 13px; }
 
 /* ------------------------------------------------------------ song */
 
-.song-head { display: flex; justify-content: space-between; align-items: baseline; gap: 2px 12px; flex-wrap: wrap; margin-top: 14px; }
-.song-title { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
+/* The left column: Convert, Visualizer and Kiểm bám nhịp, in that order */
+.left { display: grid; gap: var(--gap); }
+
+/* Visualizer head: name and Song tag on the left; length, beats and the two exports on the right */
+.song-head { display: flex; justify-content: space-between; align-items: center; gap: 2px 12px; flex-wrap: wrap; }
+.song-title { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 0; }
 .song-name { font-weight: 600; overflow-wrap: anywhere; }
+.song-name.empty { font-weight: 400; color: var(--sand); }
+.song-tools { display: flex; align-items: center; gap: 6px; flex: none; }
+.song-tools .facts { margin-right: 4px; white-space: nowrap; }
 .tag-chip {
   font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
   font-size: 12px;
@@ -191,23 +183,31 @@ select, input[type="file"] {
   padding: 1px 7px;
   flex: none;
 }
-.facts { color: var(--sand); font-size: 13px; }
 
 .wave {
   display: block;
   width: 100%;
-  height: 120px;
-  margin-top: 10px;
+  height: 96px;
+  margin-top: 8px;
   border-radius: 10px;
   background: var(--espresso);
 }
 
+/* Beat strip: x is song time, as on the waveform; y is how far each bass note lies from its
+   nearest Beat mark, half a beat early at the top to half a beat late at the bottom.
+   --hit and --hit-band are the approved mock-up's green: outside the eight Theme colours */
+#song { --hit: #8fd19e; --hit-band: #33463a; }
+.strip { position: relative; height: 144px; margin-top: 6px; border-radius: 10px; background: var(--espresso); overflow: hidden; }
+.strip canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.strip span { position: absolute; left: 8px; font-size: 11px; line-height: 1; color: var(--sand); background: var(--espresso); padding: 2px 4px; border-radius: 4px; pointer-events: none; }
+.strip .early { top: 3px; }
+.strip .late { bottom: 3px; }
+
 .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: 12px; color: var(--sand); margin-top: 6px; }
 .legend i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; vertical-align: -1px; }
-.lg-beat { background: var(--ash); }
 .lg-down { background: var(--holly); }
 .lg-pos { background: var(--snow); }
-.lg-sent { background: var(--stone); }
+.lg-hit { background: var(--hit); }
 
 /* ------------------------------------------------------------ link and play */
 
@@ -233,7 +233,6 @@ select, input[type="file"] {
 }
 
 .log { margin-top: 10px; }
-.log-head { color: var(--sand); font-size: 13px; }
 #log {
   list-style: none;
   margin: 4px 0 0;
@@ -248,16 +247,27 @@ select, input[type="file"] {
 #log li { white-space: pre-wrap; color: var(--sand); }
 #log li.board { color: var(--snow); }
 #log li.err { color: var(--holly); }
+/* CubeIDE's build console: a phase's timed banner and its finish line stand out; its info blue
+   is not a Theme colour, so they are bold Snow */
+#log li.start, #log li.done { color: var(--snow); font-weight: 600; }
+/* The Play status sits in the console's title row: one line, the whole text on hover, so it
+   costs the log no height and the log never moves */
+.log-head { display: flex; align-items: baseline; gap: 10px; }
+.log-head #playMsg { flex: 1 1 0; min-width: 0; min-height: 0; margin: 0; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ------------------------------------------------------------ check */
 
-#check summary { cursor: pointer; }
-#check summary h2 { display: inline-flex; margin: 0; }
-#check details[open] > summary { margin-bottom: 10px; }
-.check-out { margin-top: 10px; font-size: 14px; }
-.verdict { display: inline-block; padding: 2px 10px; border-radius: 999px; font-weight: 600; margin-right: 8px; border: 1px solid var(--ash); background: var(--espresso); }
-.verdict.pass { color: var(--snow); }
+/* Six tiles in Play's style; a value that disagrees with the built-in song's truth turns Holly */
+.stats b.off { color: var(--holly); }
+.verdict { display: inline-block; padding: 1px 10px; border-radius: 999px; font-weight: 600; font-size: 14px; border: 1px solid var(--ash); background: var(--espresso); }
 .verdict.fail { color: var(--holly); }
+/* The heading, badge and button keep one line, or the tiles below lose their height */
+#check .card-head { flex-wrap: nowrap; }
+#check .card-head h2 { white-space: nowrap; }
+#check .card-head .row { flex-wrap: nowrap; min-width: 0; }
+#check .verdict { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#refPick { flex: none; }
+.verdict.note { font-weight: 400; color: var(--sand); }
 
 /* ------------------------------------------------------------ Board screen */
 
@@ -292,19 +302,20 @@ select, input[type="file"] {
 .scene-steps { display: inline-flex; list-style: none; margin: 0; padding: 2px; gap: 2px; background: var(--espresso); border: 1px solid var(--ash); border-radius: 999px; }
 .scene-steps li { padding: 1px 7px; border-radius: 999px; color: var(--sand); font-size: 11px; line-height: 1.4; }
 .scene-steps li.on { background: var(--holly); color: var(--ink); font-weight: 700; }
-/* Scene steps, caption and Dance name wrap to the LCD's width instead of widening the column:
+/* Scene steps, note and Dance name wrap to the LCD's width instead of widening the column:
    width 0 keeps them out of the column's max-content, min-width 100% fills it back */
 .scene-meta, .screen .note, .dance { width: 0; min-width: 100%; }
-.screen .note { margin: 4px 0 0; font-size: 12px; }
+.screen .note { color: var(--sand); margin: 4px 0 0; font-size: 12px; }
 .dance { margin: 8px 0 0; font-weight: 600; color: var(--snow); min-height: 1.5em; }
 
 /* ------------------------------------------------------------ one screen */
 
 /* One screen, no page scroll. js/fit.js sets :root.fit when the window can hold it, and scales the
    page down when the window is smaller than 1280 x 640. :where() keeps these rules as weak as they
-   were in a media query. The page is exactly the viewport: a header row, then three columns, Convert over Kiểm bám nhịp,
-   Connect over Play, and the LCD. Spare height goes to the waveform and the Link log; the LCD scales with the
-   window height, between 1x (320 px) and 2x (640 px). */
+   were in a media query. The page is exactly the viewport: a header row, then three columns: Convert,
+   Visualizer and Kiểm bám nhịp; Connect over Play; and the LCD. Spare height goes to the waveform, the
+   beat strip and the Link log; the LCD scales with the window height, between 1x (320 px) and
+   2x (640 px). */
 :where(:root.fit) {
   body { zoom: var(--fit); height: var(--page-h); min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
   .top { width: 100%; height: var(--head); flex: none; flex-wrap: nowrap; padding-block: 0; }
@@ -316,38 +327,33 @@ select, input[type="file"] {
     align-items: stretch;
     padding-bottom: 12px;
   }
-  /* Convert spans the rows Connect leaves; Play spans the rows Kiểm bám nhịp leaves */
+  /* The left column spans both rows; Play takes the height Connect leaves */
   .steps {
     min-height: 0;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: auto minmax(0, 1fr) auto;
-    grid-template-areas: "convert link" "convert play" "check play";
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: "left link" "left play";
   }
-  #convert { grid-area: convert; }
+  /* Fixed shares of the column, so no card grows when a song loads (Convert stays under 1/phi) */
+  .left { grid-area: left; min-height: 0; grid-template-rows: minmax(0, 244fr) minmax(0, 231fr) minmax(0, 181fr); }
   #link { grid-area: link; }
   #play { grid-area: play; }
-  #check { grid-area: check; }
-  .steps > .card { overflow: auto; display: flex; flex-direction: column; container-type: inline-size; }
+  .steps .card { overflow: auto; display: flex; flex-direction: column; container-type: inline-size; }
   /* A narrow card (1280 px window) drops the subtitle so a heading keeps its buttons on its line */
   @container (max-width: 420px) { .card-head small { display: none; } }
 
-  #convert, #play, #check { min-height: 0; }
+  .left > .card, #play { min-height: 0; }
 
-  /* Convert: the drop zone fills the card until a song loads, then shrinks to one line */
-  .drop { flex: 1 1 auto; }
-  #convert:has(#song:not([hidden])) .drop { flex: none; padding: 8px 12px; }
-  #convert:has(#song:not([hidden])) .drop span { display: none; }
-  /* The built-in songs then keep one row: Meters only */
-  #convert:has(#song:not([hidden])) .builtin button span { display: none; }
-  #song { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
-  /* Meter and Downbeat share one line in the narrow card; the hint takes the next */
-  .meter-row { column-gap: 8px; }
-  .meter-row .field { gap: 5px; }
-  .wave { flex: 1 1 0; height: auto; min-height: 64px; max-height: 260px; }
+  /* Convert: the drop zone takes the card's spare height and clips what does not fit */
+  .drop { flex: 1 1 0; min-height: 0; padding: 10px 16px; overflow: hidden; align-content: center; }
+  /* Visualizer: waveform and beat strip share the spare height 2 : 3 */
+  .wave { flex: 2 1 0; height: auto; min-height: 0; }
+  .strip { flex: 3 1 0; height: auto; min-height: 0; }
   .song-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* its title has it all */
+  /* Kiểm bám nhịp: two rows of tiles fill the card */
+  #check .stats { flex: 1 1 0; min-height: 0; grid-template-rows: repeat(2, minmax(0, 1fr)); }
 
-  /* Play: the status line holds two lines, and the Link log takes the height the stats leave */
-  #playMsg { min-height: 3em; }
+  /* Play: the stats sit under the heading, and the Link log takes all the height they leave */
   .log { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
   #log { flex: 1 1 0; min-height: 40px; max-height: none; }
 
@@ -361,25 +367,22 @@ select, input[type="file"] {
      column's width (the panel's stage has none of its own) */
   .kit { flex: 1 1 0; min-height: 0; height: auto; width: calc(var(--lcd-h) * 3 / 4 + 30px); max-width: none; }
   #lcd { height: var(--lcd-h); width: auto; }
-  .screen .note { min-height: 3lh; } /* the caption's length does not resize the kit */
+  .screen .note { min-height: 3lh; } /* the note's height does not resize the kit */
 }
 
-/* A short window: the wordmark drops to 3x and the header to 60 px; the Convert card's waveform
-   may shrink to 32 px and its rows close up, so a loaded song still fits at 1280 x 640 */
+/* A short window: the wordmark drops to 3x and the header to 60 px; the drop zone's status keeps one
+   line, and Kiểm bám nhịp closes up its padding, so the left column fits at 1280 x 640 */
 :root.short { --head: 60px; }
 :where(:root.short) {
   .wordmark { width: 189px; height: 36px; }
-  .wave { min-height: 32px; }
-  .song-head { margin-top: 8px; }
-  .meter-row { row-gap: 6px; margin-top: 8px; }
-  .downloads { margin-top: 8px; }
+  .drop .msg { -webkit-line-clamp: 1; }
+  #check { padding-block: 10px; }
+  #check .stats { gap: 6px; margin-top: 8px; }
+  #check .stats > div { padding: 1px 10px; }
+  #check .stats b { line-height: 1.3; }
   /* Connect: the facts of a live Link keep one row ("22,050 Hz" needs no label), Play gets the rest */
   #link { min-height: 170px; }
   .kv { column-gap: 14px; }
   #boardInfo > :last-child dt { display: none; }
   #log { min-height: 28px; }
-  /* Kiểm bám nhịp: once a result shows, the file-format hint goes and the detail keeps one line
-     (its title holds the rest), so the card leaves Convert its height */
-  #check:has(#checkOut:not(:empty)) .hint { display: none; }
-  .check-out > span:last-child { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
 }

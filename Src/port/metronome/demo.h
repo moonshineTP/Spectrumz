@@ -16,7 +16,7 @@
 #include <stdint.h>
 
 #include "beat.h"
-#include "scene_machine.h"
+#include "scene.h"
 
 #define DEMO_BEGIN_MS 6000u
 #define DEMO_READY_MS 4000u

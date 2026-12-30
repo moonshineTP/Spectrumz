@@ -1,10 +1,10 @@
 /**
  * @file show.h
  * @brief Dam Dam's show: a two-layer rig (head, body) that performs the Dance its
- *        Meter picks, drawn into an L8 framebuffer.
+ *        Meter picks, drawn into a frame of Palette indices.
  *
- * Every pixel is a Palette index (CONTEXT.md "Palette"). On the Board the LTDC scans
- * this buffer in L8 mode through its CLUT; on the PC the port expands it to ARGB8888.
+ * Every pixel is a Palette index (CONTEXT.md "Palette"), one byte. Each port looks the colour up:
+ * the Board writes RGB565 for the LTDC to scan (panel.c), the PC writes ARGB8888.
  *
  * Dances (CONTEXT.md "Dance"), fixed by the Meter (user decision, 30-12-2026): a bar of M beats
  * has M Nodes. A Node is a pose, reached exactly on its beat; between two beats every part follows
@@ -17,7 +17,7 @@
  * The footer shows one dot per Node, lit on the Node of this beat and red on a known Downbeat, so
  * an unknown Meter shows the two dots of its two Nodes, never red (user, 30-12-2026).
  * Choreography (show_rig) is pure integer math, independent of how the
- * rig is drawn; the L8 rasterizer behind show_update is one way to draw it. The art is
+ * rig is drawn; the rasterizer behind show_update is one way to draw it. The art is
  * Src/art/damdam.h: two overlapping layers, so the head may move within the art's slack
  * against the body with no gap at the neck.
  */
@@ -57,7 +57,7 @@ typedef enum {
 } show_theme_t;
 
 /* Fade ramps: step i of 0..3 mixes (4 - i) / 5 of the colour with Espresso (80, 60, 40, 20 %).
- * An L8 pixel cannot be translucent, so a fading note steps through these slots instead. */
+ * A Palette index cannot be translucent, so a fading note steps through these slots instead. */
 #define SHOW_FADE_STEPS 4
 #define SHOW_FADE_SNOW 8
 #define SHOW_FADE_HOLLY 12
@@ -136,11 +136,11 @@ show_rig_t show_rig(const beat_pos_t *p, uint8_t meter);
  * round((col - ART_W / 2) * 2.7) from the canvas centre and its rows at round((row - ART_H) * 2.7)
  * from the feet, halves away from zero, so left and right mirror exactly and both layers share
  * one grid. Rigid images cannot shear, so both slide
- * by body.lean / 2, the body's mean shift under the lean (ADR 0006); the L8 raster takes
+ * by body.lean / 2, the body's mean shift under the lean (ADR 0006); the raster takes
  * that back and shears row by row. At rest they land exactly where the raster draws them.
  * The head-minus-body offset is (rig->head.x, rig->head.y) scaled and cut towards 0, which stays
- * inside the art's slack, so placing the two images opens no gap at the neck. The Board's TouchGFX
- * View moves its two Image widgets to these points.
+ * inside the art's slack, so placing the two images opens no gap at the neck. This is for a port
+ * that moves two whole images. The kit does not: it draws pixel by pixel, with show_update.
  */
 void show_place(const show_rig_t *rig, int16_t *body_x, int16_t *body_y, int16_t *head_x,
                 int16_t *head_y);
@@ -151,7 +151,7 @@ void show_place(const show_rig_t *rig, int16_t *body_x, int16_t *body_y, int16_t
  *
  * cy is the ground line (the feet bottom at rest) and stays put while the cat hops; rx and
  * ry shrink with the height above it (a dip keeps the full shadow) and never drop below 1.
- * cx follows the body as the Board's rigid images place it, lean/2 included; the L8 raster
+ * cx follows the body as show_place puts it, lean/2 included; the raster
  * shears the feet in place and so draws the ellipse at cx - body.lean / 2. Draw it after the
  * footer and before the cat.
  */

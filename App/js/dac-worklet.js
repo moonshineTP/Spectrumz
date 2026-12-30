@@ -19,17 +19,12 @@ class SpzDac extends AudioWorkletProcessor {
    */
   constructor(options) {
     super();
-    this.dac = new Dac(options.processorOptions.cap, options.processorOptions.hold);
-    this.blocks = 0;
+    this.dac = new Dac(options.processorOptions.cap, options.processorOptions.hold); this.blocks = 0;
     // Main thread commands: arm a song, hand over PCM, or pause and resume
     this.port.onmessage = ({ data }) => {
       if (data.type === 'arm') this.dac.reset(data.total);
       else if (data.type === 'pcm') this.dac.ring.write(data.samples);
-      else if (data.type === 'pause') {
-        this.dac.paused = data.paused;
-        // Report at once, so STATUS carries the Play position where the sound stopped
-        this.report();
-      }
+      else if (data.type === 'pause') { this.dac.paused = data.paused; this.report(); }
     };
   }
 

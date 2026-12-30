@@ -1,0 +1,22 @@
+# Ratchet for the size gates: a pull request should not grow the owned files, SLOC or tests.
+name: Size ratchet
+
+on:
+  pull_request:
+    paths: ["Src/**", "App/**", "Sim/**", ".github/budget.py"]
+
+jobs:
+  budget:
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      # Report only until the viva is over: a red number must not block the open pull requests
+      - name: Size against the base branch
+        continue-on-error: true
+        env:
+          BASE: origin/${{ github.base_ref }}
+        run: python3 .github/budget.py "$BASE" HEAD

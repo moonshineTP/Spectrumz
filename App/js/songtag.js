@@ -15,22 +15,10 @@ const EXTENSION = /\.(mp3|wav|flac|ogg|m4a|aac|opus|webm|spz)$/i;
 
 /** The words, 128 of them. */
 export const SONG_WORDS = Object.freeze([
-  'ECHO', 'LYNX', 'WAVE', 'JAZZ', 'PURR', 'MOSS', 'FERN', 'KITE',
-  'GLOW', 'BASS', 'STAR', 'MOON', 'LARK', 'VIBE', 'BEAT', 'TUNE',
-  'SOUL', 'MINT', 'SAGE', 'WREN', 'DOVE', 'FAWN', 'COVE', 'DUNE',
-  'MIST', 'HAZE', 'DAWN', 'DUSK', 'GALE', 'RAIN', 'SNOW', 'LEAF',
-  'PINE', 'PLUM', 'PEAR', 'LIME', 'DRUM', 'FOLK', 'ROCK', 'FUNK',
-  'BLUE', 'GOLD', 'JADE', 'RUBY', 'OPAL', 'ONYX', 'SILK', 'WOOL',
-  'CLAY', 'SAND', 'PEAT', 'KELP', 'REED', 'ROSE', 'LILY', 'IRIS',
-  'YARN', 'LOOM', 'BELL', 'GONG', 'HARP', 'LUTE', 'FIFE', 'HORN',
-  'PIPE', 'SOLO', 'DUET', 'TRIO', 'ARIA', 'HYMN', 'REEL', 'RIFF',
-  'STEP', 'SWAY', 'SPIN', 'LEAP', 'DASH', 'DART', 'SOAR', 'TIDE',
-  'SURF', 'FOAM', 'REEF', 'ISLE', 'PEAK', 'VALE', 'GLEN', 'DALE',
-  'MEAD', 'NOON', 'DEW', 'FOG', 'SUN', 'SKY', 'SEA', 'ORB',
-  'GEM', 'ARC', 'RAY', 'HUM', 'JAM', 'POP', 'BOP', 'ZAP',
-  'ZIP', 'FOX', 'OWL', 'CAT', 'PAW', 'NAP', 'ZOO', 'OAK',
-  'ELM', 'ASH', 'BAY', 'FIG', 'JIG', 'AIR', 'ICE', 'ZEN',
-  'VIM', 'JOY', 'WARM', 'CALM', 'SOFT', 'WILD', 'NEON', 'HALO',
+  'ECHO', 'LYNX', 'WAVE', 'JAZZ', 'PURR', 'MOSS', 'FERN', 'KITE', 'GLOW', 'BASS', 'STAR', 'MOON', 'LARK', 'VIBE', 'BEAT', 'TUNE', 'SOUL', 'MINT', 'SAGE', 'WREN', 'DOVE', 'FAWN', 'COVE', 'DUNE', 'MIST', 'HAZE', 'DAWN', 'DUSK', 'GALE', 'RAIN', 'SNOW', 'LEAF',
+  'PINE', 'PLUM', 'PEAR', 'LIME', 'DRUM', 'FOLK', 'ROCK', 'FUNK', 'BLUE', 'GOLD', 'JADE', 'RUBY', 'OPAL', 'ONYX', 'SILK', 'WOOL', 'CLAY', 'SAND', 'PEAT', 'KELP', 'REED', 'ROSE', 'LILY', 'IRIS', 'YARN', 'LOOM', 'BELL', 'GONG', 'HARP', 'LUTE', 'FIFE', 'HORN',
+  'PIPE', 'SOLO', 'DUET', 'TRIO', 'ARIA', 'HYMN', 'REEL', 'RIFF', 'STEP', 'SWAY', 'SPIN', 'LEAP', 'DASH', 'DART', 'SOAR', 'TIDE', 'SURF', 'FOAM', 'REEF', 'ISLE', 'PEAK', 'VALE', 'GLEN', 'DALE', 'MEAD', 'NOON', 'DEW', 'FOG', 'SUN', 'SKY', 'SEA', 'ORB',
+  'GEM', 'ARC', 'RAY', 'HUM', 'JAM', 'POP', 'BOP', 'ZAP', 'ZIP', 'FOX', 'OWL', 'CAT', 'PAW', 'NAP', 'ZOO', 'OAK', 'ELM', 'ASH', 'BAY', 'FIG', 'JIG', 'AIR', 'ICE', 'ZEN', 'VIM', 'JOY', 'WARM', 'CALM', 'SOFT', 'WILD', 'NEON', 'HALO',
 ]);
 
 /**
@@ -38,9 +26,7 @@ export const SONG_WORDS = Object.freeze([
  * @param {string} tag raw tag
  * @returns {string} clean tag, '' for none
  */
-export function sanitizeTag(tag) {
-  return String(tag ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, TAG_MAX);
-}
+export function sanitizeTag(tag) { return String(tag ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, TAG_MAX); }
 
 /**
  * The Song tag of a file name or title. A song and its saved .spz give the same word: case, the

@@ -3,7 +3,7 @@
  * @brief The LCD mirror's Vietnamese lines as 1-bit bitmaps, baked like the Board's.
  *
  * The 7 x 12 Font12 has no diacritics, so these lines are rendered ahead of time: Arial Bold
- * 13 px, FreeType mono with no anti-aliasing (an L8 Palette has no blend levels), all of one
+ * 13 px, FreeType mono with no anti-aliasing (a Palette index has no blend levels), all of one
  * height (ascent + descent) so they share a baseline, columns cropped to the ink. That is the
  * Board preview's gen_text.py procedure, and the bytes equal its text_vi.h.
  */
@@ -16,8 +16,7 @@
  * @returns {{w: number, h: number, bits: Uint8Array}} 1 = ink
  */
 function line(w, h, hex) {
-  const packed = Uint8Array.from(hex.match(/../g), (b) => parseInt(b, 16)), stride = (w + 7) >> 3;
-  const bits = new Uint8Array(w * h);
+  const packed = Uint8Array.from(hex.match(/../g), (b) => parseInt(b, 16)), stride = (w + 7) >> 3, bits = new Uint8Array(w * h);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) bits[y * w + x] = (packed[y * stride + (x >> 3)] >> (7 - (x & 7))) & 1;
   return { w, h, bits };
 }

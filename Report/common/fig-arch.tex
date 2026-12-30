@@ -1,31 +1,61 @@
 % Report/common/fig-arch.tex: architecture figure shared by the spec and the report.
-\begin{tikzpicture}[font=\footnotesize, node distance=3.5mm and 4mm,
-  blk/.style={draw=damblue, fill=damblue!8, rounded corners=2pt, align=center, minimum height=8.5mm, inner sep=2.5pt, text width=#1},
-  blk/.default=2.35cm, ext/.style={draw=black!50, fill=black!4, rounded corners=2pt, align=center, minimum height=8mm, inner sep=2.5pt, text width=1.9cm},
-  arr/.style={-{Stealth[length=2mm]}, thick, damblue!80!black}, back/.style={-{Stealth[length=2mm]}, thick, okamber!90!black, dashed}]
-  % Grid: App column x = 0, Link x = 3.5, Board audio column x = 6.9, Board show column x = 10.3
+% Four columns on a 1.5 cm row grid: App x = 0, Link x = 4.2, Board audio x = 8.77,
+% Board show x = 13.11. Nodes are 10 mm high with 5 mm gaps; containers pad by 2.6 mm.
+\begin{tikzpicture}[font=\footnotesize,
+  blk/.style={draw=damblue, fill=damblue!8, rounded corners=2.5pt, align=center,
+    minimum height=10mm, inner sep=3pt, text width=#1},
+  blk/.default=3.05cm,
+  ext/.style={draw=black!45, fill=black!5, rounded corners=2.5pt, align=center,
+    minimum height=10mm, inner sep=3pt, text width=#1},
+  ext/.default=3.05cm,
+  arr/.style={-{Stealth[length=2.2mm, width=1.45mm]}, thick, damblue!80!black},
+  back/.style={-{Stealth[length=2.2mm, width=1.45mm]}, thick, okamber!90!black, dashed},
+  box/.style={draw=damblue, dashed, rounded corners=3pt, inner sep=0.26cm}]
+  % App column (x = 0)
   \node[ext] (src) at (0,0) {File nhạc\\mp3, flac, wav};
-  \node[blk] (dec) at (0,-1.3) {Giải mã, đổi về\\22{,}05~kHz một kênh};
-  \node[blk] (bt) at (0,-2.6) {Tìm tempo, rải\\Beat mark, Meter};
-  \node[blk] (ses) at (0,-3.9) {LinkSession:\\gửi theo Credit};
-  \begin{scope}[on background layer]\node[draw=damblue, dashed, rounded corners, fit=(src)(ses), inner sep=4pt, label={[font=\small\bfseries, text=damblue]above:App (Chrome)}] (appbox) {};\end{scope}
-  \node[ext, text width=2.1cm] (link) at (3.45,-1.3) {Link: cổng COM ảo\\921{,}600 baud};
-  \node[blk=2.6cm] (rx) at (6.9,-1.3) {USART1 nhận bằng DMA\\\texttt{link\_feed}};
-  \node[blk=2.6cm] (ring) at (6.9,-2.6) {Playout buffer\\$C = 32{,}768$ mẫu};
-  \node[blk=2.6cm] (dac) at (6.9,-3.9) {DAC + DMA vòng\\TIM7 kích $f_s$};
-  \node[blk=2.4cm] (beat) at (10.3,-1.3) {\texttt{beat\_locate}\\$\varphi$, $j$, $k$};
-  \node[blk=2.4cm] (show) at (10.3,-2.6) {\texttt{show\_rig},\\\texttt{show\_place}};
-  \node[blk=2.4cm] (gfx) at (10.3,-3.9) {TouchGFX View:\\ảnh đầu, ảnh thân};
-  \begin{scope}[on background layer]\node[draw=damblue, dashed, rounded corners, fit=(rx)(dac)(beat)(gfx), inner sep=4pt, label={[font=\small\bfseries, text=damblue]above:Board STM32F429I-DISC1}] (bbox) {};\end{scope}
-  \node[ext] (spk) at (6.9,-5.25) {Ampli và loa};
-  \node[ext] (lcd) at (10.3,-5.25) {LCD ILI9341};
-  % Data, top to bottom in each column
-  \draw[arr] (src) -- (dec); \draw[arr] (dec) -- (bt); \draw[arr] (bt) -- (ses);
-  \draw[arr] (ses.east) -| node[pos=0.25, below, font=\scriptsize]{file Spectrumz} ([xshift=3mm]link.south);
-  \draw[arr] ([yshift=1.5mm]link.east) -- ([yshift=1.5mm]rx.west);
+  \node[blk] (dec) at (0,-1.5) {Giải mã, đổi về\\22{,}05~kHz một kênh};
+  \node[blk] (bt) at (0,-3.0) {Tìm tempo, rải\\Beat mark, Meter};
+  \node[blk] (ses) at (0,-4.5) {LinkSession:\\gửi theo Credit};
+  \begin{scope}[on background layer]
+    \node[box, fit=(src)(ses)] (appbox) {};
+  \end{scope}
+  \node[font=\small\bfseries, text=damblue, anchor=south] at ([yshift=3pt]appbox.north) {App (Chrome)};
+  % Link column (x = 4.2)
+  \node[ext] (link) at (4.2,-1.5) {Link: cổng COM ảo\\921{,}600 baud};
+  % Board columns (x = 8.77 audio, x = 13.11 show)
+  \node[blk=3.10cm] (rx) at (8.77,-1.5) {USART1 nhận bằng\\DMA $\cdot$ \texttt{link\_feed}};
+  \node[blk=3.10cm] (ring) at (8.77,-3.0) {Playout buffer\\$C = 32{,}768$ mẫu};
+  \node[blk=3.10cm] (dac) at (8.77,-4.5) {DAC + DMA vòng\\TIM7 kích $f_s$};
+  \node[blk=2.55cm] (beat) at (13.11,-1.5) {\texttt{beat\_locate}\\$\varphi$, $j$, $k$};
+  \node[blk=2.55cm] (show) at (13.11,-3.0) {\texttt{show\_rig},\\vẽ khung hình};
+  \node[blk=2.55cm] (gfx) at (13.11,-4.5) {RGB565, tráo\\khung LTDC};
+  \begin{scope}[on background layer]
+    \node[box, fit=(rx)(dac)(beat)(gfx)] (bbox) {};
+  \end{scope}
+  \node[font=\small\bfseries, text=damblue, anchor=south] at ([yshift=3pt]bbox.north) {Board STM32F429I-DISC1};
+  % Peripherals below the Board, with a 6 mm gap under its border
+  \node[ext=3.10cm] (spk) at (8.77,-6.36) {PAM8403, loa};
+  \node[ext=2.55cm] (lcd) at (13.11,-6.36) {LCD ILI9341};
+  % App pipeline, top to bottom
+  \draw[arr] (src) -- (dec);
+  \draw[arr] (dec) -- (bt);
+  \draw[arr] (bt) -- (ses);
+  % App -> Link carries the Spectrumz file; Link -> App carries STATUS
+  \draw[arr] ([yshift=3.4mm]ses.east) -| ([xshift=5.5mm]link.south);
+  \node[font=\scriptsize, anchor=north] at (3.08,-4.27) {file Spectrumz};
+  \draw[back] ([xshift=-5.5mm]link.south) |- ([yshift=-3.4mm]ses.east);
+  \node[font=\scriptsize, anchor=west, text=okamber!90!black] at (3.77,-3.15) {STATUS: Credit, $n$};
+  % Link <-> USART1: frames forward on top, STATUS back underneath
+  \draw[arr] ([yshift=2mm]link.east) -- ([yshift=2mm]rx.west);
   \draw[back] ([yshift=-2mm]rx.west) -- ([yshift=-2mm]link.east);
-  \draw[back] ([xshift=-4mm]link.south) |- node[pos=0.3, left, font=\scriptsize, text=okamber!90!black, align=right]{STATUS:\\Credit, $n$} ([yshift=2.5mm]ses.east);
-  \draw[arr] (rx) -- (ring); \draw[arr] (ring) -- (dac); \draw[arr] (dac) -- (spk);
-  \draw[arr] (ring.east) -- ++(0.45,0) |- node[pos=0.25, left, font=\scriptsize]{$n$} (beat.west);
-  \draw[arr] (beat) -- (show); \draw[arr] (show) -- (gfx); \draw[arr] (gfx) -- (lcd);
-\end{tikzpicture}
+  % Board audio chain and the play position handed to beat_locate
+  \draw[arr] (rx) -- (ring);
+  \draw[arr] (ring) -- (dac);
+  \draw[arr] (dac) -- (spk);
+  \draw[arr] (ring.east) -- (11.08,-3.0) -- (11.08,-1.5) -- (beat.west);
+  \node[font=\scriptsize, anchor=west] at (11.13,-2.25) {$n$};
+  % Board show chain
+  \draw[arr] (beat) -- (show);
+  \draw[arr] (show) -- (gfx);
+  \draw[arr] (gfx) -- (lcd);
+\end{tikzpicture}%

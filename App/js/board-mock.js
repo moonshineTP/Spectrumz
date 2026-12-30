@@ -19,10 +19,10 @@ import { SAMPLE_RATE } from './spz.js';
 import * as input from './input.js';
 
 export const MOCK_CAP = 32768;   // Playout buffer, samples: 1.49 s at 22,050 Hz, a power of two
-export const MOCK_VERSION = 1;   // firmware version the Board ảo reports
-export const STATUS_MS = 20;     // STATUS period (protocol.md)
-export const SILENT_MS = 3000;   // no valid frame for this long: back to Begin
-export const BOOT_MS = 600;      // after RESET or power-on the firmware says nothing this long
+const MOCK_VERSION = 1;   // firmware version the Board ảo reports
+const STATUS_MS = 20;     // STATUS period (protocol.md)
+const SILENT_MS = 3000;   // no valid frame for this long: back to Begin
+const BOOT_MS = 600;      // after RESET or power-on the firmware says nothing this long
 
 /** DAC in an AudioWorklet: audible, runs on the audio thread. */
 export class WorkletDac {
@@ -132,7 +132,6 @@ export class MockBoard {
     this.received = 0;
     this.marks = [];
     this.doneLogged = false;
-    this.meter = 0;
     this.tag = '';         // Song tag of the last START, '' for none
     this.plugged = true;   // the USB cable: power and Link
     this.bootUntil = 0;    // the firmware runs from this time on
@@ -208,12 +207,19 @@ export class MockBoard {
     this.log(paused ? 'USER: paused' : 'USER: resumed');
   }
 
-  /** Forgets everything a restarted firmware forgets, and shows Begin. */
-  restart() {
+  /** Silences the DAC and clears the stream counters. */
+  stopStream() {
     this.dac.arm(0);
     this.state = STATE.IDLE;
+    this.total = 0;
+    this.received = 0;
+  }
+
+  /** Forgets everything a restarted firmware forgets, and shows Begin. */
+  restart() {
+    this.stopStream();
     this.scene = 'begin';
-    this.total = this.received = this.meter = this.turned = 0;
+    this.turned = 0;
     this.tag = '';
     this.marks = [];
     this.doneLogged = false;
@@ -258,14 +264,13 @@ export class MockBoard {
       case MSG.START: {
         if (p.length < START_BYTES) return this.log('START too short');
         this.total = v.getUint32(8, true);
-        this.meter = p[5];
         this.tag = startTag(p);
         this.marks = [];
         this.received = 0;
         this.doneLogged = false;
         this.dac.arm(this.total);
         this.state = STATE.LOADING;
-        this.log(`START${this.tag ? ` [${this.tag}]` : ''} ${v.getUint32(0, true)} Hz, ${this.total} samples, ${v.getUint32(12, true)} beats, M=${this.meter}`);
+        this.log(`START${this.tag ? ` [${this.tag}]` : ''} ${v.getUint32(0, true)} Hz, ${this.total} samples, ${v.getUint32(12, true)} beats, M=${p[5]}`);
         return;
       }
       // Beat marks, appended in order
@@ -285,10 +290,7 @@ export class MockBoard {
       }
       // Stop: silence and go idle
       case MSG.STOP:
-        this.dac.arm(0);
-        this.state = STATE.IDLE;
-        this.total = 0;
-        this.received = 0;
+        this.stopStream();
         this.tag = '';
         this.log('STOP');
         return;
@@ -315,10 +317,7 @@ export class MockBoard {
     // A silent App: drop any stream and show Begin, but play out what is buffered first
     const silent = performance.now() - this.lastRxAt >= this.silentMs;
     if (silent && this.scene !== 'begin' && (this.state !== STATE.PLAYING || this.received <= r.rd)) {
-      this.dac.arm(0);
-      this.state = STATE.IDLE;
-      this.total = 0;
-      this.received = 0;
+      this.stopStream();
       this.scene = 'begin';
       this.log('Link silent: Begin');
     }

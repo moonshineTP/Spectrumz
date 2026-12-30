@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 838 346" width="838" height="346" font-family="Arial, Helvetica, sans-serif" style="color-scheme: light dark" role="img" aria-labelledby="title desc">
+<title id="title">Phách, ô nhịp, Downbeat, Beat phase và Flip</title>
+<desc id="desc">Hai ô nhịp 4/4 ở 120 BPM, chín Beat mark cách nhau 11,025 mẫu, phách đầu mỗi ô là Downbeat. Phách thứ sáu được phóng to và chia thành ba Flip; Play position 59,535 cho Beat phase 0.40 và Flip 1.</desc>
+<style>
+  .bg { fill: #FBF6EE }
+  .ink { fill: #2B2118 }
+  .sub { fill: #5b5149 }
+  .rule { stroke: #8c8178; fill: none }
+  .beat { fill: #3A6EA5 }
+  .down { fill: #D62828 }
+  .beat-line { stroke: #3A6EA5; fill: none }
+  .down-line { stroke: #D62828; fill: none }
+  .wash { fill: #3A6EA5; fill-opacity: 0.13 }
+  .mono { font-family: Consolas, 'Courier New', monospace }
+  @media (prefers-color-scheme: dark) {
+    .bg { fill: #1e1913 }
+    .ink { fill: #D7CEC6 }
+    .sub { fill: #ADA59E }
+    .rule { stroke: #847B73 }
+    .beat, .wash { fill: #5B8FC7 }
+    .wash { fill-opacity: 0.22 }
+    .down { fill: #E5484D }
+    .beat-line { stroke: #5B8FC7 }
+    .down-line { stroke: #E5484D }
+  }
+</style>
+<rect class="bg" width="838" height="346"/>
+<text class="ink" x="17" y="30" font-size="20" text-anchor="start" font-weight="bold">Phách, ô nhịp và Flip</text>
+<text class="sub" x="17" y="49" font-size="12" text-anchor="start">Ví dụ: 4/4 ở 120 BPM. Một phách dài 0.5 giây = 11,025 mẫu ở 22,050 Hz.</text>
+<path class="rule" stroke-width="1.5" d="M46 84V77H414V84"/>
+<text class="ink" x="230" y="71" font-size="12" text-anchor="middle" font-weight="bold">ô nhịp 1: M = 4 phách</text>
+<path class="rule" stroke-width="1.5" d="M426 84V77H794V84"/>
+<text class="ink" x="610" y="71" font-size="12" text-anchor="middle" font-weight="bold">ô nhịp 2: M = 4 phách</text>
+<path class="rule" stroke-width="1.5" d="M40 118H800"/>
+<circle class="down" cx="40" cy="118" r="9"/>
+<text class="ink" x="40" y="103" font-size="12" text-anchor="middle" font-weight="bold">1</text>
+<text class="ink" x="40" y="143" font-size="12" text-anchor="middle">b₀</text>
+<text class="sub mono" x="40" y="158" font-size="11" text-anchor="middle">0</text>
+<circle class="beat" cx="135" cy="118" r="6"/>
+<text class="ink" x="135" y="103" font-size="12" text-anchor="middle">2</text>
+<text class="ink" x="135" y="143" font-size="12" text-anchor="middle">b₁</text>
+<text class="sub mono" x="135" y="158" font-size="11" text-anchor="middle">11,025</text>
+<circle class="beat" cx="230" cy="118" r="6"/>
+<text class="ink" x="230" y="103" font-size="12" text-anchor="middle">3</text>
+<text class="ink" x="230" y="143" font-size="12" text-anchor="middle">b₂</text>
+<text class="sub mono" x="230" y="158" font-size="11" text-anchor="middle">22,050</text>
+<circle class="beat" cx="325" cy="118" r="6"/>
+<text class="ink" x="325" y="103" font-size="12" text-anchor="middle">4</text>
+<text class="ink" x="325" y="143" font-size="12" text-anchor="middle">b₃</text>
+<text class="sub mono" x="325" y="158" font-size="11" text-anchor="middle">33,075</text>
+<circle class="down" cx="420" cy="118" r="9"/>
+<text class="ink" x="420" y="103" font-size="12" text-anchor="middle" font-weight="bold">1</text>
+<text class="ink" x="420" y="143" font-size="12" text-anchor="middle">b₄</text>
+<text class="sub mono" x="420" y="158" font-size="11" text-anchor="middle">44,100</text>
+<circle class="beat" cx="515" cy="118" r="6"/>
+<text class="ink" x="515" y="103" font-size="12" text-anchor="middle">2</text>
+<text class="ink" x="515" y="143" font-size="12" text-anchor="middle">b₅</text>
+<text class="sub mono" x="515" y="158" font-size="11" text-anchor="middle">55,125</text>
+<circle class="beat" cx="610" cy="118" r="6"/>
+<text class="ink" x="610" y="103" font-size="12" text-anchor="middle">3</text>
+<text class="ink" x="610" y="143" font-size="12" text-anchor="middle">b₆</text>
+<text class="sub mono" x="610" y="158" font-size="11" text-anchor="middle">66,150</text>
+<circle class="beat" cx="705" cy="118" r="6"/>
+<text class="ink" x="705" y="103" font-size="12" text-anchor="middle">4</text>
+<text class="ink" x="705" y="143" font-size="12" text-anchor="middle">b₇</text>
+<text class="sub mono" x="705" y="158" font-size="11" text-anchor="middle">77,175</text>
+<path class="rule" stroke-width="1.5" d="M800 112V124"/>
+<text class="ink" x="800" y="143" font-size="12" text-anchor="middle">b₈</text>
+<text class="sub mono" x="800" y="158" font-size="11" text-anchor="middle">88,200</text>
+<circle class="down" cx="574" cy="45" r="6"/>
+<text class="ink" x="586" y="49" font-size="12" text-anchor="start">Downbeat: phách đầu ô</text>
+<circle class="beat" cx="734" cy="45" r="5"/>
+<text class="ink" x="744" y="49" font-size="12" text-anchor="start">phách thường</text>
+<path class="rule" stroke-width="1" stroke-dasharray="4 4" d="M515 164L40 188M610 164L800 188"/>
+<rect class="wash" x="41" y="188" width="251.333" height="50" rx="4"/>
+<text class="ink" x="166.667" y="210" font-size="13" text-anchor="middle" font-weight="bold">Flip j = 0</text>
+<text class="sub mono" x="166.667" y="227" font-size="11" text-anchor="middle">3,675 mẫu</text>
+<rect class="wash" x="294.333" y="188" width="251.333" height="50" rx="4"/>
+<text class="ink" x="420" y="210" font-size="13" text-anchor="middle" font-weight="bold">Flip j = 1</text>
+<text class="sub mono" x="420" y="227" font-size="11" text-anchor="middle">3,675 mẫu</text>
+<rect class="wash" x="547.667" y="188" width="251.333" height="50" rx="4"/>
+<text class="ink" x="673.333" y="210" font-size="13" text-anchor="middle" font-weight="bold">Flip j = 2</text>
+<text class="sub mono" x="673.333" y="227" font-size="11" text-anchor="middle">3,675 mẫu</text>
+<text class="ink" x="40" y="254" font-size="12" text-anchor="start">φ = 0</text>
+<text class="sub mono" x="40" y="268" font-size="11" text-anchor="start">55,125</text>
+<text class="ink" x="293.333" y="254" font-size="12" text-anchor="middle">1/3</text>
+<text class="sub mono" x="293.333" y="268" font-size="11" text-anchor="middle">58,800</text>
+<text class="ink" x="546.667" y="254" font-size="12" text-anchor="middle">2/3</text>
+<text class="sub mono" x="546.667" y="268" font-size="11" text-anchor="middle">62,475</text>
+<text class="ink" x="800" y="254" font-size="12" text-anchor="end">φ = 1</text>
+<text class="sub mono" x="800" y="268" font-size="11" text-anchor="end">66,150</text>
+<path class="down-line" stroke-width="2" d="M344 182V272"/>
+<path class="down" d="M338 280L344 271L350 280Z"/>
+<text class="ink" x="356" y="284" font-size="12" text-anchor="start" font-weight="bold">Play position n = 59,535</text>
+<text class="ink mono" x="17" y="308" font-size="13" text-anchor="start">φ = (n − b₅) / (b₆ − b₅) = 4,410 / 11,025 = 0.40</text>
+<text class="ink mono" x="17" y="328" font-size="13" text-anchor="start">k = ⌈6 × 11,025 / 22,050⌉ = 3 Flip mỗi phách;  j = ⌊0.40 × 3⌋ = 1</text>
+</svg>

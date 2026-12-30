@@ -11,9 +11,9 @@
 import { FrameParser, encodeFrame, parseHelloAck, parseStatus, startPayload, MSG, STATE, MAX_PAYLOAD } from './link.js';
 import { spzSections } from './spz.js';
 
-export const HELLO_TIMEOUT_MS = 500; // per HELLO try at Connect
-export const HELLO_EVERY_MS = 1000;  // a HELLO after this long without sending any frame
-export const SILENT_MS = 3000;       // no HELLO_ACK or STATUS for this long = Link lost
+const HELLO_TIMEOUT_MS = 500; // per HELLO try at Connect
+const HELLO_EVERY_MS = 1000;  // a HELLO after this long without sending any frame
+const SILENT_MS = 3000;       // no HELLO_ACK or STATUS for this long = Link lost
 export const STALL_MS = 1500;        // after the last PCM: empty buffer, still Play position = end
 
 /** One Link to one Board (real or ảo). */
@@ -47,6 +47,12 @@ export class LinkSession {
 
   /** @returns {number} frames dropped for a bad CRC */
   get crcErrors() { return this.parser.crcErrors; }
+
+  /** @returns {SerialPort | null} the granted port under a real Link, else null */
+  get port() { return this.t.port ?? null; }
+
+  /** @returns {?import('./board-mock.js').MockBoard} the Board ảo under a mock Link, else null */
+  get board() { return this.t.board ?? null; }
 
   /**
    * Routes one Board → App frame.

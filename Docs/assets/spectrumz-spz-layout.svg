@@ -1,0 +1,151 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 838 420" width="838" height="420" font-family="Arial, Helvetica, sans-serif" style="color-scheme: light dark" role="img" aria-labelledby="title desc">
+<title id="title">Cấu trúc file .spz (SPZ1)</title>
+<desc id="desc">Header 24 byte, bảng Beat mark u32, khối PCM s16le 22,050 Hz mono. Byte 4 đến 23 là payload của START. Mọi số nguyên là little-endian.</desc>
+<style>
+  .bg { fill: #FBF6EE }
+  .ink { fill: #2B2118 }
+  .sub { fill: #5b5149 }
+  .rule { stroke: #8c8178 }
+  .mono { font-family: Consolas, 'Courier New', monospace }
+  @media (prefers-color-scheme: dark) {
+    .bg { fill: #1e1913 }
+    .ink { fill: #D7CEC6 }
+    .sub { fill: #ADA59E }
+    .rule { stroke: #847B73 }
+  }
+</style>
+<rect class="bg" width="838" height="420"/>
+
+<text class="ink" x="17" y="30" font-size="20" font-weight="bold">Cấu trúc file .spz (SPZ1)</text>
+<text class="sub" x="17" y="49" font-size="12">Header 24 byte, rồi Beat mark, rồi PCM. Mọi số nguyên đều little-endian (LE); meter = 0 là chưa rõ nhịp.</text>
+
+<!-- Header ruler: 1 byte = 33.5 px, byte 0 at x = 17 -->
+<g class="sub" font-size="11" text-anchor="middle">
+  <text x="84" y="74">byte 0–3</text>
+  <text x="218" y="74">4–7</text>
+  <text x="301.75" y="74">8</text>
+  <text x="335.25" y="74">9</text>
+  <text x="385.5" y="74">10–11</text>
+  <text x="486" y="74">12–15</text>
+  <text x="620" y="74">16–19</text>
+  <text x="754" y="74">20–23</text>
+</g>
+<g stroke-width="2" fill-opacity="0.13">
+  <rect x="18" y="80" width="132" height="48" rx="5" fill="#D62828" stroke="#D62828"/>
+  <g fill="#3A6EA5" stroke="#3A6EA5">
+    <rect x="152" y="80" width="132" height="48" rx="5"/>
+    <rect x="285.5" y="80" width="32.5" height="48" rx="3"/>
+    <rect x="319" y="80" width="32.5" height="48" rx="3"/>
+    <rect x="353" y="80" width="65" height="48" rx="5"/>
+    <rect x="420" y="80" width="132" height="48" rx="5"/>
+    <rect x="554" y="80" width="132" height="48" rx="5"/>
+    <rect x="688" y="80" width="132" height="48" rx="5"/>
+  </g>
+</g>
+<g class="ink" font-size="13" font-weight="bold" text-anchor="middle">
+  <text x="84" y="101">magic "SPZ1"</text>
+  <text x="218" y="101">sample_rate</text>
+  <text x="301.75" y="101" font-size="11" font-weight="normal">bits</text>
+  <text x="335.25" y="101" font-size="11" font-weight="normal">meter</text>
+  <text x="385.5" y="101" font-size="12">reserved</text>
+  <text x="486" y="101">total_samples</text>
+  <text x="620" y="101">beat_count</text>
+  <text x="754" y="101">first_downbeat</text>
+</g>
+<g class="sub mono" font-size="11" text-anchor="middle">
+  <text x="84" y="119">4 × ASCII</text>
+  <text x="218" y="119">u32 LE</text>
+  <text x="301.75" y="119">u8</text>
+  <text x="335.25" y="119">u8</text>
+  <text x="385.5" y="119">u16 LE</text>
+  <text x="486" y="119">u32 LE</text>
+  <text x="620" y="119">u32 LE</text>
+  <text x="754" y="119">u32 LE</text>
+</g>
+<g class="rule" stroke-width="1" opacity="0.6">
+  <path d="M151 133V172 M285 133V172 M318.5 133V172 M352 133V172 M419 133V172 M553 133V172 M687 133V172" fill="none"/>
+</g>
+<g class="sub" font-size="11" text-anchor="middle">
+  <text x="84" y="143">nhận dạng file</text>
+  <text x="84" y="156" class="sub mono">53 50 5A 31</text>
+  <text x="218" y="143">tần số lấy mẫu</text>
+  <text x="218" y="156">22,050 Hz</text>
+  <text x="301.75" y="143">bit/</text>
+  <text x="301.75" y="156">mẫu</text>
+  <text x="301.75" y="169">= 16</text>
+  <text x="335.25" y="143">phách</text>
+  <text x="335.25" y="156">/ô</text>
+  <text x="335.25" y="169">0, 2–7</text>
+  <text x="385.5" y="143">dự trữ</text>
+  <text x="385.5" y="156">= 0</text>
+  <text x="486" y="143">tổng số mẫu</text>
+  <text x="486" y="156">PCM của bài</text>
+  <text x="620" y="143">số Beat mark</text>
+  <text x="620" y="156">trong bảng</text>
+  <text x="754" y="143">chỉ số Beat mark</text>
+  <text x="754" y="156">của Downbeat đầu</text>
+</g>
+
+<!-- Bytes 4..23: x = 151 to 821 -->
+<path d="M152 177V185H820V177 M486 185V190" fill="none" stroke="#3A6EA5" stroke-width="2"/>
+<text class="ink" x="486" y="204" font-size="13" font-weight="bold" text-anchor="middle">byte 4..23 = payload của START (TYPE 0x02, 20 byte)</text>
+<text class="sub" x="486" y="220" font-size="11" text-anchor="middle">App có thể nối thêm Song tag 4 byte vào khung START; tag này không nằm trong file.</text>
+<text class="sub" x="84" y="204" font-size="11" text-anchor="middle">không gửi đi</text>
+
+<!-- Whole file, not to scale -->
+<text class="ink" x="17" y="244" font-size="13" font-weight="bold">Toàn file <tspan class="sub" font-size="11" font-weight="normal">(không theo tỉ lệ; số dưới đây là offset tính bằng byte)</tspan></text>
+<g class="sub mono" font-size="11">
+  <text x="17" y="260">0</text>
+  <text x="137" y="260" text-anchor="middle">24</text>
+  <text x="397" y="260" text-anchor="middle">24 + 4·beat_count</text>
+  <text x="821" y="260" text-anchor="end">24 + 4·beat_count + 2·total_samples</text>
+</g>
+<g stroke-width="2" fill-opacity="0.13">
+  <rect x="18" y="265" width="118" height="58" rx="6" fill="#3A6EA5" stroke="#3A6EA5"/>
+  <rect x="138" y="265" width="258" height="58" rx="6" fill="#E07A00" stroke="#E07A00"/>
+  <rect x="398" y="265" width="422" height="58" rx="6" fill="#2a7f62" stroke="#2a7f62"/>
+</g>
+<g class="ink" font-size="13" font-weight="bold" text-anchor="middle">
+  <text x="77" y="290">header</text>
+  <text x="267" y="283">Beat mark × beat_count</text>
+  <text x="609" y="283">PCM × total_samples</text>
+</g>
+<g class="sub" font-size="11" text-anchor="middle">
+  <text x="77" y="308">24 byte</text>
+  <text x="267" y="299">u32 LE, chỉ số mẫu tăng dần</text>
+  <text x="267" y="315">mốc đóng ở cuối bảng ≥ total_samples</text>
+  <text x="609" y="299">s16le, 22,050 Hz, mono</text>
+  <text x="609" y="315">2 byte mỗi mẫu</text>
+  <text x="267" y="338">mốc thứ i ở byte 24 + 4·i</text>
+  <text x="609" y="338">mẫu thứ j ở byte 24 + 4·beat_count + 2·j</text>
+</g>
+
+<!-- Little-endian worked example -->
+<path class="rule" d="M17 349H821" stroke-width="1" stroke-dasharray="6 4" fill="none"/>
+<text class="ink" x="17" y="372" font-size="13" font-weight="bold">Ví dụ little-endian</text>
+<text class="ink" x="17" y="390" font-size="12">sample_rate = 22,050</text>
+<text class="ink mono" x="17" y="407" font-size="12">= 0x00005622</text>
+<g class="sub" font-size="11" text-anchor="middle">
+  <text x="245" y="366">byte 4</text>
+  <text x="297" y="366">byte 5</text>
+  <text x="349" y="366">byte 6</text>
+  <text x="401" y="366">byte 7</text>
+</g>
+<g fill="#3A6EA5" fill-opacity="0.13" stroke="#3A6EA5" stroke-width="2">
+  <rect x="221" y="372" width="48" height="26" rx="5"/>
+  <rect x="273" y="372" width="48" height="26" rx="5"/>
+  <rect x="325" y="372" width="48" height="26" rx="5"/>
+  <rect x="377" y="372" width="48" height="26" rx="5"/>
+</g>
+<g class="ink mono" font-size="15" font-weight="bold" text-anchor="middle">
+  <text x="245" y="390">22</text>
+  <text x="297" y="390">56</text>
+  <text x="349" y="390">00</text>
+  <text x="401" y="390">00</text>
+</g>
+<text class="sub" x="221" y="412" font-size="11">byte thấp</text>
+<text class="sub" x="425" y="412" font-size="11" text-anchor="end">byte cao</text>
+<path d="M284 408H362 M356 404L363 408L356 412" class="rule" fill="none" stroke-width="1.5"/>
+<text class="ink" x="453" y="382" font-size="12">Byte thấp nhất (0x22) đứng trước trong file.</text>
+<text class="ink mono" x="453" y="401" font-size="12">0x22 + 0x56 × 256 = 34 + 86 × 256 = 22,050</text>
+</svg>
