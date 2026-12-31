@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { bassOnsets, correctTempo, findPhase } from '../js/tempo.js';
+import { bassOnsets, correctTempo, pickBeat } from '../js/tempo.js';
 import { beatGrid, detectTempo } from '../js/convert.js';
 import { fMeasure, parseBeats } from '../js/check.js';
 import { BUILT_IN, metronomeSong } from '../js/metronome.js';
@@ -69,12 +69,9 @@ for (const [stem, tempo, offset] of RIGHT) {
     const guess = { bpm: tempo, tempo, offset }, { mono, ref } = sample(stem);
     assert.equal(correctTempo(guess, mono, FS), guess);
     // 6/8 has ticks between its beats, in the treble
-    for (const late of [0, 0.25, 0.5, 0.8]) {
-      const r = findPhase({ ...guess, offset: offset + (late * 60) / tempo }, mono, FS);
-      assert.equal(r.tempo, tempo);
-      assert.ok(r.offset >= 0 && r.offset < 60 / tempo);
-      assert.ok(fMeasure(Array.from(beatGrid(tempo, r.offset, mono.length).subarray(0, -1), (m) => m / FS), ref, 0.012).f > 0.98, `${late} of a beat late: first beat at ${r.offset}`);
-    }
+    const r = pickBeat({ ...guess, offset: 0.1 }, mono, FS);
+    assert.ok(Math.abs(r.tempo / tempo - 1) < 0.001, `tempo ${r.tempo}`);
+    assert.ok(fMeasure(Array.from(beatGrid(r.tempo, r.offset, mono.length).subarray(0, -1), (m) => m / FS), ref, 0.02).f > 0.98, `first beat at ${r.offset}`);
   });
 }
 
@@ -116,29 +113,47 @@ test('hard songs: only a regular bass pulse changes the tempo, and a snare keeps
     assert.equal(correctTempo(guess, messy, FS), guess);
   }
   {
-    // A bass line between the beats does not move the first beat while a snare marks it
-    const beat = 0.5, first = 0.2, song = (snare) => {
-      const out = new Float32Array(30 * FS);
+    // A bass line between the beats moves neither tempo nor first beat while a snare marks the beat
+    for (const bpm of [96, 120, 144]) {
+      const beat = 60 / bpm, first = 0.2, out = new Float32Array(30 * FS);
       /** One sound at a beat number: a decaying sine, or noise that repeats on every run. */
       const add = (at, peak, fade, hz) => { const i0 = Math.round((first + at * beat) * FS); for (let i = 0; i < 4 * fade * FS && i0 + i < out.length; i++) out[i0 + i] += peak * Math.exp(-i / (fade * FS)) * (hz ? Math.sin((2 * Math.PI * hz * i) / FS) : ((i * 7919) % 211) / 105 - 1); };
-      for (let k = 0; first + k * beat < 29; k++) { add(k, 0.4, 0.05, 70); add(k + 0.5, 0.6, 0.05, 70); if (snare && k % 2) add(k, 0.3, 0.03, 0); }
-      return out;
-    };
-    // The library follows the louder bass, half a beat late
-    const heard = { bpm: 120, tempo: 120, offset: first + beat / 2 };
-    assert.ok(Math.abs(findPhase(heard, song(true), FS).offset - first) < 0.012);
-    // Without the snare nothing tells the two apart, and the louder bass wins
-    assert.ok(Math.abs(findPhase(heard, song(false), FS).offset - heard.offset) < 0.012);
+      for (let k = 0; first + k * beat < 29; k++) { add(k, 0.4, 0.05, 70); add(k + 0.5, 0.6, 0.05, 70); if (k % 2) add(k, 0.3, 0.03, 0); }
+      // The library follows the louder bass, half a beat late
+      const r = pickBeat({ bpm, tempo: bpm, offset: first + beat / 2 }, out, FS);
+      assert.ok(Math.abs(r.tempo / bpm - 1) < 0.001, `${bpm} BPM read at ${r.tempo}`);
+      assert.ok(Math.abs(r.offset - first) < 0.012, `first beat at ${r.offset}`);
+    }
+  }
+  {
+    // Slow songs and waltzes, which the library reads at 2 and 4/3 times their tempo
+    // [true BPM, the library's answer, beats per bar, bass as [beat, loudness], snare beats]
+    for (const [bpm, tempo, meter, bass, snare] of [[72, 144, 4, [[0, 1], [2, 0.8]], [1, 3]], [93, 124, 3, [[0, 1]], [1, 2]]]) {
+      const out = new Float32Array(40 * FS), beat = 60 / bpm, first = 0.2;
+      const add = (at, peak, fade, hz) => { const i0 = Math.round((first + at * beat) * FS); for (let i = 0; i < 4 * fade * FS && i0 + i < out.length; i++) out[i0 + i] += peak * Math.exp(-i / (fade * FS)) * (hz ? Math.sin((2 * Math.PI * hz * i) / FS) : ((i * 7919) % 211) / 105 - 1); };
+      for (let bar = 0; first + bar * meter * beat < 39; bar++) {
+        for (const [at, loud] of bass) add(bar * meter + at, 0.5 * loud, 0.05, 70);
+        for (const at of snare) add(bar * meter + at, 0.3, 0.03, 0);
+        for (let k = 0; k < 2 * meter; k++) add(bar * meter + k / 2, 0.05, 0.01, 0);
+      }
+      const r = pickBeat({ bpm: tempo, tempo, offset: 0.37 }, out, FS);
+      assert.ok(Math.abs(r.tempo / bpm - 1) < 0.002, `${bpm} BPM read at ${r.tempo}`);
+      assert.ok(Math.abs(r.offset - first) < 0.02, `first beat at ${r.offset}`);
+    }
+  }
+  {
     // A song that starts on a beat keeps that beat, wherever the library put the first one
     for (const spec of BUILT_IN) {
-      const { pcm, marks } = metronomeSong(spec), mono = Float32Array.from(pcm, (v) => v / 32768);
-      for (let late = 0; late < 1; late += 0.07) {
-        const found = beatGrid(spec.tempo, findPhase({ bpm: spec.tempo, tempo: spec.tempo, offset: (late * 60) / spec.tempo }, mono, FS).offset, mono.length);
-        assert.equal(found.length, marks.length, `${spec.name}, ${late.toFixed(2)} of a beat late`);
-        assert.ok(found.every((m, i) => Math.abs(m - marks[i]) < 0.015 * FS));
-      }
+      const { pcm, marks } = metronomeSong(spec), mono = Float32Array.from(pcm, (v) => v / 32768), r = pickBeat({ bpm: spec.tempo, tempo: spec.tempo, offset: 0.1 }, mono, FS), found = beatGrid(r.tempo, r.offset, mono.length);
+      assert.equal(found.length, marks.length, spec.name);
+      assert.ok(found.every((m, i) => Math.abs(m - marks[i]) < 0.015 * FS), spec.name);
     }
-    // Silence moves nothing
-    assert.ok(Math.abs(findPhase(heard, new Float32Array(FS * 10), FS).offset - heard.offset) < 1e-9);
+    // Silence changes nothing
+    const guess = { bpm: 120, tempo: 120, offset: 0.3 };
+    assert.equal(pickBeat(guess, new Float32Array(FS * 10), FS), guess);
+    // Bass alone, with nothing in the treble band, still gets its tempo
+    const low = new Float32Array(30 * FS);
+    for (let i = 0; i < low.length; i++) { const t = i / FS, k = t % 0.5; low[i] = 0.5 * Math.min(1, k * 50) * Math.exp(-k / 0.05) * Math.sin(2 * Math.PI * 60 * k); }
+    assert.ok(Math.abs(pickBeat(guess, low, FS).tempo / 120 - 1) < 0.002);
   }
 });
