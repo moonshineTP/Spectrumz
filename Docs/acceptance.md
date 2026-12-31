@@ -1,6 +1,6 @@
 ---
 title: Acceptance record
-updated: 30-12-2026
+updated: 31-12-2026
 owner: Phạm Lâm Tùng (UC4)
 tags: [spectrumz, uc4, acceptance, measurement]
 ---
@@ -19,7 +19,7 @@ Three rules keep this page honest:
 
 | Id | Limit | On the PC, the Virtual Board or Renode | On the real kit | Verdict |
 |---|---|---|---|---|
-| **N1** beat tracking | F ≥ 0.80 within ±70 ms | click tracks: 0.991 to 0.994 on 8 of 8 (`Samples/MANIFEST.md`) | does not need the kit | click tracks pass; real music **not measured** |
+| **N1** beat tracking | F ≥ 0.80 within ±70 ms | click tracks: 0.991 to 0.994 on 8 of 8; built-in songs: 1.000 on 6 of 6; real voices over planted drums: F ≥ 0.80 on 53 of 96 | does not need the kit | passes when the bass falls on the beat; **fails on most real music** (below) |
 | **N2** no gaps | 0 Underruns in 10 minutes | songs of 32 s: 0 Underruns; 10 minutes: | songs of 10 s, by script: 0 Underruns, but one of three lost 768 samples to a line error before the fix of 18:03; 10 minutes: | **not measured** over 10 minutes |
 | **N3** picture and sound | Flip 0 within ±40 ms of the click | | | **not measured** |
 | **N4** smooth | ≥ 6 Flips a second | Renode, `528a8a6`: 6.00 at the least, 0 missed | 30-12-2026 17:34, `08d6edf`: 6.000 at the least, 0 of 558 missed | **pass**; repeat on the final image |
@@ -34,15 +34,62 @@ Times are +07. On the real kit the Link has run with scripts in place of the App
 
 ## N1 on real music
 
-The scorer is the App's "Kiểm bám nhịp" card. It compares all the App's Beat marks with all the marks of the reference, so the reference has to cover the **whole** clip. With only the first 30 s of a 45 s clip marked, even perfect marks score 0.78 and fail.
+Nobody has marked the beats of the real songs, and nobody has to. Two measurements replace the marks. Both ran on the PC on 31-12-2026 at 11:03, on the 45 s clips of levels 2 to 4.
 
-| Song | App tempo | Reference by | F | Verdict |
+To run them again, start `python -m http.server 8000` in the root of the repository and open `http://localhost:8000/App/tests/bench.html`. It takes about a minute and prints the two tables below. The App does the first one by itself on every song it loads.
+
+### Same song, changed on purpose
+
+The App analyses each song three more times: the first two thirds at 0.94 times the speed, the last two thirds at 1.06 times, and the middle two thirds as they are. The beats, the tempo and the Meter have to change by exactly that much.
+
+If two answers both reach F ≥ 0.80 against the true beats, then they agree with each other to at least F = 0.50 within ±140 ms, whatever the true beats are. An agreement under 0.50 therefore proves that one of the two answers fails N1.
+
+| Song | Tempo | Meter | Same answer | Least agreement | Verdict |
+|---|---|---|---|---|---|
+| casa-bossa-nova | 116.2 | 4 | 1/3 | 0.00 | contradicts itself: one answer fails N1 |
+| glee-club-polka | 116.0 | ? | 3/3 | 1.00 | steady |
+| samba-isobel | 152.3 | ? | 0/3 | 0.53 | tempo or Meter changes |
+| devonshire-waltz-moderato | 124.1 | 4 | 1/3 | 0.00 | contradicts itself: one answer fails N1 |
+| frost-waltz | 115.9 | ? | 0/3 | 0.53 | tempo or Meter changes |
+| starting-out-waltz-allegretto | 129.3 | 4 | 3/3 | 0.99 | steady |
+| 01-trang-sach-cu | 150.0 | 4 | 3/3 | 1.00 | steady |
+| 02-chu-nhat-hoa-nguoi-la | 90.9 | ? | 0/3 | 0.00 | contradicts itself: one answer fails N1 |
+| 03-ben-em-nhung-anh-nho-ai | 121.5 | ? | 1/3 | 0.00 | contradicts itself: one answer fails N1 |
+| 04-quan-nho-dem-mua | 151.0 | 4 | 3/3 | 1.00 | steady |
+| 05-ca-phe-sang-pho-co | 102.0 | 2 | 1/3 | 0.00 | contradicts itself: one answer fails N1 |
+| 06-den-vang-goc-pho | 99.1 | 2 | 1/3 | 0.00 | contradicts itself: one answer fails N1 |
+| 07-anh-nen-dem-dong | 150.6 | ? | 2/3 | 0.70 | tempo or Meter changes |
+| 08-mo-cua-don-xuan-sang | 116.7 | 2 | 1/3 | 0.00 | contradicts itself: one answer fails N1 |
+| 09-phao-hoa-dem-giao-thua | 110.8 | ? | 1/3 | 0.99 | tempo or Meter changes |
+| 10-gio-mua-dong-bac-ve | 99.2 | ? | 2/3 | 0.99 | tempo or Meter changes |
+| 01-personne-a-part-moi-udigrudi | 96.3 | ? | 0/3 | 0.48 | contradicts itself: one answer fails N1 |
+| 02-en-tu-mente-loon-attic | 135.0 | ? | 2/3 | 0.00 | contradicts itself: one answer fails N1 |
+| 03-chantagem-emocional-grupo-sequencial | 135.2 | 4 | 0/3 | 0.00 | contradicts itself: one answer fails N1 |
+| 04-3376-ft-stuf-smokesempai-3376 | 130.0 | 4 | 0/3 | 0.00 | contradicts itself: one answer fails N1 |
+| 05-icarus-part-2-naban | 132.2 | ? | 2/3 | 0.47 | contradicts itself: one answer fails N1 |
+| 06-obrazovanie-russian-rednecks | 117.6 | ? | 0/3 | 0.05 | contradicts itself: one answer fails N1 |
+
+13 of 22 songs contradict themselves, and 4 of 22 give the same answer each time. **The same answer is no proof of a right one.** "Trang Sách Cũ" is steady at 150 BPM while its source says 72, and "Starting Out Waltz" is steady at 129 BPM in 4/4 while its composer says 138 in 3/4.
+
+### Real voices over planted drums
+
+Everything above 250 Hz is the real song. The drums and the bass are ours, so the beats are known to the sample. Whoever improves the detector tunes on one column and reports the other.
+
+| Planted bass | Tempo right | F ≥ 0.80, voices to tune on | F ≥ 0.80, voices held out | Meter right |
 |---|---|---|---|---|
-| Casa Bossa Nova (L2) | 116.2 | | | |
-| Cà Phê Sáng Phố Cổ (L3) | 102.0 | | | |
-| Quán Nhỏ Đêm Mưa (L3) | 151.0 | | | |
+| every beat | 16/16 | 8/8 | 8/8 | 16/16 |
+| 1, 3 | 16/16 | 8/8 | 8/8 | 0/16 |
+| 1, 2&, 3 | 16/16 | 5/8 | 7/8 | 9/16 |
+| 1, 3& | 16/16 | 4/8 | 5/8 | 16/16 |
+| 1, 1&, 3& | 16/16 | 0/8 | 0/8 | 0/16 |
+| louder off the beat | 15/16 | 0/8 | 0/8 | 1/16 |
+| **all** | 95/96 | 25/48 | 28/48 | 42/96 |
 
-The third song is there on purpose: its source says 82 BPM, so the App is probably wrong. A set of easy songs only would prove nothing.
+The tempo is right on 95 of 96. The beats fail where a bass note is as loud between the beats as on them: 0 of 32 in the last two patterns. So the work left is choosing the phase, and the Meter follows it.
+
+### What the high scores mean
+
+The built-in songs and the click tracks have a bass note on every beat, their loudest note on the Downbeat, and a tempo between 90 and 180 BPM. The detector assumes the same three things. Their F of 0.99 to 1.00 shows that the parts work together, and it says nothing about real music. No answer leaks into the detector: `findBeats()` receives the samples of the song and nothing else.
 
 ### Tempo against the source's own figure
 
@@ -82,3 +129,4 @@ One line per measurement: time, who, what, commit, result, where the evidence is
 | 30-12-2026 17:42 | MVP session | Link and start of sound on the kit, by script | build of 17:42, PR 8 | HELLO_ACK within 3.7 ms, sound after 3.03 s, 0 Underruns | PR 8 |
 | 30-12-2026 18:03 | MVP session | one 10 s song with the line-error fix | PR 8 | 220,500 of 220,500 samples, 0 CRC errors | PR 8 |
 | 30-12-2026 18:25 | host session | tempo of ten L3 songs | `a955c5f` | five agree with their source | the table above |
+| 31-12-2026 11:03 | Sanitizer session | N1 on 22 real songs and 96 planted ones | PR #10 | 13 of 22 contradict themselves; F ≥ 0.80 on 53 of 96 | the two tables above |

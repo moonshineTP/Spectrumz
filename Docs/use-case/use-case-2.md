@@ -43,9 +43,9 @@ Four redistributable levels, each in five audio formats (`wav`, `mp3`, `flac`, `
 | Level | Content | Use for `N1` |
 |---|---|---|
 | `L1-metronome` | 8 synthetic time signatures with `truth/*.beats` | scored against the truth beats |
-| `L2-instrumental` | 6 light dance instrumentals, CC BY 4.0 | tempo against the composer's BPM |
-| `L3-vietsong` | 10 Vietnamese vocal tracks, CC0 1.0 / CC BY 4.0 | format and Convert stress; no truth beats |
-| `L4-worldsong` | 6 non-English vocal tracks, CC BY 3.0 / CC BY-SA 3.0 | format and Convert stress; no truth beats |
+| `L2-instrumental` | 6 light dance instrumentals, CC BY 4.0 | tempo against the composer's BPM; retakes |
+| `L3-vietsong` | 10 Vietnamese vocal tracks, CC0 1.0 / CC BY 4.0 | retakes, and voices for the planted drums; no truth beats |
+| `L4-worldsong` | 6 non-English vocal tracks, CC BY 3.0 / CC BY-SA 3.0 | retakes, and voices for the planted drums; no truth beats |
 
 ## Related Docs
 
