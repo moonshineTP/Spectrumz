@@ -14,13 +14,13 @@ Trang này dành cho Minh. Làm từ trên xuống, **bước nào chưa đạt 
 | 2. Phát 10 phút | Như trên | 15 phút | Số liệu N2 |
 | 3. Cắm ampli, kiểm tụ | PAM8403 có chân kim, 4 dây cái-cái, đồng hồ đo điện | 15 phút | Biết nối loa có an toàn không |
 | 4. Nối loa | Loa 4 đến 8 Ω, từ 0.5 W | 10 phút | Có tiếng |
-| [Máy dự phòng](../port/board/CAI-DAT.md) | Máy của Minh, mạng để tải CubeIDE và CubeMX | Vài giờ, phần lớn là chờ tải | Máy Minh tự nạp được kit và chạy được App |
+| [Máy dự phòng](../port/board/README.md#build-and-flash) | Máy của Minh, mạng để tải CubeIDE và CubeMX | Vài giờ, phần lớn là chờ tải | Máy Minh tự nạp được kit và chạy được App |
 
 Không cần breadboard hay điện trở. Bo ampli chỉ có lỗ tròn thì phải hàn chân kim trước, vì dây xỏ qua lỗ sẽ chập chờn.
 
 ## 1. Nối App
 
-**Nạp firmware của nhánh `main` trước**, theo [CAI-DAT.md](../port/board/CAI-DAT.md#3-dựng-và-nạp). Kit đang chạy bản nào thì xem [hồ sơ nghiệm thu](../../Docs/acceptance.md#which-firmware-the-kit-runs).
+**Nạp firmware của nhánh `main` trước**, theo [hướng dẫn CubeIDE](../port/board/README.md#build-and-flash). Kit đang chạy bản nào thì xem [hồ sơ nghiệm thu](../../Docs/acceptance.md#which-firmware-the-kit-runs).
 
 1. Cắm cáp vào cổng USB ở phía ST-LINK (CN1). Màn hình hiện mèo ngủ.
 2. Mở <https://moonshinetp.github.io/Spectrumz/App/> bằng Chrome trên máy tính.
