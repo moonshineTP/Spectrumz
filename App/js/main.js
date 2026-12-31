@@ -620,7 +620,10 @@ async function play() {
     // A Board that never says done is missing samples: a PCM frame died on the Link
     if (fin.state === STATE.DONE) {
       finishedNormally = true;
-      say('playMsg', `Xong bài [${s.tag}] · ${fin.underruns} Underrun · Dam Dam nghỉ rồi quay lại Ready.`, fin.underruns ? 'err' : 'ok');
+      // Lost samples do not change how a song ends, but they are a fault of the Link: say so
+      const lost = fin.lost ? ` · mất ${num(fin.lost)} mẫu trên Link` : '';
+      say('playMsg', `Xong bài [${s.tag}] · ${fin.underruns} Underrun${lost} · Dam Dam nghỉ rồi quay lại Ready.`, fin.underruns || lost ? 'err' : 'ok');
+      if (lost) log(`Link làm rơi ${num(fin.lost)} mẫu PCM; App bù bằng im lặng ở cuối bài.`, 'err');
     } else {
       const why = 'Đã gửi hết PCM nhưng Board không báo xong: có thể một frame PCM bị mất trên Link.';
       say('playMsg', why, 'err');
