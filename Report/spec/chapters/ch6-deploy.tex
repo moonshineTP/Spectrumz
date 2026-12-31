@@ -40,7 +40,7 @@ Các bước dùng đúng nhãn của App:
 \item Mở App trên Chrome, thả một file mp3 vào ô ``Thả file nhạc vào đây''. App tự Convert rồi báo số Beat mark và cỡ file Spectrumz, đồng thời tự tìm Meter, ví dụ 3/4 thì hiện ``Dance: Du Dương''.
 \item Bấm ``Kết nối Board'' và chọn cổng ST-LINK. Board trả HELLO\_ACK, và Nhật ký Link ghi phiên bản firmware cùng độ sâu Playout buffer.
 \item Bấm ``$\blacktriangleright$ Phát'' (Play). Sau 3~s chờ nạp, tiếng ra loa; khung phát hiện Trạng thái, Play position, thanh Playout buffer, Credit, Đã gửi, Underrun và Khung lỗi CRC theo STATUS, còn Dam Dam nhảy; ``$\blacksquare$ Dừng'' gửi STOP.
-\item Chọn một bài có sẵn: mục ``Kiểm bám nhịp'' tự so bộ dò với mốc đúng của bài và hiện F-measure trong $\pm 70$~ms. Với bài khác, xem dải lệch phách: mỗi nốt bass cách Beat mark gần nhất bao xa.
+\item Chọn một bài có sẵn: mục ``Kiểm bám nhịp'' tự so bộ dò với mốc đúng của bài và hiện F-measure trong $\pm 70$~ms. Với bài khác, App dò lại ba lần sau khi đổi tốc độ và cắt đoạn. Nhãn ``tự khớp'' đếm số lần ra cùng kết quả, còn dải bên dưới dạng sóng cho thấy phách dò lại lệch bao xa so với Beat mark.
 \item Không có Board: bấm ``Dùng Board ảo'' (đang nối thì ``Ngắt Link'' trước): cùng giao thức, cùng điệu nhảy, phát qua loa máy tính.
 \end{enumerate}
 

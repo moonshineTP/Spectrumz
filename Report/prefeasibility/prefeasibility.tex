@@ -82,7 +82,7 @@ Mạch âm thanh (nối thẳng hay qua lọc RC) được chọn theo phép ngh
 \begin{table}[H]\centering\caption{Sáu tiêu chí thành công đo được}\label{tab:pf-goal}
 \begin{dtab}\begin{tabularx}{\textwidth}{L{0.7cm}L{2.2cm}L{4.5cm}Y}
 \toprule\hrow \hd{Mã} & \hd{Tiêu chí} & \hd{Ngưỡng đạt} & \hd{Cách kiểm chứng}\\\midrule
-N1 & Bám nhịp & F-measure $\ge 0.80$ trong cửa sổ $\pm 70$~ms & chấm bộ dò trên bài nhịp gõ tổng hợp (mốc phách biết trước); nhạc thật soát trên dải lệch phách\\
+N1 & Bám nhịp & F-measure $\ge 0.80$ trong cửa sổ $\pm 70$~ms & chấm bộ dò trên bài nhịp gõ tổng hợp (mốc phách biết trước); nhạc thật dò lại sau khi đổi tốc độ và cắt đoạn, các lần dò không được mâu thuẫn\\
 \srow N2 & Liền mạch & 0 Underrun trong 10 phút phát & đọc bộ đếm Underrun trong STATUS\\
 N3 & Khớp hình, tiếng & Flip $j=0$ lệch tiếng trống trong $\pm 40$~ms & quay 240 khung/s cả loa lẫn LCD (tính cả 1 khung quét $\approx 16$~ms)\\
 \srow N4 & Mượt & $\ge 6$ Flip/s ở mọi tempo & chứng minh theo luật lật và kiểm bằng unit test lõi\\
@@ -118,7 +118,7 @@ Vì UART không có cơ chế điều khiển luồng phần cứng, Board tự 
 \[ K = \min\bigl(2(r + C),\; 2T\bigr), \qquad \text{App chỉ gửi khi } s + \text{len} \le K \;\Rightarrow\; w - r \le C. \]
 Bất biến $w - r \le C$ đảm bảo Playout buffer không bao giờ tràn, ngay cả khi gói STATUS đến trễ hoặc thất lạc. Quan trọng hơn, vì $r$ do đồng hồ DAC của Board quyết định, Board trở thành đồng hồ chủ và mọi sai lệch thạch anh giữa máy tính với vi điều khiển không tích tụ trong đệm. Với $C = 32{,}768$ mẫu (64~KB), đệm nạp đầy sau $0.72$~s và chịu được trình duyệt khựng tới $1.49$~s mà không cạn tiếng.
 
-Ở ngõ ra âm thanh, TIM7 ($f_{\text{TIM}} = 90$~MHz, $A + 1 = 4{,}082$) kích DAC 12 bit trên chân PA5 đều đặn, cho tỉ số tín hiệu trên nhiễu lượng tử xấp xỉ 74~dB \cite{it4210:ch5}. DMA chạy vòng trên bộ đệm $2H = 512$ mẫu nên CPU chỉ xử lý một lần mỗi 11.6~ms; thời gian ngắt được đo trực tiếp bằng bộ đếm chu kỳ DWT.
+Ở ngõ ra âm thanh, TIM7 ($f_{\text{TIM}} = 90$~MHz, $A + 1 = 4{,}082$) kích DAC 12 bit trên chân PA5 đều đặn, cho tỉ số tín hiệu trên nhiễu lượng tử xấp xỉ 74~dB khi dùng trọn dải DAC \cite{it4210:ch5}. DMA chạy vòng trên bộ đệm $2H = 512$ mẫu nên CPU chỉ xử lý một lần mỗi 11.6~ms; thời gian ngắt được đo trực tiếp bằng bộ đếm chu kỳ DWT.
 
 \section{Khả thi hiển thị: \damdam{} hai lớp qua LTDC}
 Thay vì lưu hàng chục ảnh toàn khung tốn flash và vẽ thẳng thanh ghi LTDC, Spectrumz tổ chức \damdam{} thành pixel art $64 \times 72$ gồm hai lớp đầu--thân chồng nhau 14 hàng ở cổ, khi nhảy vẽ ở cỡ 2.7 lần, tức $172 \times 194$ điểm ảnh. Mọi chuyển động nằm trong vùng chồng nên cổ mèo không bao giờ hở. Điệu nhảy do Meter quyết định, mỗi nhịp trong ô là một nút tư thế: Vô Tư ($M = 2$), Du Dương ($M = 3$), Hào Hứng ($M = 4$, Hình~\ref{fig:pf-cat}); $M = 5, 6, 7$ ghép từ nhóm 2 và 3.

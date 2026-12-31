@@ -1,12 +1,12 @@
 ---
 title: Dựng máy dự phòng (CubeIDE và CubeMX)
-updated: 30-12-2026
+updated: 31-12-2026
 tags: [spectrumz, uc3, board, cubemx, cubeide]
 ---
 
 # Dựng máy dự phòng (CubeIDE và CubeMX)
 
-Trang này dành cho Minh. Làm xong thì máy Minh tự dựng, nạp được kit và chạy được App, thay cho máy của Hưng nếu buổi vấn đáp 14:00 ngày 31-12 có sự cố. **Cài ngay tối 30-12**, vì các bộ cài nặng vài GB.
+Trang này dành cho Minh. Làm xong thì máy Minh tự dựng, nạp được kit và chạy được App, thay cho máy của Hưng khi có sự cố. Các bộ cài nặng vài GB, nên hãy cài sớm.
 
 Mọi thiết lập đã nằm trong repo, nên không phải gõ lại: `board.ioc` giữ cấu hình chân và ngoại vi của CubeMX, `.project`, `.cproject` và `board Debug.launch` giữ cấu hình dựng và nạp của CubeIDE.
 
@@ -27,14 +27,14 @@ Cài đúng số bản. Bản CubeMX mới hơn sẽ đòi chuyển đổi `boar
 Hai lệnh này chỉ tải phần code, bỏ kho nhạc mẫu nặng hơn 600 MB:
 
 ```powershell
-git clone --depth 1 --filter=blob:none --sparse -b feat/link-sound https://github.com/moonshineTP/Spectrumz.git C:\Spectrumz
+git clone --depth 1 --filter=blob:none --sparse https://github.com/moonshineTP/Spectrumz.git C:\Spectrumz
 ```
 
 ```powershell
 git -C C:\Spectrumz sparse-checkout set Src App
 ```
 
-Đường dẫn nên ngắn, không dấu, không khoảng trắng. Khi PR #8 đã merge thì thay `feat/link-sound` bằng `main`.
+Đường dẫn nên ngắn, không dấu, không khoảng trắng. Đã tải từ trước thì chạy `git -C C:\Spectrumz pull`; nếu bản cũ nằm trên nhánh `feat/link-sound` thì xóa thư mục đó rồi tải lại.
 
 ## 3. Dựng và nạp
 
@@ -77,7 +77,7 @@ Lệnh dài hơn `python -m http.server`, vì có máy Windows khai sai kiểu c
 
 ## 6. Khi máy không dựng được
 
-Hưng gửi riêng file `spectrumz-kit.bin`, dựng sẵn từ đúng nhánh này. Chép vào `C:\Spectrumz`, đóng App và CubeIDE, rồi nạp bằng công cụ đi kèm CubeIDE:
+Hưng gửi riêng file `spectrumz-kit.bin`, dựng sẵn từ nhánh `main`. Chép vào `C:\Spectrumz`, đóng App và CubeIDE, rồi nạp bằng công cụ đi kèm CubeIDE:
 
 ```powershell
 & (Get-ChildItem C:\ST\STM32CubeIDE_*\STM32CubeIDE\plugins\*cubeprogrammer.win32*\tools\bin\STM32_Programmer_CLI.exe | Select-Object -First 1) -c port=SWD -w C:\Spectrumz\spectrumz-kit.bin 0x08000000 -v -rst
@@ -94,11 +94,11 @@ Hưng gửi riêng file `spectrumz-kit.bin`, dựng sẵn từ đúng nhánh nà
 
 ## 7. Đã thử tới đâu
 
-Ngày 30-12-2026, trên máy của Hưng: tải nhánh về một thư mục mới, import vào một workspace mới, CubeIDE 2.2.0 dựng xong với `0 errors, 0 warnings`. File tạo ra giống từng byte với bản đang chạy trên kit, nên máy Minh dựng đúng thì cũng sẽ ra bản đó. Chưa ai thử các bước này trên một máy chưa cài gì.
+Trên máy của Hưng, CubeIDE 2.2.0 dựng xong với `0 errors, 0 warnings`, cả bản cũ lẫn bản có FreeRTOS. Kit nào đang chạy bản nào thì xem [hồ sơ nghiệm thu](../../../Docs/acceptance.md#which-firmware-the-kit-runs). Chưa ai thử các bước này trên một máy chưa cài gì.
 
 ## 8. Diễn tập
 
-Làm trọn một lượt **trước 09:00 ngày 31-12**, trên đúng máy sẽ mang đi, rồi chép bảng vào bình luận của PR #8.
+Làm trọn một lượt trên đúng máy sẽ mang đi, rồi gửi bảng cho Tùng để chép vào hồ sơ nghiệm thu.
 
 | Việc trên máy Minh | Kết quả |
 |---|---|
