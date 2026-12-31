@@ -264,9 +264,7 @@ button.icon { padding: 2px 8px; font-size: 12px; border-radius: 8px; }
 /* The heading, badge and button keep one line, or the tiles below lose their height */
 #check .card-head { flex-wrap: nowrap; }
 #check .card-head h2 { white-space: nowrap; }
-#check .card-head .row { flex-wrap: nowrap; min-width: 0; }
 #check .verdict { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#refPick { flex: none; }
 .verdict.note { font-weight: 400; color: var(--sand); }
 
 /* ------------------------------------------------------------ Board screen */

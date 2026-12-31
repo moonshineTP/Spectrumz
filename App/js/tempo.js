@@ -10,7 +10,8 @@
 import { fMeasure, F_TARGET } from './check.js';
 
 /** Tempo range of the library, BPM. */
-const TEMPO_MIN = 90, TEMPO_MAX = 180;
+export const TEMPO_RANGE = [90, 180];
+const [TEMPO_MIN, TEMPO_MAX] = TEMPO_RANGE;
 
 const ODD_BARS = [3, 5, 7], FIT_TOL_S = 0.035, PHASE_STEPS = 50, HOP_S = 0.01, GAP_FRAMES = 8, RISE_MIN = 0.1;
 

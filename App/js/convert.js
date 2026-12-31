@@ -9,6 +9,7 @@
 
 import { SAMPLE_RATE } from './spz.js';
 import { correctTempo } from './tempo.js';
+import { estimateMeter } from './meter.js';
 
 /** Pinned so a library update never changes a Beat map silently. */
 const DETECTOR_URL = 'https://cdn.jsdelivr.net/npm/web-audio-beat-detector@8.2.39/+esm';
@@ -128,6 +129,18 @@ export async function bassAccents(mono, marks) {
     out[i] = b > a ? e / (b - a) : 0;
   });
   return out;
+}
+
+/**
+ * The whole beat analysis of a song: tempo, Beat marks, Meter and first Downbeat.
+ * @param {Float32Array} mono 22,050 Hz samples
+ * @returns {Promise<{tempo: number, marks: Uint32Array, meter: number, firstDownbeat: number}>}
+ */
+export async function findBeats(mono) {
+  const { tempo, offset } = await detectTempo(mono), marks = beatGrid(tempo, offset, mono.length);
+  // The closing mark lies past the music, so it has no accent
+  const accents = await bassAccents(mono, marks);
+  return { tempo, marks, ...estimateMeter(accents.subarray(0, marks.length - 1)) };
 }
 
 /**

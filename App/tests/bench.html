@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Spectrumz: đo bộ dò nhịp</title>
+<style>body { font: 14px/1.5 system-ui; margin: 24px; } pre { background: #f4f0ea; padding: 12px; white-space: pre-wrap; }</style>
+</head>
+<body>
+<h1>Đo bộ dò nhịp (N1)</h1>
+<p>Từ thư mục gốc của repo chạy <code>python -m http.server 8000</code>, rồi mở <code>http://localhost:8000/App/tests/bench.html</code>. Cần mạng và khoảng một phút. Bảng bên dưới dán được vào <code>Docs/acceptance.md</code>.</p>
+<p id="now">Đang đo…</p>
+<pre id="out"></pre>
+<script type="module">
+/**
+ * @file bench.html
+ * @brief Measures the App's beat detector on real music, where nobody has marked the beats.
+ *
+ * Table 1 analyses each real song again after known changes (check.js, retakes). Table 2 keeps
+ * the real voices and guitars above 250 Hz and plants drums and bass, so the beats are known to
+ * the sample. findBeats() takes samples only, so no answer can leak into the detector.
+ */
+import { decodeMono, findBeats } from '../js/convert.js';
+import { compare, fMeasure, retake, retakesOf, F_TARGET, TEMPO_TOL, TOLERANCE_S } from '../js/check.js';
+import { TEMPO_RANGE } from '../js/tempo.js';
+import { SAMPLE_RATE as FS } from '../js/spz.js';
+
+const VIET = ['01-trang-sach-cu', '02-chu-nhat-hoa-nguoi-la', '03-ben-em-nhung-anh-nho-ai', '04-quan-nho-dem-mua', '05-ca-phe-sang-pho-co', '06-den-vang-goc-pho', '07-anh-nen-dem-dong', '08-mo-cua-don-xuan-sang', '09-phao-hoa-dem-giao-thua', '10-gio-mua-dong-bac-ve'].map((n) => `L3-vietsong/mp3/${n}-linh-huong-linux`);
+const WORLD = ['01-personne-a-part-moi-udigrudi', '02-en-tu-mente-loon-attic', '03-chantagem-emocional-grupo-sequencial', '04-3376-ft-stuf-smokesempai-3376', '05-icarus-part-2-naban', '06-obrazovanie-russian-rednecks'].map((n) => `L4-worldsong/mp3/${n}`);
+const PLAIN = ['casa-bossa-nova', 'glee-club-polka', 'samba-isobel', 'devonshire-waltz-moderato', 'frost-waltz', 'starting-out-waltz-allegretto'].map((n) => `L2-instrumental/mp3/${n}`);
+
+/** Common drum writing over a bar of 4: where bass notes fall, as [beat, loudness]. */
+const BASS = {
+  'every beat': [[0, 1], [1, 0.8], [2, 0.9], [3, 0.8]],
+  '1, 3': [[0, 1], [2, 0.9]],
+  '1, 2&, 3': [[0, 1], [1.5, 0.8], [2, 0.8]],
+  '1, 3&': [[0, 1], [2.5, 0.9]],
+  '1, 1&, 3&': [[0, 0.8], [0.5, 1], [2.5, 1]],
+  'louder off the beat': [[0, 0.7], [0.5, 1], [1, 0.6], [1.5, 1], [2, 0.7], [2.5, 1], [3, 0.6], [3.5, 1]],
+};
+const SNARE = [[1, 3], [2], [1, 3, 3.75]], HAT = [[0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5], [0.5, 1.5, 2.5, 3.5], []];
+
+const say = (text) => { document.getElementById('now').textContent = text; };
+const load = async (path) => decodeMono(await (await fetch(`../../Samples/${path}.mp3`)).arrayBuffer());
+const share = (list, ok) => `${list.filter(ok).length}/${list.length}`;
+/** The detector's answer in the shape compare() takes; a song with no steady beat gives an empty one. */
+async function hear(mono) {
+  const a = await findBeats(mono).catch((e) => { if (/import|fetch/i.test(e.message)) throw e; return { tempo: 0, meter: 0, marks: [] }; });
+  return { tempo: a.tempo, meter: a.meter, times: Array.from(a.marks).filter((m) => m < mono.length).map((m) => m / FS) };
+}
+
+/** What stays of a song above 250 Hz: voice, guitars, cymbals. */
+async function overBass(mono) {
+  const ctx = new OfflineAudioContext(1, mono.length, FS), buffer = ctx.createBuffer(1, mono.length, FS);
+  buffer.copyToChannel(mono, 0);
+  const src = new AudioBufferSourceNode(ctx, { buffer });
+  let node = src;
+  for (let i = 0; i < 3; i++) node = node.connect(new BiquadFilterNode(ctx, { type: 'highpass', frequency: 250 }));
+  node.connect(ctx.destination);
+  src.start();
+  return (await ctx.startRendering()).getChannelData(0);
+}
+
+// The same numbers on every run, so two versions of the detector meet the same songs
+let seed = 5;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+/** Plants drums at a random tempo and phase under a voice; returns the song and its true beats. */
+function plant(voice, notes) {
+  const bpm = 92 + rnd() * 84, beat = 60 / bpm, first = rnd() * beat, out = voice.slice(0, 32 * FS), truth = [];
+  const level = 0.1 / Math.sqrt(out.reduce((s, v) => s + v * v, 1e-9) / out.length);
+  for (let i = 0; i < out.length; i++) out[i] *= level;
+  for (let t = first; t < out.length / FS; t = first + truth.length * beat) truth.push(t);
+  const add = (at, seconds, wave) => { const i0 = Math.round((first + at * beat) * FS); for (let i = 0; i < seconds * FS && i0 + i < out.length; i++) out[i0 + i] += wave(i / FS); };
+  const snare = SNARE[Math.floor(rnd() * SNARE.length)], hat = HAT[Math.floor(rnd() * HAT.length)];
+  for (let bar = 0; bar * 4 < truth.length; bar++) {
+    for (const [at, loud] of notes) { let phase = 0; add(bar * 4 + at, 0.2, (t) => { phase += (2 * Math.PI * (55 + 80 * Math.exp(-t / 0.04))) / FS; return 0.5 * loud * Math.min(1, t * 367) * Math.exp(-t / 0.05) * Math.sin(phase); }); }
+    for (const at of snare) add(bar * 4 + at, 0.12, (t) => 0.3 * (2 * rnd() - 1) * Math.exp(-t / 0.03));
+    for (const at of hat) add(bar * 4 + at, 0.03, (t) => 0.12 * (2 * rnd() - 1) * Math.exp(-t / 0.008));
+  }
+  return { mono: out, bpm, truth };
+}
+
+const lines = [], voices = [], songs = [];
+lines.push('| Song | Tempo | Meter | Same answer | Least agreement | Verdict |', '|---|---|---|---|---|---|');
+for (const path of [...PLAIN, ...VIET, ...WORLD]) {
+  say(`Dò lại: ${path}`);
+  const mono = await load(path), own = await hear(mono), takes = [];
+  for (const change of retakesOf(own.tempo, TEMPO_RANGE)) takes.push(compare(own, await hear(retake(mono, change)), change, mono.length / FS));
+  const least = Math.min(...takes.map((t) => t.f)), song = { proof: takes.some((t) => t.proof), same: takes.every((t) => t.same) };
+  songs.push(song);
+  if (!path.startsWith('L2')) voices.push(await overBass(mono));
+  lines.push(`| ${path.split('/').pop().replace('-linh-huong-linux', '')} | ${own.tempo.toFixed(1)} | ${own.meter || '?'} | ${share(takes, (t) => t.same)} | ${least.toFixed(2)} | ${song.proof ? 'contradicts itself: one answer fails N1' : song.same ? 'steady' : 'tempo or Meter changes'} |`);
+}
+lines.push('', `${share(songs, (s) => s.proof)} songs contradict themselves; ${share(songs, (s) => s.same)} give the same answer each time.`, '');
+
+lines.push('| Planted bass | Tempo right | F ≥ 0.80, voices to tune on | F ≥ 0.80, voices held out | Meter right |', '|---|---|---|---|---|');
+const all = [];
+for (const [name, notes] of Object.entries(BASS)) {
+  const row = [];
+  for (const [k, voice] of voices.entries()) {
+    say(`Cấy nhịp: ${name}, giọng ${k + 1}/${voices.length}`);
+    const { mono, bpm, truth } = plant(voice, notes), a = await hear(mono);
+    row.push({ held: k % 2 === 1, tempo: Math.abs(a.tempo / bpm - 1) <= TEMPO_TOL, pass: fMeasure(a.times, truth, TOLERANCE_S).f >= F_TARGET, meter: a.meter === 4 });
+  }
+  all.push(...row);
+  lines.push(line(name, row));
+}
+lines.push(line('**all**', all));
+/** One row of table 2. */
+function line(name, row) {
+  const held = row.filter((r) => r.held), tune = row.filter((r) => !r.held);
+  return `| ${name} | ${share(row, (r) => r.tempo)} | ${share(tune, (r) => r.pass)} | ${share(held, (r) => r.pass)} | ${share(row, (r) => r.meter)} |`;
+}
+document.getElementById('out').textContent = lines.join('\n');
+say('Xong.');
+</script>
+</body>
+</html>

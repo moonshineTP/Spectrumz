@@ -40,7 +40,7 @@
         </div>
       </section>
 
-      <!-- Visualizer: the Song, its Beat map over the waveform, and where each bass note lands -->
+      <!-- Visualizer: the Song, its Beat map over the waveform, and where the beats fall when the song is analysed again -->
       <section class="card" id="song" aria-label="Visualizer">
         <div class="song-head">
           <div class="song-title">
@@ -55,21 +55,17 @@
         </div>
         <canvas id="wave" class="wave" aria-label="Dạng sóng và Beat map" title="Vạch ngắn: Beat mark · vạch cao: Downbeat · vạch sáng: Play position · vùng mờ phía trước: Playout buffer, phần đã gửi xuống Board mà chưa phát"></canvas>
         <div class="strip">
-          <canvas id="strip" aria-label="Mỗi nốt bass lệch bao xa so với Beat mark gần nhất"></canvas>
+          <canvas id="strip" aria-label="Phách dò lại lệch bao xa so với Beat mark đang dùng" title="App dò lại bài ba lần, mỗi lần đổi tốc độ hoặc cắt đoạn khác. Chấm xanh: phách dò lại trùng Beat mark. Chấm trắng: lệch quá 70 ms"></canvas>
           <span class="early">sớm</span><span class="late">muộn</span>
         </div>
-        <div class="legend"><span><i class="lg-down"></i>Downbeat</span><span><i class="lg-pos"></i>Play position</span><span><i class="lg-hit"></i>đúng nhịp, ±70 ms</span></div>
+        <div class="legend"><span><i class="lg-down"></i>Downbeat</span><span><i class="lg-pos"></i>Play position</span><span><i class="lg-hit"></i>dò lại vẫn khớp, ±70 ms</span></div>
       </section>
 
-      <!-- Kiểm bám nhịp: the beat detector against a built-in song's exact marks (N1) -->
+      <!-- Kiểm bám nhịp: the beat detector against known beats (N1), and against itself on any song -->
       <section class="card" id="check">
         <div class="card-head">
           <h2>Kiểm bám nhịp</h2>
-          <span class="row">
-            <span class="verdict" id="verdict" role="status" hidden></span>
-            <button id="refPick" class="icon" title="Mốc phách do người đánh dấu: mỗi dòng một mốc, theo giây hoặc chỉ số mẫu" disabled>File đáp án</button>
-            <input type="file" id="refFile" accept=".txt,.beats,.csv,text/plain" hidden>
-          </span>
+          <span class="verdict" id="verdict" role="status" hidden></span>
         </div>
         <div class="stats">
           <div><span>F-measure</span><b id="ckF">–</b></div>
