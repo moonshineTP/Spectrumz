@@ -3,9 +3,9 @@
  * @brief Convert: one Source file into the parts of one Spectrumz file (ADR 0002).
  *
  * Libraries first (ADR 0005): the Web Audio API decodes and resamples, and
- * web-audio-beat-detector (MIT) finds tempo and first beat, which tempo.js checks for bars
- * of 3, 5 or 7 beats and for slow songs and bass notes between the beats. This file only glues them and lays
- * the Beat marks on a grid.
+ * web-audio-beat-detector (MIT) finds tempo and first beat, which tempo.js corrects for bars
+ * of 3, 5 or 7 beats, slow songs and waltzes. This file only glues them and lays the Beat marks
+ * on a grid.
  */
 
 import { SAMPLE_RATE } from './spz.js';

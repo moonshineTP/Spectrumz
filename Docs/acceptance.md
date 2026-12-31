@@ -19,7 +19,7 @@ Three rules keep this page honest:
 
 | Id | Limit | On the PC, the Virtual Board or Renode | On the real kit | Verdict |
 |---|---|---|---|---|
-| **N1** beat tracking | F ≥ 0.80 within ±70 ms | click tracks: 0.991 to 0.994 on 8 of 8; built-in songs: 1.000 on 6 of 6; real voices over planted drums: F ≥ 0.80 on 88 of 112, half of them slower than 90 BPM | does not need the kit | the team's gate: **28 of 30 songs of `Samples` pass**; Frost Waltz and Obrazovanie fail (below) |
+| **N1** beat tracking | F ≥ 0.80 within ±70 ms | click tracks: 0.991 to 0.994 on 8 of 8; built-in songs: 1.000 on 6 of 6; real voices over planted drums: F ≥ 0.80 on 88 of 112, half of them slower than 90 BPM | does not need the kit | the team's gate: **28 of 30 songs of `Samples` pass**; Frost Waltz and Obrazovanie fail. The detector learnt from the 22 real songs: 20 of them pass, 18 when all 22 are hidden (below) |
 | **N2** no gaps | 0 Underruns in 10 minutes | songs of 32 s: 0 Underruns; 10 minutes: | songs of 10 s, by script: 0 Underruns, but one of three lost 768 samples to a line error before the fix of 18:03; 31-12-2026, 4 s by script, on both firmwares: 88,200 of 88,200 samples, 0 Underruns, 0 damaged frames; 10 minutes: | **not measured** over 10 minutes |
 | **N3** picture and sound | Flip 0 within ±40 ms of the click | | | **not measured** |
 | **N4** smooth | ≥ 6 Flips a second | Renode, `528a8a6`: 6.00 at the least, 0 missed | 30-12-2026 17:34, `08d6edf`: 6.000 at the least, 0 of 558 missed | **pass**; repeat on the final image |
@@ -36,7 +36,8 @@ Times are +07.
 
 | Firmware | On the real kit | What is known there |
 |---|---|---|
-| `7c1dcc5`, with FreeRTOS and volume 26 | **in the kit now** (31-12-2026, read before 11:38) | the Link test passes, with 0 Underruns and 0 audio errors; the worst refill takes 6,885 cycles. The team listened and accepts the sound |
+| `8258037`, `main` with FreeRTOS and volume 26, built by STM32CubeIDE | **in the kit now** (31-12-2026 12:22) | the image read back from Flash equals the built one, 88,968 B; the Link test on this image: **not run yet** |
+| `7c1dcc5`, the same source of the firmware, built by script | from 31-12-2026 before 11:38 | the Link test passes, with 0 Underruns and 0 audio errors; the worst refill takes 6,885 cycles. The team listened and accepts the sound |
 | `469e137`, the same with volume 24 | from 31-12-2026 11:24 | the same Link results. Heard by the team: louder, no buzz with the knob at 75 %; the USER button and the tilt work |
 | `7193376`, without FreeRTOS, volume 12 | until then | the numbers of 30-12-2026 and of 31-12-2026 before 11:24; the team heard songs through the speaker |
 
@@ -198,9 +199,11 @@ One line per measurement: time, who, what, commit, result, where the evidence is
 | 30-12-2026 17:42 | MVP session | Link and start of sound on the kit, by script | build of 17:42, PR 8 | HELLO_ACK within 3.7 ms, sound after 3.03 s, 0 Underruns | PR 8 |
 | 30-12-2026 18:03 | MVP session | one 10 s song with the line-error fix | PR 8 | 220,500 of 220,500 samples, 0 CRC errors | PR 8 |
 | 30-12-2026 18:25 | host session | tempo of ten L3 songs | `a955c5f` | five agree with their source | the table above |
-| 31-12-2026 11:03 | Sanitizer session | N1 on 22 real songs and 96 planted ones | PR #10, before `findPhase()` | 13 of 22 contradict themselves; F ≥ 0.80 on 53 of 96 | the table of changes above |
+| 31-12-2026 11:03 | Sanitizer session | N1 on 22 real songs and 96 planted ones | PR #10, before `findPhase()` | 13 of 22 contradict themselves; F ≥ 0.80 on 53 of 96 | superseded by the line of 12:19 |
 | 31-12-2026 11:13 | host session | rounding noise on 22 real songs | `8e3775d` | 33.6 dB in the median at volume 12 | the table above |
 | 31-12-2026 11:15 | sound session | Link, wiring and tone on the kit | `7193376` | all checks pass: 88,200 samples, 0 Underruns, 0 damaged frames; sound 3.02 s after START | `kit.py link --tone`, `kit.py wiring` |
-| 31-12-2026 11:17 | Sanitizer session | the same, with `findPhase()` | PR #10 | 6 of 22 contradict themselves; F ≥ 0.80 on 93 of 96 | superseded by the next line |
-| 31-12-2026 12:19 | Sanitizer session | the gate on 30 songs, 112 planted songs | PR #12 | 28 of 30 pass; 18 of 22 real songs with all of them hidden | the tables above |
+| 31-12-2026 11:17 | Sanitizer session | the same, with `findPhase()` | PR #10 | 6 of 22 contradict themselves; F ≥ 0.80 on 93 of 96 | superseded by the line of 12:19 |
 | 31-12-2026 11:24 | sound session | the FreeRTOS firmware on the kit for the first time | `469e137` | nothing fails: 88,200 samples, 0 Underruns, 0 damaged frames, sound 3.02 s after START, HELLO_ACK within 3.3 ms | `kit.py link --tone` |
+| 31-12-2026 12:19 | Sanitizer session | the gate on 30 songs, 112 planted songs | PR #12 | 28 of 30 pass; 18 of 22 real songs with all of them hidden | the tables above |
+| 31-12-2026 12:22 | host session | `main` flashed to the kit | `8258037` | verified, and the image read back is the same byte for byte | SHA-256 `8bd6f770…` |
+| 31-12-2026 12:25 | host session | the gate once more, on another run of the page | PR #12 | the same 28 of 30, and every F the same | `App/tests/bench.html` |

@@ -7,8 +7,8 @@
  * tempo * M / 2^k. We try those few values against the bass onsets.
  *
  * The library hears under 240 Hz only and answers 90 to 180 BPM only. pickBeat() listens to the
- * bass and to everything over 2,000 Hz, above most of a voice, lists the tempi and first beats that fit either, and ranks
- * them by ten measurements of how the song folds over them.
+ * bass and to everything over 2,000 Hz, above most of a voice, lists the tempi and first beats
+ * that fit either, and ranks them by 28 measurements of how the song folds and repeats.
  */
 
 import { fMeasure, F_TARGET } from './check.js';
