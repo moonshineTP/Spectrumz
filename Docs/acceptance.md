@@ -36,7 +36,7 @@ Times are +07.
 
 | Firmware | On the real kit | What is known there |
 |---|---|---|
-| `7c1dcc5`, with FreeRTOS and volume 26 | **in the kit now** (31-12-2026, read before 11:38) | the Link test passes, with 0 Underruns and 0 audio errors; the worst refill takes 6,885 cycles. Not heard yet |
+| `7c1dcc5`, with FreeRTOS and volume 26 | **in the kit now** (31-12-2026, read before 11:38) | the Link test passes, with 0 Underruns and 0 audio errors; the worst refill takes 6,885 cycles. The team listened and accepts the sound |
 | `469e137`, the same with volume 24 | from 31-12-2026 11:24 | the same Link results. Heard by the team: louder, no buzz with the knob at 75 %; the USER button and the tilt work |
 | `7193376`, without FreeRTOS, volume 12 | until then | the numbers of 30-12-2026 and of 31-12-2026 before 11:24; the team heard songs through the speaker |
 
@@ -71,7 +71,7 @@ These are calculated from the line in `refill()` that scales the samples, not me
 | 22 real songs, median | 16.5 dB | 29.4 dB | 46.2 dB |
 | 6 built-in songs, median | 11.8 dB | 27.5 dB | 39.9 dB |
 
-The team heard the step before this one, volume 24: louder, and **no buzz with the knob at 75 %**. The larger signal stands further above anything the wires pick up before the knob, which fits, and is no proof of where the buzz came from. The loudness in dB was not measured.
+The team heard volume 24 first: louder, and **no buzz with the knob at 75 %**. It then asked for more level, and accepts the sound at 26. The larger signal stands further above anything the wires pick up before the knob, which fits, and is no proof of where the buzz came from. The loudness in dB was not measured.
 
 ## N1 on real music
 
