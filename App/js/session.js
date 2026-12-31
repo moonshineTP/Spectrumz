@@ -14,16 +14,18 @@ import { spzSections } from './spz.js';
 const HELLO_TIMEOUT_MS = 500; // per HELLO try at Connect
 const HELLO_EVERY_MS = 1000;  // a HELLO after this long without sending any frame
 const SILENT_MS = 3000;       // no HELLO_ACK or STATUS for this long = Link lost
-export const STALL_MS = 1500;        // after the last PCM: empty buffer, still Play position = end
+const FILL_MS = 200;          // after the last PCM: Board dry and still for this long = samples lost on the Link
+const GAP_MS = 100;           // no STATUS for this long (5 periods): the browser or the Link stood still, not the Board
+export const STALL_MS = 1500; // Board dry and still for this long, whatever was sent for the lost samples = end
 
 /** One Link to one Board (real or ảo). */
 export class LinkSession {
   /**
    * @param {{write(b: Uint8Array): Promise<void>, onData: any, onClose: any, close(): Promise<void>, label: string}} transport
-   * @param {{helloEveryMs?: number, silentMs?: number, stallMs?: number}} [opt] liveness periods and
-   *        the end-of-song stall window; tests shorten them
+   * @param {{helloEveryMs?: number, silentMs?: number, fillMs?: number, stallMs?: number}} [opt] liveness periods and
+   *        the end-of-song windows: before silence is sent, and before giving up; tests shorten them
    */
-  constructor(transport, { helloEveryMs = HELLO_EVERY_MS, silentMs = SILENT_MS, stallMs = STALL_MS } = {}) {
+  constructor(transport, { helloEveryMs = HELLO_EVERY_MS, silentMs = SILENT_MS, fillMs = FILL_MS, stallMs = STALL_MS } = {}) {
     this.t = transport;
     this.info = null;            // HELLO_ACK fields
     this.status = null;          // last STATUS
@@ -32,6 +34,7 @@ export class LinkSession {
     this.lastTxAt = 0;           // last frame sent
     this.helloEveryMs = helloEveryMs;
     this.silentMs = silentMs;
+    this.fillMs = fillMs;
     this.stallMs = stallMs;
     this.liveTimer = null;
     this.sent = 0;               // PCM bytes sent since START
@@ -181,7 +184,8 @@ export class LinkSession {
    * @param {Uint8Array} spz Spectrumz file
    * @param {AbortSignal} signal abort to stop early (the caller sends STOP)
    * @param {{tag?: string}} [opt] Song tag for the Board's loading screen
-   * @returns {Promise<ReturnType<typeof parseStatus>>} the final STATUS
+   * @returns {Promise<ReturnType<typeof parseStatus> & {lost: number}>} the final STATUS, and how many
+   *          samples died on the Link and were made up with silence
    */
   async play(spz, signal, { tag = '' } = {}) {
     const { start, beats, pcm } = spzSections(spz);
@@ -210,19 +214,48 @@ export class LinkSession {
         this.sent += n;
       }
     }
-    // Everything sent: the Board sounds out what it holds. A PCM frame lost on the wire
-    // leaves the Board short of total_samples, so it would never say done: an empty buffer
-    // and a Play position that stands still for stallMs also end the song. During the
-    // 3 s wait before sound the buffer holds PCM, so that rule cannot fire there, and a pause
-    // restarts the window: a Board that chose to stand still has lost nothing.
-    let lastPos = -1, since = performance.now();
-    const fin = await this.waitStatus((s) => {
-      if (restarted(s)) return true;
-      if (s.playPos !== lastPos || s.state === STATE.PAUSED) { lastPos = s.playPos; since = performance.now(); }
-      return s.state === STATE.DONE || (s.buffered === 0 && performance.now() - since > this.stallMs);
-    }, signal);
-    if (fin.state === STATE.IDLE) throw restartError();
-    return fin;
+    // Everything sent: the Board sounds out what it holds. A PCM frame lost on the wire leaves it
+    // short of total_samples: it would never say done, and the cat would glare instead of going to
+    // sleep. An empty buffer and a Play position that stands still tell exactly how many samples are
+    // missing, so silence takes their place and the Board ends the song itself. During the 3 s wait
+    // before sound the buffer holds PCM, so neither rule can fire there, and a pause restarts both
+    // windows: a Board that chose to stand still has lost nothing. A hole in the STATUS stream
+    // restarts the short one: after a stalled browser the last PCM may still be on its way.
+    const total = pcm.length / 2;
+    let lastPos = -1, since = performance.now(), dryFrom = since, statusAt = since, lost = 0;
+    for (;;) {
+      const s = await this.waitStatus((x) => {
+        if (restarted(x)) return true;
+        const now = performance.now(), hole = now - statusAt > GAP_MS;
+        statusAt = now;
+        if (x.playPos !== lastPos || x.state === STATE.PAUSED) { lastPos = x.playPos; since = dryFrom = now; }
+        if (hole || x.buffered > 0) dryFrom = now;
+        return x.state === STATE.DONE || (x.buffered === 0 && (now - dryFrom > this.fillMs || now - since > this.stallMs));
+      }, signal);
+      if (s.state === STATE.IDLE) throw restartError();
+      if (s.state === STATE.DONE) return { ...s, lost };
+      // Silence did not help for stallMs: end the song here, and take the Board to Ready as well
+      if (performance.now() - since > this.stallMs) { await this.stop(); return { ...s, lost }; }
+      // The bytes sent pass the Credit count here on purpose: the Board never got the lost ones, and
+      // the last PCM left within the Credit, so all that is missing fits the empty buffer. The Board
+      // keeps no more than total samples, so filling twice adds nothing.
+      // Each round moves the Play position or meets the 1.5 s above, so the rounds end
+      lost = Math.max(lost, total - s.playPos);
+      await this.fill(total - s.playPos, signal);
+      dryFrom = performance.now();
+    }
+  }
+
+  /**
+   * Sends silence in place of samples the Board never got.
+   * @param {number} n samples
+   * @param {AbortSignal} signal abort to stop early
+   */
+  async fill(n, signal) {
+    for (let bytes = n * 2; bytes > 0; bytes -= MAX_PAYLOAD) {
+      signal.throwIfAborted();
+      await this.send(MSG.PCM, new Uint8Array(Math.min(MAX_PAYLOAD, bytes)));
+    }
   }
 
   /**

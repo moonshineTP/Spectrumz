@@ -6,10 +6,9 @@
  * events into calls, and draws what the Board reports.
  */
 
-import { decodeMono, toS16, toFloat, detectTempo, beatGrid, bassAccents, tempoOfMarks } from './convert.js';
-import { refuseReference, truthUrls, parseBeats, fMeasure, F_TARGET, TOLERANCE_S } from './check.js';
-import { estimateMeter } from './meter.js';
-import { bassOnsets } from './tempo.js';
+import { decodeMono, toS16, toFloat, findBeats, tempoOfMarks } from './convert.js';
+import { truthUrls, parseBeats, fMeasure, retakesOf, retake, compare, F_TARGET, TOLERANCE_S, TEMPO_TOL, AGREE_MIN } from './check.js';
+import { TEMPO_RANGE } from './tempo.js';
 import { SAMPLE_RATE, HEADER_BYTES, buildSpz, parseSpz, toWav, beatsText } from './spz.js';
 import { STATE, songStill } from './link.js';
 import { SerialTransport, MockTransport } from './transport.js';
@@ -22,13 +21,14 @@ import { BUILT_IN, metronomeSong } from './metronome.js';
 import { SCENE, sceneRingQ16 } from './scene.js';
 import { LcdMirror, SceneClock } from './lcd.js';
 import { songTag } from './songtag.js';
+import { master } from './master.js';
 
 const $ = (id) => document.getElementById(id);
 const STATE_VI = ['chờ', 'nạp đệm', 'đang phát', 'xong', 'tạm dừng'];
 
 /** UI state: one Song, at most one Link, at most one Play. */
 const app = {
-  song: null,        // {name, sampleRate, pcm, marks, meter, firstDownbeat, tempo, tag, onsets, builtin}
+  song: null,        // {name, sampleRate, pcm, marks, meter, firstDownbeat, tempo, tag, heard, builtin}
   spz: null,         // cached file bytes of the current Song
   session: null,     // LinkSession
   panel: null,       // kit-panel.js handle, once the Virtual Board has mounted
@@ -45,7 +45,7 @@ const app = {
   lcd: new LcdMirror($('lcd')),
   scene: new SceneClock(performance.now()), // the Board's scene, mirrored 1:1 (docs/scenes.md)
   waveBase: null,    // offscreen canvas: waveform and Beat marks
-  stripBase: null,   // offscreen canvas: the beat strip's band and bass onsets
+  stripBase: null,   // offscreen canvas: the beat strip's band and the beats heard again
   lastDraw: '',
 };
 
@@ -214,15 +214,8 @@ async function fromSource(bytes, name) {
   say('convertMsg', 'Đang giải mã và đổi về 22,050 Hz mono…');
   const mono = await decodeMono(bytes.buffer);
   if (mono.length < SAMPLE_RATE) throw new Error('bài quá ngắn (dưới 1 giây)');
-  // Tempo and first beat from the library, then a grid of Beat marks
-  say('convertMsg', 'Đang tìm nhịp với web-audio-beat-detector…');
-  const t = await detectTempo(mono);
-  const marks = beatGrid(t.tempo, t.offset, mono.length);
-  // Accents for the Meter estimate; the closing mark lies past the music
-  say('convertMsg', 'Đang đo độ nhấn ở mỗi nhịp…');
-  const accents = await bassAccents(mono, marks);
-  const { meter, firstDownbeat } = estimateMeter(accents.subarray(0, marks.length - 1));
-  return { name, sampleRate: SAMPLE_RATE, pcm: toS16(mono), marks, tempo: t.tempo, meter, firstDownbeat };
+  say('convertMsg', 'Đang tìm nhịp, Meter và Downbeat…');
+  return { name, sampleRate: SAMPLE_RATE, pcm: toS16(mono), ...await findBeats(mono) };
 }
 
 /**
@@ -243,8 +236,7 @@ function fromSpz(bytes, name) {
  */
 function setSong(song) {
   song.tag = songTag(song.name);
-  // Bass onsets for the beat strip, from PR 6's detector (about 3 ms for 45 s)
-  song.onsets = bassOnsets(toFloat(song.pcm), song.sampleRate);
+  song.heard = [];
   app.song = song;
   app.spz = null;
   // Visualizer head: name, Song tag, length and beats, and the two exports
@@ -327,10 +319,10 @@ function drawWaveLayer(layer, s) {
 
 /**
  * Draws the beat strip's layer: the ±70 ms band, the line every Beat mark sits on, and one dot per
- * bass onset at its offset from the nearest Beat mark, half a beat early (top) to half a beat
- * late (bottom). A dot inside the band is on the beat.
+ * beat the detector heard when it analysed the song again (checkSong), at its offset from the
+ * nearest Beat mark, half a beat early (top) to half a beat late (bottom).
  * @param {HTMLCanvasElement} layer offscreen canvas, sized
- * @param {object} s Song with its onsets
+ * @param {object} s Song; heard holds one list of beats in seconds per analysis
  */
 function drawStripLayer(layer, s) {
   const g = layer.getContext('2d'), w = layer.width, h = layer.height, mid = h / 2;
@@ -345,20 +337,22 @@ function drawStripLayer(layer, s) {
   g.fillRect(0, mid - half, w, 2 * half);
   g.fillStyle = theme('holly');
   g.fillRect(0, Math.round(mid - dpr / 2), w, dpr);
-  // One dot per onset, walking the Beat marks along with the onsets
   const r = 1.6 * dpr;
-  let j = 0;
-  for (const t of s.onsets) {
-    const n = t * fs;
-    while (j < marks.length - 2 && marks[j + 1] <= n) j++;
-    // Fraction of a beat from the nearest mark: -1/2 early to +1/2 late
-    const gap = marks[j + 1] - marks[j];
-    let frac = (n - marks[j]) / gap;
-    frac -= Math.round(frac);
-    g.fillStyle = Math.abs(frac * gap) <= TOLERANCE_S * fs ? hit : snow;
-    g.beginPath();
-    g.arc((n / total) * w, Math.min(h - r, Math.max(r, mid + frac * h)), r, 0, 2 * Math.PI);
-    g.fill();
+  for (const beats of s.heard) {
+    // Walk the Beat marks along with the beats
+    let j = 0;
+    for (const t of beats) {
+      const n = t * fs;
+      while (j < marks.length - 2 && marks[j + 1] <= n) j++;
+      // Fraction of a beat from the nearest mark: -1/2 early to +1/2 late
+      const gap = marks[j + 1] - marks[j];
+      let frac = (n - marks[j]) / gap;
+      frac -= Math.round(frac);
+      g.fillStyle = Math.abs(frac * gap) <= TOLERANCE_S * fs ? hit : snow;
+      g.beginPath();
+      g.arc((n / total) * w, Math.min(h - r, Math.max(r, mid + frac * h)), r, 0, 2 * Math.PI);
+      g.fill();
+    }
   }
 }
 
@@ -619,11 +613,17 @@ async function play() {
   log(`Play ${s.name} [${s.tag}] · Meter ${s.meter || 'không rõ'} · ${num(s.marks.length)} Beat mark`, 'start');
   let finishedNormally = false;
   try {
-    const fin = await session.play(currentSpz(), ac.signal, { tag: s.tag });
+    // The real Board drives a 0.5 W speaker, so its copy of the song is mixed for it. The Board ảo,
+    // the download and the beat analysis keep the song as converted.
+    const spz = linkKind() === 'board' ? buildSpz({ ...s, pcm: master(s.pcm, s.sampleRate) }) : currentSpz();
+    const fin = await session.play(spz, ac.signal, { tag: s.tag });
     // A Board that never says done is missing samples: a PCM frame died on the Link
     if (fin.state === STATE.DONE) {
       finishedNormally = true;
-      say('playMsg', `Xong bài [${s.tag}] · ${fin.underruns} Underrun · Dam Dam nghỉ rồi quay lại Ready.`, fin.underruns ? 'err' : 'ok');
+      // Lost samples do not change how a song ends, but they are a fault of the Link: say so
+      const lost = fin.lost ? ` · mất ${num(fin.lost)} mẫu trên Link` : '';
+      say('playMsg', `Xong bài [${s.tag}] · ${fin.underruns} Underrun${lost} · Dam Dam nghỉ rồi quay lại Ready.`, fin.underruns || lost ? 'err' : 'ok');
+      if (lost) log(`Link làm rơi ${num(fin.lost)} mẫu PCM; App bù bằng im lặng ở cuối bài.`, 'err');
     } else {
       const why = 'Đã gửi hết PCM nhưng Board không báo xong: có thể một frame PCM bị mất trên Link.';
       say('playMsg', why, 'err');
@@ -746,7 +746,7 @@ function frame(now) {
  * Writes one tile of Kiểm bám nhịp.
  * @param {string} id the tile's value element
  * @param {string} text value
- * @param {string} [why] set when the value disagrees with the built-in song: Holly, reason on hover
+ * @param {string} [why] set when another answer disagrees with the value: Holly, reason on hover
  */
 function tile(id, text, why = '') {
   const b = $(id);
@@ -770,12 +770,12 @@ function verdict(text, kind, why = '') {
 }
 
 /**
- * Beat marks inside the music, in seconds: the closing mark is bookkeeping, so it never scores.
- * @param {Uint32Array} marks Beat marks, sample indices
- * @param {object} song the Song they belong to
- * @returns {number[]} seconds, ascending
+ * What compare() needs of an answer: the closing mark is bookkeeping, so it never scores.
+ * @param {{tempo: number, meter: number, marks: Uint32Array}} answer findBeats' answer, or a Song
+ * @param {number} total samples in the music
+ * @returns {{tempo: number, meter: number, times: number[]}} times in seconds, ascending
  */
-const marksIn = (marks, song) => Array.from(marks).filter((m) => m < song.pcm.length).map((m) => m / song.sampleRate);
+const answerOf = ({ tempo, meter, marks }, total) => ({ tempo, meter, times: Array.from(marks).filter((m) => m < total).map((m) => m / SAMPLE_RATE) });
 
 /**
  * Fills F-measure, Precision, Recall and Lệch nhiều nhất from one scoring, and the verdict (N1).
@@ -811,83 +811,74 @@ function downbeatAgrees(song, marks, first) {
 }
 
 /**
- * Kiểm bám nhịp for a new Song. A built-in song's marks are exact, so the beat detector runs on its
- * audio and is scored against them (N1: F >= 0.80 within ±70 ms); Play still uses the exact marks.
- * Any other song has no truth: only the detector's Tempo and Meter show.
+ * The true beats of a level 1 sample, found by its file name.
+ * @param {string} name file name of the Song
+ * @returns {Promise<number[] | null>} seconds, ascending; null for any other song, and when offline
+ */
+async function sampleTruth(name) {
+  for (const url of truthUrls(name)) {
+    const text = await fetch(url).then((r) => (r.ok ? r.text() : null)).catch(() => null);
+    if (text !== null) return parseBeats(text, SAMPLE_RATE).times;
+  }
+  return null;
+}
+
+/**
+ * Kiểm bám nhịp for a new Song. Where the true beats are known, the detector is scored against
+ * them (N1: F >= 0.80 within ±70 ms); a built-in song still plays its own exact marks. Every song
+ * is then analysed again after changes with a known effect: answers that differ show a detector
+ * that cannot be trusted on this song, and the same answer three times is no proof that it is right.
  * @param {object} song the Song just made current
  */
 async function checkSong(song) {
   for (const id of ['ckF', 'ckP', 'ckR', 'ckTempo', 'ckMeter', 'ckWorst']) tile(id, '–');
-  // A built-in song carries its own truth; any other takes beats a person marked
-  $('refPick').disabled = !!song.builtin;
-  if (!song.builtin) {
-    tile('ckTempo', `${song.tempo.toFixed(1)} BPM`);
-    tile('ckMeter', meterText(song.meter));
-    verdict('không có đáp án', 'note', 'Bài có sẵn có mốc đúng; bài khác cần File đáp án do người đánh dấu.');
-    findTruth(song);
-    return;
-  }
   verdict('đang dò…', 'note');
+  // Every wait may end after another Song was loaded
+  const gone = () => app.song !== song;
+  const mono = toFloat(song.pcm), total = mono.length;
   try {
-    // The same steps as Convert: the library's tempo, a grid of marks, accents, the Meter
-    const mono = toFloat(song.pcm);
-    const t = await detectTempo(mono);
-    const marks = beatGrid(t.tempo, t.offset, mono.length);
-    const accents = await bassAccents(mono, marks);
-    // Too late if another Song was loaded meanwhile
-    if (app.song !== song) return;
-    const est = estimateMeter(accents.subarray(0, marks.length - 1));
-    const found = marksIn(marks, song), truth = marksIn(song.marks, song);
-    const r = fMeasure(found, truth);
-    showScore(r, `Bộ dò so với mốc đúng của bài có sẵn: ${r.hits} khớp trên ${found.length} Beat mark và ${truth.length} phách.`);
-    // A tempo 1 % off already walks the grid off the beat within a minute
-    tile('ckTempo', `${t.tempo.toFixed(1)} BPM`, Math.abs(t.tempo / song.tempo - 1) > 0.01 ? `Bài có sẵn chạy ${song.tempo.toFixed(1)} BPM` : '');
-    const meterWhy = est.meter !== song.meter ? `Bài có sẵn là ${meterText(song.meter)}`
-      : !downbeatAgrees(song, marks, est.firstDownbeat) ? 'Đúng Meter nhưng Downbeat đầu lệch khỏi Downbeat của bài' : '';
-    tile('ckMeter', meterText(est.meter), meterWhy);
+    const truth = song.builtin ? answerOf(song, total).times : await sampleTruth(song.name);
+    const found = song.builtin ? await findBeats(mono) : song;
+    if (gone()) return;
+    const own = answerOf(found, total), tempoWhy = [], meterWhy = [];
+    if (song.builtin) {
+      song.heard.push(own.times);
+      if (Math.abs(own.tempo / song.tempo - 1) > TEMPO_TOL) tempoWhy.push(`Bài có sẵn chạy ${song.tempo.toFixed(1)} BPM.`);
+      if (own.meter !== song.meter) meterWhy.push(`Bài có sẵn là ${meterText(song.meter)}.`);
+      else if (!downbeatAgrees(song, found.marks, found.firstDownbeat)) meterWhy.push('Đúng Meter nhưng Downbeat đầu lệch khỏi Downbeat của bài.');
+    }
+    // Tempo and Meter show at once, and again when the retakes have their say
+    const show = () => { tile('ckTempo', `${own.tempo.toFixed(1)} BPM`, tempoWhy.join(' ')); tile('ckMeter', meterText(own.meter), meterWhy.join(' ')); };
+    show();
+    const takes = [];
+    for (const change of retakesOf(own.tempo, TEMPO_RANGE)) {
+      const part = retake(mono, change);
+      // A retake without a steady beat is an answer too: an empty one
+      const again = await findBeats(part).catch((e) => { if (needsNetwork(e)) throw e; return { tempo: 0, meter: 0, marks: [] }; });
+      if (gone()) return;
+      takes.push(compare(own, answerOf(again, part.length), change, total / SAMPLE_RATE));
+      song.heard.push(takes.at(-1).times);
+      drawBase();
+    }
+    // One line per tile for what came back different
+    if (takes.some((t) => Math.abs(t.tempo / own.tempo - 1) > TEMPO_TOL)) tempoWhy.push(`Dò lại ra ${takes.map((t) => t.tempo.toFixed(1)).join(', ')} BPM.`);
+    if (takes.some((t) => t.meter !== own.meter)) meterWhy.push(`Dò lại ra ${takes.map((t) => meterText(t.meter)).join(', ')}.`);
+    show();
+    const same = takes.filter((t) => t.same).length, least = Math.min(...takes.map((t) => t.f));
+    const again = `Dò lại ${takes.length} lần sau khi đổi tốc độ và cắt đoạn: ${same} lần ra cùng phách, tempo và Meter; phách khớp ít nhất ${least.toFixed(2)}.`;
+    if (truth) {
+      const r = fMeasure(own.times, truth);
+      showScore(r, `${r.hits} khớp trên ${own.times.length} Beat mark và ${truth.length} phách đúng. ${again}`);
+    } else verdict(`tự khớp ${same}/${takes.length}`, same < takes.length ? 'fail' : 'note', `${again} ${least < AGREE_MIN ? `Dưới ${AGREE_MIN.toFixed(2)} thì chắc chắn có một kết quả trượt N1.` : 'Ra giống nhau chưa chứng minh là đúng.'}`);
   } catch (e) {
-    if (app.song !== song) return;
+    if (gone()) return;
     console.error(e);
     // The detector is loaded from a CDN on first use
-    if (needsNetwork(e)) { verdict('cần mạng để so bộ dò', 'note', e.message); return; }
+    if (needsNetwork(e)) { verdict('cần mạng để dò lại', 'note', e.message); return; }
     // No beat found scores zero, like any other miss
     for (const id of ['ckF', 'ckP', 'ckR']) tile(id, (0).toFixed(3));
     verdict('chưa đạt', 'fail', e.message);
   }
-}
-
-/* ------------------------------------------------------------ answer file */
-
-/**
- * Looks for the truth of a level 1 sample by its file name, and scores the Song against it.
- * @param {object} song a Song with no truth of its own
- */
-async function findTruth(song) {
-  $('refFile').value = '';
-  for (const url of truthUrls(song.name)) {
-    // Offline or not there: try the next place, else the picker still works
-    const text = await fetch(url).then((r) => (r.ok ? r.text() : null)).catch(() => null);
-    if (text === null) continue;
-    // Too late if another Song was loaded or a file was picked meanwhile
-    if (app.song !== song || $('refFile').value) return;
-    scoreAgainst(text, song, `Đáp án ${url.split('/').pop()}, tìm theo tên file. `);
-    return;
-  }
-}
-
-/**
- * Scores a Song's Beat marks against beats a person marked, or says why the file cannot be one.
- * @param {string} text reference file contents
- * @param {object} song Song
- * @param {string} [source] where the reference came from, when the user did not pick it
- */
-function scoreAgainst(text, song, source = '') {
-  for (const id of ['ckF', 'ckP', 'ckR', 'ckWorst']) tile(id, '–');
-  const refused = refuseReference(text, song.marks, song.sampleRate);
-  if (refused) { verdict('đáp án không hợp lệ', 'fail', refused); return; }
-  const ref = parseBeats(text, song.sampleRate), est = marksIn(song.marks, song);
-  const r = fMeasure(est, ref.times);
-  showScore(r, `${source}${r.hits} khớp trên ${est.length} Beat mark và ${ref.times.length} nhịp đáp án, đọc theo ${ref.unit}.`);
 }
 
 /* ------------------------------------------------------------ wiring */
@@ -928,15 +919,6 @@ function init() {
   document.querySelectorAll('.seg .cut').forEach((b) => b.addEventListener('click', () => disconnect()));
   $('playBtn').addEventListener('click', play);
   $('stopBtn').addEventListener('click', stop);
-  // Answer file: the small button opens the hidden picker
-  $('refPick').addEventListener('click', () => $('refFile').click());
-  $('refFile').addEventListener('change', async (e) => {
-    const file = e.target.files[0], song = app.song;
-    if (!file || !song) return;
-    const text = await file.text();
-    // Too late if another Song was loaded meanwhile
-    if (app.song === song) scoreAgainst(text, song);
-  });
   // Cable events for ports this page was granted
   if (SerialTransport.supported()) {
     navigator.serial.addEventListener('disconnect', (e) => { if (e.target === app.session?.port) lostLink('Board đã rút cáp: Link mất.'); });

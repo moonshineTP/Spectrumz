@@ -56,6 +56,10 @@ _Avoid_: beat track, timeline
 The index of the PCM sample at which one beat starts.
 _Avoid_: beat time, timestamp in seconds
 
+**Retake** (lần dò lại):
+The beat analysis run again on the same song after a known change of its speed and length, to see whether the answer changes by exactly that much.
+_Avoid_: replay, retry, self-test
+
 **Meter** (trường canh):
 The number M of beats per bar, from 2 to 7; 0 when unknown.
 _Avoid_: time signature, nhịp điệu

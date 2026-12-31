@@ -14,8 +14,6 @@ This folder is the firmware as the course builds it (ch.3 p36–45): `board.ioc`
 2. Choose **Project > Build Project**. The console ends with `0 errors, 0 warnings`.
 3. Plug in the kit's ST-LINK cable, then choose **Run > Run Configurations > STM32 C/C++ Application > board Debug > Run**.
 
-To set up a second computer from nothing, in Vietnamese and step by step, see [CAI-DAT.md](CAI-DAT.md).
-
 `Src/port/metronome/build.py --live` compiles the same sources from the command line with CubeIDE's compiler.
 
 The kit then waits in Begin for the App. To run it without one, add `STAGE_DEMO` under **Project > Properties > C/C++ Build > Settings > MCU GCC Compiler > Preprocessor**: a script then plays the App's part ([demo](../metronome/README.md)).
@@ -43,7 +41,7 @@ flowchart LR
 
 - **Interrupts** carry what cannot wait: the DAC's DMA on level 11, the Link on 12. Neither calls the kernel, so no task can delay them for longer than one of its short critical sections.
 - **Line errors do not stop reception.** By default the HAL aborts the DMA on a single noisy bit and loses all it held. We turn that interrupt off, so only the frame that was hit is dropped, by its CRC.
-- **Level.** The kit's 5V pin gives 100 mA, so the DAC moves by 96 codes at most around its middle, 1.46 V. At power-up it takes 1.4 s to get there, so that the speaker does not pop.
+- **Level.** The kit's 5V pin gives 100 mA, so the DAC moves by 208 codes at most around its middle, 1.46 V, which suits an 8 Ω speaker. At power-up it takes 1.4 s to get there, so that the speaker does not pop.
 
 ## Files of the screen
 
