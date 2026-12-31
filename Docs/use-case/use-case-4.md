@@ -36,7 +36,7 @@ UC4 owns automated regression gates (C unit tests, Cortex-M4F cross-compilation,
 
 | Measurement | Method | Pass Threshold | Dependency |
 |---|---|---|---|
-| `N1` F-measure suite | `App/js/check.js` on songs whose beats are known (built-in, synthesized, planted drums); retakes on real songs (`App/tests/bench.html`) | `F ≥ 0.80` in `±70 ms` | UC2 |
+| `N1` F-measure suite | `App/js/check.js` on songs whose beats are known (built-in, synthesized, planted drums); the team's gate on all of `Samples`, against Beat This! 1.1.0 on real songs, and retakes (`App/tests/bench.html`) | `F ≥ 0.80` in `±70 ms` | UC2 |
 | VCP sustained throughput | Stream `10 MB` over ST-LINK VCP, divide by wall time | `≥ 52.9 KB/s` (target `88.2 KB/s`) | UC3 |
 | Sample clock drift | Compare Board `Play position` vs Host wall clock at `60 s` | `< 200 ppm` | UC3 |
 | `5 V` Speaker chain current | Inline ammeter on `P1-2` at max volume (UM1670 §7.4) | `< 100 mA` (else cap gain / external supply) | UC3 |
