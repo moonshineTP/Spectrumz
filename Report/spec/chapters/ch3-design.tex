@@ -1,7 +1,7 @@
 % Chương 3: Thiết kế. Cần: yêu cầu, ngân sách, ranh giới (chương 2), luật pha nhịp và CRC (chương 1).
 % Cung cấp: giao thức, định dạng file, hợp đồng của lõi, hợp đồng của Dance.
 \chapter{Thiết kế}
-Để đáp ứng đồng thời băng thông UART 921{,}600 baud, độ trễ khởi phát 3~s và sự đồng nhất khung hình giữa trình duyệt với phần cứng, kiến trúc Spectrumz được cố định qua bốn hợp đồng độc lập: luồng dữ liệu ba tầng, giao thức Link kèm định dạng file Spectrumz, lõi C11 dùng chung và quy tắc biên đạo của Dam Dam.
+Để đáp ứng đồng thời băng thông UART 921{,}600 baud, độ trễ khởi phát 3~s và sự đồng nhất Flip, tư thế giữa trình duyệt với phần cứng, kiến trúc Spectrumz được cố định qua bốn hợp đồng độc lập: luồng dữ liệu ba tầng, giao thức Link kèm định dạng file Spectrumz, lõi C11 dùng chung và quy tắc biên đạo của Dam Dam.
 
 \section{Kiến trúc}
 Hình~\ref{fig:arch} chia hệ thống thành ba tầng: App phân tích, Link chở, Board phát và vẽ. Dữ liệu chỉ chạy một chiều, từ file nhạc tới loa và LCD. Chiều ngược lại chỉ mang STATUS, gồm Credit và Play position.
@@ -35,7 +35,7 @@ File Spectrumz chính là dòng dữ liệu trên Link sau khi bỏ khung, nên 
 \begin{tabularx}{\linewidth}{@{}llY@{}}
 \toprule\hrow \multicolumn{3}{@{}l@{}}{\hd{Khung: \texttt{A5}, TYPE, LEN, dữ liệu $\le$ 1{,}024 B, CRC}}\\\midrule
 \texttt{01} HELLO & App$\to$Board & trống\\
-\srow \texttt{02} START & App$\to$Board & byte 4--23 của file\\
+\srow \texttt{02} START & App$\to$Board & byte 4--23 của file, thêm Song tag 4~B (tùy chọn)\\
 \texttt{03} BEATS & App$\to$Board & tới 256 Beat mark\\
 \srow \texttt{04} PCM & App$\to$Board & tới 1{,}024 byte PCM\\
 \texttt{05} STOP & App$\to$Board & trống\\
@@ -47,9 +47,9 @@ File Spectrumz chính là dòng dữ liệu trên Link sau khi bỏ khung, nên 
 \end{minipage}
 \end{table}
 
-Beat mark cuối là mark đóng: điểm lưới đầu tiên tại hoặc sau mẫu cuối, giúp nhịp cuối đủ chu kỳ và giữ đúng pha nhịp. Một lần Play đi qua bốn trạng thái của Board: rảnh (0), nạp (1), phát (2), xong (3). App gửi HELLO và chờ HELLO\_ACK. Sau đó nó gửi START, rồi BEATS tới hết Beat map để mọi Beat mark đến trước mẫu PCM tương ứng. Cuối cùng App gửi PCM trong giới hạn Credit.
+Beat mark cuối là mark đóng: điểm lưới đầu tiên tại hoặc sau mẫu cuối, giúp nhịp cuối đủ chu kỳ và giữ đúng pha nhịp. Chẳng hạn khung HELLO trên dây là \texttt{A5 01 00 00 AC FB}: CRC \texttt{0xFBAC} tính trên TYPE và LEN, gửi byte thấp trước. Một lần Play đi qua bốn trạng thái của Board: rảnh (0), nạp (1), phát (2), xong (3). Nút \texttt{USER} chen thêm trạng thái tạm dừng (4): tiếng tắt ngay và Play position đứng yên tới lần bấm sau. App gửi HELLO, chờ HELLO\_ACK rồi gửi STOP để xóa bài mà một trang đã đóng còn để lại. Khi Play, nó gửi START, rồi BEATS tới hết Beat map để mọi Beat mark đến trước mẫu PCM tương ứng. Cuối cùng App gửi PCM trong giới hạn Credit.
 
-Board báo STATUS mỗi 20~ms. Tiếng bắt đầu phát ở mốc muộn hơn trong hai mốc: Playout buffer đầy (hoặc đã nhận đủ bài) và 3~s sau START. Board đếm ba giây ấy bằng 66{,}150 mẫu im lặng của DAC để thời gian chờ chạy chung đồng hồ với tiếng nhạc. Board chuyển sang trạng thái xong khi mẫu cuối đã phát.
+Board báo STATUS mỗi 20~ms. Tiếng bắt đầu phát ở mốc muộn hơn trong hai mốc: Playout buffer chứa ít nhất 3/4 dung lượng (bài ngắn hơn đệm thì 3/4 bài) và 3~s sau START. Board đếm ba giây ấy bằng 66{,}150 mẫu im lặng của DAC để thời gian chờ chạy chung đồng hồ với tiếng nhạc. Board chuyển sang trạng thái xong khi mẫu cuối đã phát.
 
 Khung PCM không mang vị trí. Một khung bị bỏ vì sai CRC làm phần tiếng sau đến sớm 512 mẫu và Board không bao giờ đủ $T$ mẫu. Board ghi một dòng LOG cho mỗi khung bỏ; App kết thúc Play khi đã gửi hết, đệm cạn và Play position đứng yên 1.5~s. USB tự gửi lại gói lỗi, nên mất khung chỉ do UART của Board tràn nhận và dòng LOG chỉ thẳng vào chỗ cần sửa. Để giữ Link sống, App gửi HELLO sau mỗi giây im lặng. Khi một bên im 3~s, Board phát nốt đệm rồi về màn hình chờ, còn App báo ``mất kết nối Board''.
 
@@ -63,26 +63,30 @@ Lõi trong \texttt{Src/core/} là C11 thuần, không gọi HAL, nên Board, b�
 \srow \texttt{player} & \texttt{player\_fill}, \texttt{player\_position} & một bên ghi chỉ số trao tay, đọc và ghi nguyên tử; thiếu mẫu thì độn im lặng\\
 \texttt{beat} & \texttt{beat\_locate} & chỉ dùng số nguyên; con trỏ nhớ nhịp trước nên phát xuôi tốn $O(1)$, tua thì tìm nhị phân; trả \texttt{false} ngoài Beat map\\
 \srow \texttt{show} & \texttt{show\_dance}, \texttt{show\_rig}, \texttt{show\_place}, \texttt{show\_shadow} & mọi tư thế lấy mẫu tại $\varphi = j/k$; độ lệch đầu so với thân luôn nằm trong vùng chồng của hình\\
-\texttt{scene} & \texttt{scene\_pose}, \texttt{scene\_ring\_q16} & toàn số nguyên cho 4 Scene (\texttt{Begin/Ready/Hole/Dance}), chu kỳ nghỉ 30~s và cung vòng nạp Q0.16 đơn điệu\\
+\texttt{scene} & \texttt{scene\_pose}, \texttt{scene\_ring\_q16}, \texttt{scene\_outro\_ring\_q16} & toàn số nguyên cho 5 Scene (\texttt{Begin/Ready/Hole/Dance/Outro}), chu kỳ nghỉ 30~s và cung vòng nạp Q0.16 đơn điệu\\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-\section{Firmware của Board}
-Firmware chia việc theo hạn chót, theo đúng mô hình luồng và callback của chương 5 và 6 \cite{it4210:ch5,it4210:ch6}. Bảng~\ref{tab:tasks} xếp các ngữ cảnh từ gấp nhất tới thong thả nhất.
+\section{Firmware của Board}\label{sec:fw}
+Firmware là project CubeMX: HAL cho USART1, DAC, TIM7 cùng DMA của chúng và FreeRTOS (CMSIS-RTOS V2), còn BSP của ST khởi động LTDC, SDRAM, ILI9341 và Gyro \cite[tr.~36--45]{it4210:ch3}. Việc gấp nhất nằm ở ngắt, và các ngắt âm thanh, Link không gọi kernel. Phần còn lại chia thành ba luồng theo độ gấp \cite[tr.~18--36]{it4210:ch6}. Máy trạng thái phát nằm trong mô-đun \texttt{board} của lõi, không gọi HAL hay kernel, nên PC kiểm thử được trước khi nạp. Bảng~\ref{tab:tasks} xếp các ngữ cảnh từ gấp nhất tới thong thả nhất.
 
-\begin{table}[!htbp]\centering\footnotesize\caption{Ngữ cảnh thực thi trên Board (thiết kế)}\label{tab:tasks}
-\begin{tabularx}{\textwidth}{L{3.3cm}L{2.4cm}Y}
-\toprule\hrow \hd{Ngữ cảnh} & \hd{Nhịp chạy} & \hd{Việc}\\\midrule
-Callback DMA của DAC (nửa đầu, đầy) & mỗi $H = 256$ mẫu, 11.6~ms & \texttt{link\_pcm\_read} lấy $H$ mẫu, đổi sang mã 12 bit, chép vào nửa vừa phát; thiếu mẫu thì độn im lặng và đếm Underrun\\
-\srow Callback DMA của USART1 & khi có byte tới & báo luồng Link qua hàng đợi; không tách khung trong ngắt\\
-Luồng Link (FreeRTOS) & theo hàng đợi, và mỗi 20~ms & \texttt{link\_feed} từng byte; HELLO thì trả HELLO\_ACK, START thì xóa đệm, BEATS thì nối Beat mark, PCM thì \texttt{link\_pcm\_write}; gửi STATUS\\
-\srow Luồng GUI (TouchGFX) & mỗi khung màn hình & \texttt{Model::tick} đọc $n$, gọi \texttt{beat\_locate} và \texttt{show\_rig}; View dời hai ảnh tới điểm \texttt{show\_place} trả về\\
+\begin{table}[!htbp]\centering\footnotesize\caption{Ngữ cảnh thực thi trên Board}\label{tab:tasks}
+\begin{tabularx}{\textwidth}{L{3.1cm}L{1.9cm}L{2.4cm}Y}
+\toprule\hrow \hd{Ngữ cảnh} & \hd{Ưu tiên} & \hd{Nhịp chạy} & \hd{Việc}\\\midrule
+Callback DMA của DAC (nửa đầu, đầy) & ngắt 11 & mỗi $H = 256$ mẫu, 11.6~ms & \texttt{refill} gọi \texttt{board\_render} lấy $H$ mẫu, đổi sang mã 12 bit, chép vào nửa vừa phát; thiếu mẫu thì độn im lặng và đếm Underrun\\
+\srow USART1 (DMA vòng, idle line) & ngắt 12 & đệm nhận đầy nửa, đầy, hoặc đường truyền nghỉ & \texttt{link\_feed} tách khung ngay trong ngắt; khung đúng CRC vào \texttt{board\_on\_frame}: trả HELLO\_ACK, xóa đệm, nối Beat mark hoặc ghi PCM\\
+TIM6, EXTI0 & ngắt 14, 15 & 1~ms; cạnh nút & giờ của HAL, vì kernel giữ SysTick; bắt cạnh nút \texttt{USER}\\
+\srow Luồng \texttt{report} & High & mỗi tick & gửi STATUS mỗi 20~ms; bật lại DAC nếu DAC underrun\\
+Luồng \texttt{input} & AboveNormal & mỗi 1~ms (\texttt{osDelayUntil}) & chống dội nút \texttt{USER}, đọc Gyro mỗi 10~ms; đưa lần bấm vào hàng đợi\\
+\srow Luồng \texttt{screen} & Normal & mỗi tick & khi tới hạn một khung: lấy lần bấm và độ nghiêng, tra Beat map, vẽ khung hình, đổi sang RGB565 rồi tráo khung\\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-Play position được tính chính xác là $n = r - 2H + d$, với $r$ là số mẫu đã rời Playout buffer và $d = (2H - \text{NDTR}) \bmod H$ là số mẫu DMA đã đọc trong nửa đệm hiện tại. $r$ và \texttt{NDTR} phải đọc thành một cặp: đọc $r$, đọc \texttt{NDTR}, rồi đọc lại $r$; nếu $r$ đã đổi thì đọc lại từ đầu. Khi ngắt chen vào giữa, $n$ nhảy lùi $H$ mẫu, tức 11.6~ms. Beat map nằm trong RAM, 4 byte mỗi nhịp; một bài 10 phút ở 180 nhịp/phút cần 7.2~KB. Trên STM32F429, vùng CCM 64~KB (\texttt{0x10000000}) nối thẳng vào D-Bus của lõi Cortex-M4F và tách khỏi ma trận DMA. Vì cả \texttt{link\_pcm\_write} lẫn \texttt{link\_pcm\_read} đều do CPU thực hiện, đặt trọn Playout buffer 64~KB vào CCM giúp giữ sạch 192~KB SRAM chính cho các đệm DMA (USART1, DAC) và ngăn xếp FreeRTOS.
+Lần bấm nút đi từ \texttt{input} sang \texttt{screen} qua hàng đợi, nên không mất khi một khung đang vẽ. Trạng thái chung giữa ngắt và luồng được đọc, ghi trong đoạn tắt ngắt vài micro giây, vì ngắt không giữ được mutex. Idle hook gọi \texttt{WFI}; tràn ngăn xếp hay hết heap thì đèn đỏ sáng.
+
+Khi bài phát đều, Play position là $n = r - 2H + d$, với $r$ là số mẫu đã rời Playout buffer và $d = (2H - \text{NDTR}) \bmod H$ là số mẫu DMA đã đọc trong nửa đệm hiện tại. Code nhớ thẳng vị trí đầu $a$ của khối đang kêu (lúc phát đều $a = r - 2H$) và trả $n = a + \min(d, \ell)$, với $\ell$ là số mẫu nhạc trong khối (\texttt{board\_played}). Khối đang kêu và \texttt{NDTR} phải đọc thành một cặp: đọc bộ đếm khối, đọc \texttt{NDTR}, rồi đọc lại bộ đếm; nếu nó đã đổi thì làm lại (\texttt{audio\_out\_played}). Thiếu bước này, một ngắt chen vào giữa làm $n$ lệch $H$ mẫu, tức 11.6~ms. Beat map nằm trong RAM, 4 byte mỗi nhịp; một bài 10 phút ở 180 nhịp/phút cần 7.2~KB. Trên STM32F429, vùng CCM 64~KB (\texttt{0x10000000}) nối thẳng vào D-Bus của lõi Cortex-M4F và tách khỏi ma trận DMA. Vì cả \texttt{link\_pcm\_write} lẫn \texttt{link\_pcm\_read} đều do CPU thực hiện, đặt trọn Playout buffer 64~KB vào CCM giúp giữ sạch 192~KB SRAM chính cho các đệm DMA (USART1, DAC), heap FreeRTOS và ngăn xếp.
 
 \section{Dam Dam và các Dance}
 Dam Dam là pixel art $64 \times 72$, khi nhảy vẽ ở cỡ 2.7 lần, tức $172 \times 194$ điểm ảnh trên LCD. Đầu và thân là hai lớp chồng nhau 14 hàng ở cổ. Đầu được lệch khỏi thân tối đa 4 điểm hình sang ngang, 4 điểm lên và 2 điểm xuống, và \texttt{show\_rig} kẹp độ lệch trong giới hạn ấy, nên cổ không bao giờ hở. Một ô nhịp $M$ nhịp có đúng $M$ nút tư thế: Dam Dam tới nút $b$ đúng lúc nhịp $b$ bắt đầu, và giữa hai nút, mỗi bộ phận đi theo một đường Bézier bậc ba khép kín theo ô nhịp, tính bằng số nguyên. Cú nảy là một parabol cộng thêm, bằng 0 ở cả hai đầu nhịp. Bảng~\ref{tab:dance} nêu các Dance, và Hình~\ref{fig:cat} cho một ô nhịp của Hào Hứng.
@@ -103,4 +107,5 @@ Hào Hứng & $M = 4$ & 4 nút, nảy mỗi nhịp: cúi giữa ở nhịp 1$*$,
 \end{tabularx}
 \end{table}
 
-Trên PC, thân nghiêng từng hàng quanh bàn chân. TouchGFX chỉ dời được nguyên ảnh, nên trên Board cả hai ảnh cùng dời một nửa độ nghiêng, tức độ dời trung bình của thân dưới phép nghiêng. Độ lệch giữa đầu và thân không đổi, nên cổ vẫn liền. Xoay ảnh bằng TextureMapper bị loại, vì phép lấy mẫu lại làm nhòe nét pixel vẽ tay. Dưới chân mèo có một bóng hình elip nằm yên trên mặt đất và co lại khi mèo nảy lên.
+Trên Board, cả màn hình được vẽ vào một khung, mỗi điểm ảnh một byte chỉ màu trong Palette, còn Dam Dam do lõi vẽ (\texttt{show.c}). Firmware đổi khung ấy sang RGB565 qua bảng tra, ghi vào khung ẩn trong SDRAM rồi cho LTDC đổi khung ở vertical blank. App vẽ cùng khung ấy bằng JavaScript, và test đối chiếu mã băm từng khung giữa hai bên. Nghiêng kit thì mỗi hàng điểm ảnh của thân trượt một đoạn riêng quanh bàn chân (\texttt{lean\_at}, \texttt{draw\_cat}).
+ Dưới chân mèo có một bóng hình elip nằm yên trên mặt đất và co lại khi mèo nảy lên. Độ nghiêng lấy từ Gyro, vốn đo tốc độ quay chứ không đo góc, nên góc tích phân rò dần về 0: giữ kit nghiêng lâu rồi trả về thì mèo ngả sang phía ngược lại trong vài giây.

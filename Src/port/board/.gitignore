@@ -1,0 +1,4 @@
+# CubeMX and CubeIDE rewrite these on every machine; .mxproject holds local paths
+.mxproject
+.settings/*
+!.settings/org.eclipse.core.resources.prefs

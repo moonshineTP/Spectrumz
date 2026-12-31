@@ -30,6 +30,7 @@ typedef struct {
   uint16_t got;
   uint16_t crc_rx;
   uint32_t crc_errors;
+  volatile uint32_t fed;       /* bytes parsed since link_init() */
   uint8_t  payload[LINK_MAX_PAYLOAD];
 
   /* Playout buffer: wr and rd count samples since START, so wr - rd is the fill */
@@ -64,6 +65,14 @@ void link_init(link_t *l, int16_t *ring, uint32_t cap);
  * @return 1 when a whole frame with a good CRC sits in l->type, l->len, l->payload; else 0
  */
 int link_feed(link_t *l, uint8_t b);
+
+/**
+ * @brief  Gives up the frame being assembled, for a sender that stopped in the middle of one: else
+ *         the parser would take the next frames for the rest of it. Counts as a CRC error.
+ * @param  l  link state
+ * @return 1 when there was such a frame, else 0
+ */
+int link_cut(link_t *l);
 
 /**
  * @brief  Builds one frame.

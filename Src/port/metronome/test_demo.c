@@ -70,7 +70,7 @@ static void check_song(uint32_t song, uint32_t flips)
 }
 
 /** @brief Runs the script from start_ms in steps of step_ms and checks scenes, times and Flips. */
-static void test_script(uint32_t start_ms, uint32_t step_ms)
+static void run_script(uint32_t start_ms, uint32_t step_ms)
 {
     static const uint32_t STAY[5] = {DEMO_BEGIN_MS, DEMO_READY_MS, SCENE_HOLE_MIN_MS, DEMO_DANCE_MS, SCENE_OUTRO_MS};
     demo_t d;
@@ -164,9 +164,9 @@ int main(void)
     test_songs();
     test_pause();
     test_presses();
-    test_script(0, 1);
-    test_script(0, 33);
-    test_script(UINT32_MAX - 20000u, 7); /* across the 49.7-day tick wrap */
+    run_script(0, 1);
+    run_script(0, 33);
+    run_script(UINT32_MAX - 20000u, 7); /* across the 49.7-day tick wrap */
     printf(failed ? "%d checks failed\n" : "demo: all checks pass\n", failed);
     return failed != 0;
 }

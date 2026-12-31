@@ -1,13 +1,12 @@
 ---
 title: Report, đọc gì trước
-updated: 29-12-2026
+updated: 31-12-2026
 tags: [spectrumz, report, onboarding]
-derived_from: ledger/ledger.md
 ---
 
 # Report: tài liệu của Spectrumz
 
-Thư mục này chứa ba tài liệu viết cho người đọc, không phải cho máy dựng. Nếu bạn mới vào nhóm hoặc sắp vấn đáp cùng nhóm, trang này dẫn bạn đi từ "Spectrumz là gì" tới "mở file nào để trả lời câu hỏi nào".
+Thư mục này là nguồn chuẩn của nhóm về Spectrumz: đặc tả, báo cáo, sổ tra cứu, tiền khả thi và phân rã công việc. Trang này dẫn bạn đi từ "Spectrumz là gì" tới "mở tài liệu nào để trả lời câu hỏi nào".
 
 ## Spectrumz trong một phút
 
@@ -23,14 +22,15 @@ flowchart LR
 
 Hai nửa chia việc theo một luật dễ nhớ: **việc nào phải xong đúng hạn tới từng mẫu âm thanh thì ở Board, việc còn lại ở App.** App làm việc nặng nhưng không gấp: đọc mp3, tìm nhịp cho cả bài. Board làm việc nhẹ nhưng không được trễ: đẩy mẫu ra loa 22,050 lần mỗi giây và đổi khung hình mèo đúng lúc.
 
-## Ba tài liệu, đọc theo thứ tự nào
+## Năm tài liệu, đọc khi nào
 
-| Tài liệu | Dài | Khi nào đọc |
+| Tài liệu | Tối đa | Khi nào đọc |
 |---|---|---|
-| [`ledger/ledger.md`](ledger/ledger.md) (bản PDF: `ledger/ledger.pdf`) | 1 trang | **Đọc đầu tiên** nếu sắp vấn đáp: đường dẫn, số liệu, câu hỏi khó kèm trả lời |
-| [`work-package/work-package.pdf`](work-package/work-package.pdf) | 2 trang | Phân rã 4 Use Case thành 16 gói công việc, trần ngân sách tối giản và phân vai trả lời vấn đáp |
-| [`report/report.pdf`](report/report.pdf) | 4 trang | Muốn hiểu cả hệ thống trong 10 phút; trang cuối chính là sổ tra cứu |
+| [`ledger/ledger.md`](ledger/ledger.md) (bản PDF: [`ledger/ledger.pdf`](ledger/ledger.pdf)) | 2 trang | Đọc trước khi vấn đáp: đường dẫn, số liệu, câu hỏi khó kèm trả lời |
+| [`report/report.pdf`](report/report.pdf) | 4 trang | Muốn hiểu cả hệ thống trong 10 phút |
 | [`spec/spec.pdf`](spec/spec.pdf) | 12 trang | Cần lý do và công thức đầy đủ, đi theo đúng thứ tự lý thuyết, phân tích, thiết kế, hiện thực, kiểm thử, triển khai |
+| [`work-package/work-package.pdf`](work-package/work-package.pdf) | 2 trang | Phân rã 4 Use Case thành 16 gói công việc và quy mô từng phần |
+| [`prefeasibility/prefeasibility.pdf`](prefeasibility/prefeasibility.pdf) | 6 trang | Đánh giá khả thi trước khi hiện thực; chỗ nào khác đặc tả thì theo đặc tả |
 
 ## Năm ý cần nắm trước khi đọc mã
 
@@ -63,18 +63,21 @@ Mỗi tài liệu là LaTeX, dùng chung kiểu trình bày trong `common/`:
 
 | File | Vai trò |
 |---|---|
-| `common/style.tex` | màu, bảng, hộp, nhãn `[chưa kiểm chứng]` |
-| `common/team.tex` | tên nhóm, thành viên, giảng viên: **điền một lần, cả ba tài liệu đổi theo** |
+| `common/style.tex` | màu, bảng, hộp |
+| `common/team.tex` | tên nhóm, thành viên, giảng viên: **điền một lần, mọi tài liệu đổi theo** |
 | `common/refs.tex` | danh mục nguồn chung; mỗi tài liệu chỉ in nguồn nó trích |
 | `common/fig-arch.tex` | hình kiến trúc, dùng ở đặc tả và báo cáo |
-| `ledger/ledger-body.tex` | nội dung sổ tra cứu, dùng ở `ledger.tex` và trang cuối báo cáo |
+| `ledger/ledger-body.tex` | trang 1 của sổ tra cứu |
+| `ledger/ledger-ide.tex` | trang 2 của sổ: mở, dựng và nạp bằng CubeMX, CubeIDE |
 
-Dựng cả ba PDF và kiểm giới hạn trang (12, 4, 1) bằng một lệnh, từ gốc repo:
+Dựng cả năm PDF và kiểm giới hạn trang bằng một lệnh, từ gốc repo:
 
 ```powershell
 bash Report/build.sh
 ```
 
-Lệnh cần TeX Live có `latexmk` và `pdflatex`. File trung gian nằm trong `*/build/`, đã bị `.gitignore` chặn; chỉ PDF cuối được chép cạnh file `.tex`. Khi sửa `ledger.md`, sửa luôn `ledger-body.tex` (và ngược lại), vì hai bản phải nói cùng một điều.
+Lệnh cần TeX Live có `latexmk` và `pdflatex`. File trung gian nằm trong `*/build/`, đã bị `.gitignore` chặn; chỉ PDF cuối được chép cạnh file `.tex`. Khi sửa `ledger.md`, sửa luôn hai file `.tex` của sổ (và ngược lại), vì hai bản phải nói cùng một điều.
 
-Nhãn `[chưa kiểm chứng]` màu cam đánh dấu những gì chưa đo trên Board hoặc chưa được nhóm xác nhận. Khi đo xong, thay nhãn bằng con số và nguồn đo.
+## Luật viết
+
+Mỗi tài liệu tự đứng được và đúng ở mọi thời điểm đọc: nêu yêu cầu, thiết kế, ngưỡng và cách kiểm. Không ghi commit, số đếm hay số đo của một lần chạy, tiến độ, ghi chú hoặc đường dẫn nội bộ.

@@ -64,11 +64,6 @@ for (const [stem, tempo, offset] of RIGHT) {
   });
 }
 
-test('a 3 min 3/4 song read at 4/3 of its tempo is corrected too', () => {
-  const r = correctTempo({ bpm: 128, tempo: 128, offset: 0.03 }, drum(96, 3, 180), FS);
-  assert.ok(Math.abs(r.tempo - 96) < 0.01, `tempo ${r.tempo}`);
-});
-
 test('detectTempo hands the library answer to the correction', async () => {
   // Node has no Web Audio, and the stand-in library never reads the buffer
   globalThis.AudioBuffer = class { copyToChannel() {} };
@@ -76,33 +71,41 @@ test('detectTempo hands the library answer to the correction', async () => {
   assert.ok(Math.abs(r.tempo - 150) < 0.01, `tempo ${r.tempo}`);
 });
 
-test('the range ends, 90 and 180 BPM, are still tried', () => {
-  // [true BPM, the library's kind of wrong answer, beats per bar]
-  for (const [bpm, tempo, meter] of [[90, 144, 5], [180, 120, 3]]) {
-    const r = correctTempo({ bpm: tempo, tempo, offset: 0.1 }, drum(bpm, meter, 45), FS);
-    assert.ok(Math.abs(r.tempo - bpm) < 0.01, `true ${bpm}: tempo ${r.tempo}`);
+test('a wrong tempo is corrected in hard songs, and only a regular bass pulse can change it', () => {
+  {
+    // A 3 min 3/4 song read at 4/3 of its tempo is corrected too
+    const r = correctTempo({ bpm: 128, tempo: 128, offset: 0.03 }, drum(96, 3, 180), FS);
+    assert.ok(Math.abs(r.tempo - 96) < 0.01, `tempo ${r.tempo}`);
   }
-});
-
-test('loud ticks between the beats do not count: only the bass does', () => {
-  const song = drum(96, 3, 45);
-  // A 1,500 Hz tick halfway between each two beats
-  for (let k = 0; 0.5 + ((k + 0.5) * 60) / 96 < 44; k++) {
-    const at = Math.round((0.5 + ((k + 0.5) * 60) / 96) * FS);
-    for (let i = 0; i < 0.05 * FS; i++) song[at + i] += 0.6 * Math.exp(-i / (0.01 * FS)) * Math.sin((2 * Math.PI * 1500 * i) / FS);
+  {
+    // The range ends, 90 and 180 BPM, are still tried
+    // [true BPM, the library's kind of wrong answer, beats per bar]
+    for (const [bpm, tempo, meter] of [[90, 144, 5], [180, 120, 3]]) {
+      const r = correctTempo({ bpm: tempo, tempo, offset: 0.1 }, drum(bpm, meter, 45), FS);
+      assert.ok(Math.abs(r.tempo - bpm) < 0.01, `true ${bpm}: tempo ${r.tempo}`);
+    }
   }
-  const r = correctTempo({ bpm: 128, tempo: 128, offset: 0.03 }, song, FS);
-  assert.ok(Math.abs(r.tempo - 96) < 0.01, `tempo ${r.tempo}`);
-});
-
-test('no clear bass pulse: the guess stays', () => {
-  const guess = { bpm: 100, tempo: 100, offset: 0.2 };
-  // Silence, then hits at irregular times
-  assert.equal(correctTempo(guess, new Float32Array(FS * 10), FS), guess);
-  const messy = new Float32Array(FS * 40);
-  for (let k = 0, at = 3000; at < messy.length - 4000; k++, at += 6000 + ((k * 7919) % 9000)) {
-    for (let i = 0; i < 4000; i++) messy[at + i] += 0.6 * Math.exp(-i / 1100) * Math.sin((2 * Math.PI * 80 * i) / FS);
+  {
+    // Loud ticks between the beats do not count: only the bass does
+    const song = drum(96, 3, 45);
+    // A 1,500 Hz tick halfway between each two beats
+    for (let k = 0; 0.5 + ((k + 0.5) * 60) / 96 < 44; k++) {
+      const at = Math.round((0.5 + ((k + 0.5) * 60) / 96) * FS);
+      for (let i = 0; i < 0.05 * FS; i++) song[at + i] += 0.6 * Math.exp(-i / (0.01 * FS)) * Math.sin((2 * Math.PI * 1500 * i) / FS);
+    }
+    const r = correctTempo({ bpm: 128, tempo: 128, offset: 0.03 }, song, FS);
+    assert.ok(Math.abs(r.tempo - 96) < 0.01, `tempo ${r.tempo}`);
   }
-  assert.ok(bassOnsets(messy, FS).length > 30);
-  assert.equal(correctTempo(guess, messy, FS), guess);
+  {
+    // No clear bass pulse: the guess stays
+    const guess = { bpm: 100, tempo: 100, offset: 0.2 };
+    // Silence, then hits at irregular times
+    assert.equal(correctTempo(guess, new Float32Array(FS * 10), FS), guess);
+    const messy = new Float32Array(FS * 40);
+    for (let k = 0, at = 3000; at < messy.length - 4000; k++, at += 6000 + ((k * 7919) % 9000)) {
+      for (let i = 0; i < 4000; i++) messy[at + i] += 0.6 * Math.exp(-i / 1100) * Math.sin((2 * Math.PI * 80 * i) / FS);
+    }
+    assert.ok(bassOnsets(messy, FS).length > 30);
+    assert.equal(correctTempo(guess, messy, FS), guess);
+  }
 });

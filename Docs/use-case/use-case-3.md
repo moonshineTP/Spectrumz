@@ -1,7 +1,6 @@
 ---
 title: "Use Case 3: Speaker Chain, Link & Board Firmware"
-updated: 30-12-2026
-status: in-progress
+updated: 31-12-2026
 owner: Dương Thanh Minh (20230047)
 tags: [spectrumz, use-case, uc3, hardware, firmware, stm32]
 ---
@@ -10,39 +9,33 @@ tags: [spectrumz, use-case, uc3, hardware, firmware, stm32]
 
 **Owner:** Dương Thanh Minh (`20230047`) · **Work Packages:** `WP3.1`–`WP3.4`
 
-UC3 turns the STM32F429I-DISC1 kit into a single-cable streaming audio player and display host: receiving `SPZ1` frames over `USART1` DMA into a `64 KB` CCM `Playout buffer`, clocking 12-bit audio out `PA5` (`DAC_OUT2`) via `TIM7` DMA into the `Speaker chain`, and drawing UC1's Dam Dam on the LCD. The firmware in progress is a CubeMX project on HAL and BSP with prioritised interrupts and one main loop; TouchGFX and FreeRTOS are a later step ([[course-map]], [[0004-link-over-st-link-vcp]], [[0006-touchgfx-draws-dam-dam]]).
+UC3 turns the STM32F429I-DISC1 kit into a single-cable streaming audio player and display host: receiving `SPZ1` frames over `USART1` DMA into a `64 KB` CCM `Playout buffer`, clocking 12-bit audio out `PA5` (`DAC_OUT2`) via `TIM7` DMA into the `Speaker chain`, and drawing UC1's Dam Dam on the LCD. The firmware is a CubeMX project on HAL with FreeRTOS tasks, drawing through the LTDC ([[course-map]], [[0004-link-over-st-link-vcp]], [[0006-raster-draws-dam-dam]]).
 
 ```mermaid
 flowchart LR
   VCP["ST-LINK VCP<br/>USART1 PA9/PA10<br/>921,600 baud DMA"]
   LINK["Src/core/link.c<br/>CRC-16 · Credit · 64 KB CCM Ring"]
   DAC["TIM7 → DAC_OUT2 (PA5 / P2-21)<br/>Circular DMA 2H = 512 samples"]
-  AMP["Speaker Chain<br/>Amplifier (TBD) + Passive Speaker<br/>5 V P1-2 (< 100 mA gate)"]
+  AMP["Speaker Chain<br/>PAM8403 + Passive Speaker<br/>5 V P1-2 (< 100 mA gate)"]
   POS["Atomic Snapshot<br/>n = r - 2H + d"]
-  GUI["Main loop: L8 to RGB565 to LTDC<br/>ILI9341 LCD + PA0 + SPI5"]
+  GUI["FreeRTOS tasks: report, input, screen<br/>ILI9341 LCD + PA0 + SPI5"]
 
   VCP --> LINK --> DAC --> AMP
   DAC --> POS --> GUI
   LINK -- "STATUS every 20 ms" --> VCP
 ```
 
-## Work Package Status & Hard Invariants
+## Work Packages & Hard Invariants
 
-| WP | Scope | Ready Artifacts | Pending Implementation & Hard Gates |
+| WP | Scope | Artifacts | Invariants & Gates |
 |---|---|---|---|
-| `WP3.1` | Analog output & Speaker chain | Final no-RTC wiring diagram: `Docs/assets/spectrumz-schematic.svg` (`.drawio` source) | **Amplifier and speaker not fixed yet** (`PAM8403` candidate; direct vs. RC filter open). Hard pinout: **`PA5` = `P2-21`** (adjacent `P2-22` is LCD `PA4/VSYNC` — do not bridge). **Power gate (UM1670 Rev 6 §7.4):** total external load on kit `5 V` (`P1-1`/`P1-2`) must stay **`< 100 mA`** at max volume; otherwise cap gain or supply external 5 V and amend `N5`. |
-| `WP3.2` | `USART1` DMA RX/TX + `Playout buffer` + Credit | `Src/core/link.{h,c}` (3 C unit tests pass, compiles cleanly with `arm-none-eabi-gcc -Werror`) | `Src/port/board/` is in PR #7, not yet on `main`. Must implement circular RX DMA feeding `link_feed()`, `64 KB` (`32,768`-sample) CCM ring (`wr - rd <= cap`), `20 ms` `STATUS` frames, and `3 s` liveness fallback (`[[protocol]]`). |
-| `WP3.3` | `TIM7` + `DAC_OUT2` circular DMA (`2H = 512`) + `3 s` startup hold | Reference hold logic verified in `App/js/ring.js` (`66,150` silent samples) | Implement half/full DMA callbacks (`s16 → (s + 0x8000) >> 4`), exact `Play position` formula `n = r - 2H + d` with `d = (2H - NDTR) mod H` read as one consistent pair (retry if a refill came in between), and measure ISR duration via DWT (`< 11.6 ms` half-buffer deadline). |
-| `WP3.4` | LCD, USER button and Gyro in the CubeMX project (`PA0`, `SPI5`) | UC1 BSP reference (`Src/port/metronome/`) | Reuse `scene_machine.c`, `io.c` and `Src/core/`; report `STATUS` state `4` (`paused`) on USER pause; replace the `io.c` stubs (`io_beat` LED and scripted Link). TouchGFX ([[0006-touchgfx-draws-dam-dam]]) comes later, with the Tilt shear still open. |
-
-## Handoff Stubs Exposed by UC1 (`Src/port/metronome/io.c`)
-
-UC1 deliberately isolated two UC3 replacement points in `Src/port/metronome/io.{h,c}`:
-1. **Speaker stub (`io_beat`):** currently blinks green `LED3` on Flip `0` of each beat; UC3 replaces the silent metronome with real `TIM7`/`DAC` DMA `Play position`.
-2. **Link stub (`demo.c` script):** currently advances scenes on fixed timers (`6 s / 4 s / 3 s / 12 s`); UC3 replaces it with live `HELLO`, `START`, `BEATS`, `PCM`, `STOP`, and `STATUS` over `USART1` DMA.
+| `WP3.1` | Analog output & Speaker chain | Wiring diagram: `Docs/assets/spectrumz-schematic.svg` (`.drawio` source) | `PAM8403` amplifier, 4–8 Ω passive speaker. Hard pinout: **`PA5` = `P2-21`** (adjacent `P2-22` is LCD `PA4/VSYNC`, do not bridge). **Power gate (UM1670 Rev 6 §7.4):** total external load on kit `5 V` (`P1-1`/`P1-2`) stays **`< 100 mA`** at max volume; otherwise cap the gain, or supply external 5 V and revise `N5`. |
+| `WP3.2` | `USART1` DMA RX/TX + `Playout buffer` + Credit | `Src/core/link.{h,c}`; `link_uart.c` in `Src/port/board/` (circular RX DMA feeding `link_feed()`, frames out by DMA) | `64 KB` (`32,768`-sample) CCM ring (`wr - rd <= cap`), `20 ms` `STATUS` frames, `3 s` liveness fallback ([[protocol]]). |
+| `WP3.3` | `TIM7` + `DAC_OUT2` circular DMA (`2H = 512`) + `3 s` startup hold | Hold logic reference in `App/js/ring.js` (`66,150` silent samples); `DAC_OUT2`, `TIM7` and their DMA in `board.ioc` | Half/full DMA callbacks map `s16 → (s + 0x8000) >> 4`; `Play position` `n = r - 2H + d` with `d = (2H - NDTR) mod H`, read as one consistent pair (retried if a refill came in between); ISR `< 11.6 ms` (half-buffer deadline), measured with DWT. |
+| `WP3.4` | LCD, USER button and Gyro (`PA0`, `SPI5`) | `Src/core/`; `screen.c`, `panel.c`, `io.c`, `scene_draw.c` and `freertos.c` in `Src/port/board/Core/Src/` | `STATUS` state `4` (`paused`) on USER pause; each frame is turned into RGB565 and shown through the LTDC, so a Tilt shears Dam Dam row by row ([[0006-raster-draws-dam-dam]]). |
 
 ## Related Docs
 
 - [[use-case/README|Use Cases Overview]] · [[protocol]] · [[course-map]]
-- [[0003-stream-through-playout-buffer]] · [[0004-link-over-st-link-vcp]] · [[0005-cubemx-project-libraries-first]] · [[0006-touchgfx-draws-dam-dam]]
+- [[0003-stream-through-playout-buffer]] · [[0004-link-over-st-link-vcp]] · [[0005-cubemx-project-libraries-first]] · [[0006-raster-draws-dam-dam]]
 - Upstream: [[use-case-1]] · Downstream: [[use-case-4]]

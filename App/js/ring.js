@@ -17,10 +17,7 @@ export const HOLD_SAMPLES = (3000 * 22050) / 1000; // SCENE_HOLE_MIN_MS x 22,050
  * @param {number} total samples announced by START
  * @returns {number} bytes the App may send up to; never past the song's end
  */
-export function creditOf(rd, cap, total) {
-  // Everything read so far plus a full buffer, clamped to the song
-  return Math.min((rd + cap) * 2, total * 2);
-}
+export function creditOf(rd, cap, total) { return Math.min((rd + cap) * 2, total * 2); } // read so far plus a full buffer, clamped to the song
 
 /** Ring of s16 samples; wr and rd count samples since START, so wr - rd is the fill. */
 export class PlayoutRing {
@@ -30,21 +27,14 @@ export class PlayoutRing {
   constructor(cap) {
     // The mask trick below needs a power of two, as in link_init
     if (cap & (cap - 1)) throw new RangeError('cap must be a power of two');
-    this.cap = cap;
-    this.mask = cap - 1;
-    this.buf = new Int16Array(cap);
-    this.start(0);
+    this.cap = cap; this.mask = cap - 1; this.buf = new Int16Array(cap); this.start(0);
   }
 
   /**
    * Empties the ring for a new song (link_stream_start).
    * @param {number} total song length in samples
    */
-  start(total) {
-    this.wr = 0;
-    this.rd = 0;
-    this.total = total;
-  }
+  start(total) { this.wr = this.rd = 0; this.total = total; }
 
   /**
    * Stores samples (link_pcm_write).
@@ -55,8 +45,7 @@ export class PlayoutRing {
     // Clamp to free space and to what is left of the song
     const n = Math.min(src.length, this.cap - (this.wr - this.rd), this.total - this.wr);
     for (let i = 0; i < n; i++) this.buf[(this.wr + i) & this.mask] = src[i];
-    this.wr += n;
-    return n;
+    this.wr += n; return n;
   }
 
   /**
@@ -66,11 +55,9 @@ export class PlayoutRing {
    * @returns {number} samples copied; fewer than n means an Underrun or the end
    */
   readFloat(dst, n) {
-    // Take what is buffered, up to n
     const m = Math.min(n, this.wr - this.rd);
     for (let i = 0; i < m; i++) dst[i] = this.buf[(this.rd + i) & this.mask] / 32768;
-    this.rd += m;
-    return m;
+    this.rd += m; return m;
   }
 
   /** @returns {number} samples waiting (link_buffered) */
@@ -93,9 +80,7 @@ export class Dac {
    * @param {number} [hold] silent samples after START before sound may start
    */
   constructor(cap, hold = HOLD_SAMPLES) {
-    this.ring = new PlayoutRing(cap);
-    this.hold = hold;
-    this.reset(0);
+    this.ring = new PlayoutRing(cap); this.hold = hold; this.reset(0);
   }
 
   /**
@@ -103,12 +88,8 @@ export class Dac {
    * @param {number} total samples announced by START
    */
   reset(total) {
-    this.ring.start(total);
-    this.sounding = false;
-    this.starved = false;
-    this.underruns = 0;
-    this.waited = 0; // silent samples played since START
-    this.paused = false;
+    this.ring.start(total); this.sounding = false; this.starved = false;
+    this.underruns = 0; this.waited = 0; this.paused = false;
   }
 
   /**
@@ -118,27 +99,19 @@ export class Dac {
    */
   render(out) {
     // Paused: silence, and the read index stands still, so the song resumes on the same sample
-    if (this.paused) {
-      out.fill(0);
-      return 0;
-    }
+    if (this.paused) { out.fill(0); return 0; }
     const r = this.ring;
     // Sound starts once the buffer is full or the whole song has arrived, and never before
     // `hold` silent samples have played: the wait runs on the music's own clock
     const ready = r.buffered() >= r.cap || (r.receivedAll() && r.total > 0);
     if (!this.sounding && ready && this.waited >= this.hold) this.sounding = true;
     if (!this.sounding) {
-      out.fill(0);
-      if (r.total > 0) this.waited += out.length;
-      return 0;
+      out.fill(0); if (r.total > 0) this.waited += out.length; return 0;
     }
     // Take what is there; a short read mid-song is one Underrun episode
-    const got = r.readFloat(out, out.length);
-    out.fill(0, got);
+    const got = r.readFloat(out, out.length); out.fill(0, got);
     const starved = got < out.length && r.rd < r.total;
-    if (starved && !this.starved) this.underruns++;
-    this.starved = starved;
-    return got;
+    if (starved && !this.starved) this.underruns++; this.starved = starved; return got;
   }
 
   /** @returns {boolean} every sample of the song has sounded */

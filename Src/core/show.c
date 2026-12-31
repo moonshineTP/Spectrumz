@@ -335,7 +335,7 @@ void show_notes(const beat_pos_t *p, uint8_t meter, show_note_t out[SHOW_NOTES])
     }
 }
 
-/* ------------------------------------------------------------------ L8 drawing */
+/* --------------------------------------------------------------------- drawing */
 
 /** @brief Fills a clipped rectangle with one Palette index. */
 static void fill_rect(show_fb_t fb, int x, int y, int w, int h, uint8_t ink)

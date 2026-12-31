@@ -1,6 +1,6 @@
 /**
  * @file lcd.js
- * @brief The App's LCD mirror: the five Scenes in L8 with the Theme (docs/scenes.md), drawn
+ * @brief The App's LCD mirror: the five Scenes with the Theme (docs/scenes.md), drawn
  *        from scene.js (the core's scene_pose and SCENE_* constants) the way the Board's
  *        preview draws them (.tmp/board-scenes/board_scene.c), plus the scene clock.
  *
@@ -11,16 +11,13 @@
  * Everything lands in one 240 x 320 frame of Palette indices, so the spiral warps text too.
  */
 import { SCENE, SCENE_K as K, scenePose, sceneOutroRingQ16 } from './scene.js';
-import { showUpdateIn, createShow, showIn, rasterizeAfter, compileArt, fillRect, paletteOf, THEME, SHOW_W, SHOW_H, ART_W, ART_HEAD_H, ART_BODY_Y, ART_BODY_H } from './show.js';
+import { showUpdateIn, createShow, showIn, rasterizeAfter, compileArt, fillRect, paletteOf, THEME, SHOW_W, SHOW_H, ART_W, ART_BODY_Y } from './show.js';
 import { FONT12, FONT12_W, FONT12_H } from './font12.js';
 import { TEXT_VI } from './text_vi.js';
 
 /* Port-only layout, as on the Board: text lines and the footer, which the core leaves to each port. */
-const WORD_Z = K.ZSLOT_W / K.GLYPH_W;          // wordmark zoom: 3
-const WORD_X = K.ZSLOT_X - 8 * K.ZSLOT_W;      // 25: "Spectrum" before the z slot
-const STATUS_Y = K.STATUS_Y, DOT_R = 3; // the status line sits right under the wordmark
-const FOOT_H = 34, FOOT_Y = SHOW_H - FOOT_H;
-const CX = SHOW_W / 2, CY = SHOW_H / 2, R_MAX = 200; // the Hole's centre; 200 = half-diagonal
+const WORD_Z = K.ZSLOT_W / K.GLYPH_W, WORD_X = K.ZSLOT_X - 8 * K.ZSLOT_W, STATUS_Y = K.STATUS_Y, DOT_R = 3; // wordmark zoom 3; 25: "Spectrum" before the z slot
+const FOOT_H = 34, FOOT_Y = SHOW_H - FOOT_H, CX = SHOW_W / 2, CY = SHOW_H / 2, R_MAX = 200; // Hole centre; 200 = half-diagonal
 const TAG_Y = CY - K.INK_R - 36; // the Song tag, 24 px tall, 12 px above the Ink disc
 
 /* ---------------------------------------------------------------- scene clock */
@@ -28,29 +25,20 @@ const TAG_Y = CY - K.INK_R - 36; // the Song tag, 24 px tall, 12 px above the In
 /** The App's scene machine, the Board's 1:1: which scene, and since when. */
 export class SceneClock {
   /** @param {number} now milliseconds, performance.now() */
-  constructor(now) {
-    this.scene = SCENE.BEGIN;
-    this.since = now;
-  }
+  constructor(now) { this.scene = SCENE.BEGIN; this.since = now; }
 
   /**
    * Moves to scene s; staying in the same scene keeps its clock.
    * @param {number} s a SCENE value
    * @param {number} now milliseconds
    */
-  go(s, now) {
-    if (s === this.scene) return;
-    this.scene = s;
-    this.since = now;
-  }
+  go(s, now) { if (s === this.scene) return; this.scene = s; this.since = now; }
 
   /**
    * The Outro ends by time alone, in Ready.
    * @param {number} now milliseconds
    */
-  tick(now) {
-    if (this.scene === SCENE.OUTRO && now - this.since >= K.OUTRO_MS) this.go(SCENE.READY, now);
-  }
+  tick(now) { if (this.scene === SCENE.OUTRO && now - this.since >= K.OUTRO_MS) this.go(SCENE.READY, now); }
 
   /**
    * The step of the song's way the screen shows. The Outro has none of its own: its nap is on the
@@ -58,19 +46,14 @@ export class SceneClock {
    * @param {number} now milliseconds
    * @returns {'begin' | 'ready' | 'hole' | 'dance'}
    */
-  step(now) {
-    if (this.scene === SCENE.OUTRO) return now - this.since < K.OUTRO_SLEEP_MS ? 'dance' : 'hole';
-    return ['begin', 'ready', 'hole', 'dance'][this.scene];
-  }
+  step(now) { return this.scene === SCENE.OUTRO ? (now - this.since < K.OUTRO_SLEEP_MS ? 'dance' : 'hole') : ['begin', 'ready', 'hole', 'dance'][this.scene]; }
 
   /**
    * The Hole releases at max(START + HOLE_MIN_MS, STATUS state playing) (docs/scenes.md rule 1).
    * @param {boolean} playing the Board reports state 2
    * @param {number} now milliseconds
    */
-  release(playing, now) {
-    if (this.scene === SCENE.HOLE && playing && now - this.since >= K.HOLE_MIN_MS) this.go(SCENE.DANCE, now);
-  }
+  release(playing, now) { if (this.scene === SCENE.HOLE && playing && now - this.since >= K.HOLE_MIN_MS) this.go(SCENE.DANCE, now); }
 }
 
 /* ---------------------------------------------------------------- drawing */
@@ -97,11 +80,7 @@ function text(fb, t, x, y, ink) {
  * @param {number} ink Palette index
  */
 function ellipse(fb, cx, cy, rx, ry, ink) {
-  for (let dy = -ry; dy <= ry; dy++) {
-    let dx = rx;
-    while (dx > 0 && dx * dx * ry * ry + dy * dy * rx * rx > rx * rx * ry * ry) dx--;
-    fillRect(fb, cx - dx, cy + dy, 2 * dx + 1, 1, ink);
-  }
+  for (let dy = -ry; dy <= ry; dy++) { let dx = rx; while (dx > 0 && dx * dx * ry * ry + dy * dy * rx * rx > rx * rx * ry * ry) dx--; fillRect(fb, cx - dx, cy + dy, 2 * dx + 1, 1, ink); }
 }
 
 /**
@@ -115,8 +94,7 @@ function ellipse(fb, cx, cy, rx, ry, ink) {
  */
 function glyph(fb, ch, x, y, sQ8, ink) {
   // Walk the destination box and sample the 7 x 12 source bit under each pixel
-  const at = (ch.charCodeAt(0) - 32) * FONT12_H;
-  const w = Math.floor((FONT12_W * sQ8) / 256), h = Math.floor((FONT12_H * sQ8) / 256);
+  const at = (ch.charCodeAt(0) - 32) * FONT12_H, w = Math.floor((FONT12_W * sQ8) / 256), h = Math.floor((FONT12_H * sQ8) / 256);
   for (let dy = 0; dy < h; dy++) {
     const row = FONT12[at + Math.floor((dy * 256) / sQ8)];
     for (let dx = 0; dx < w; dx++) if (row & (0x80 >> Math.floor((dx * 256) / sQ8))) fillRect(fb, x + dx, y + dy, 1, 1, ink);
@@ -154,16 +132,12 @@ function layer(fb, rows, x, y, z) {
  */
 function cat2(fb, a, r, headBack) {
   // Rigid layers slide by half the lean, as show_place does at zoom 3
-  const z = K.IDLE_ZOOM, half = (r.body.lean / 2) | 0;
-  const bx = K.CAT_X + r.body.x + half, by = K.CAT_TOP + ART_BODY_Y * z + r.body.y;
-  const hx = bx + r.head.x, hy = K.CAT_TOP + r.body.y + r.head.y;
+  const z = K.IDLE_ZOOM, half = (r.body.lean / 2) | 0, bx = K.CAT_X + r.body.x + half, by = K.CAT_TOP + ART_BODY_Y * z + r.body.y, hx = bx + r.head.x, hy = K.CAT_TOP + r.body.y + r.head.y;
   // The shadow stays on the ground and shrinks as the body rises; never below 1 px
-  const h = r.body.y < 0 ? -r.body.y : 0;
-  const rx = Math.max(1, K.SHADOW_RX - ((h / 2) | 0)), ry = Math.max(1, K.SHADOW_RY - ((h / 8) | 0));
+  const h = r.body.y < 0 ? -r.body.y : 0, rx = Math.max(1, K.SHADOW_RX - ((h / 2) | 0)), ry = Math.max(1, K.SHADOW_RY - ((h / 8) | 0));
   ellipse(fb, K.CAT_X + (ART_W * z) / 2 + r.body.x + half, K.CAT_FEET, rx, ry, THEME.INK);
   // A header without the back view falls back to the front layers
-  layer(fb, a.bodyBack ?? a.body, bx, by, z);
-  layer(fb, headBack ? a.headBack ?? a.head : a.head, hx, hy, z);
+  layer(fb, a.bodyBack ?? a.body, bx, by, z); layer(fb, headBack ? a.headBack ?? a.head : a.head, hx, hy, z);
 }
 
 /**
@@ -172,8 +146,7 @@ function cat2(fb, a, r, headBack) {
  * @param {boolean} withZ the wordmark's own z
  */
 function wordmark(fb, withZ) {
-  [...'Spectrum'].forEach((ch, i) => glyph(fb, ch, WORD_X + i * K.ZSLOT_W, K.ZSLOT_Y, WORD_Z * 256, THEME.SNOW));
-  if (withZ) glyph(fb, 'z', K.ZSLOT_X, K.ZSLOT_Y, WORD_Z * 256, THEME.HOLLY);
+  [...'Spectrum'].forEach((ch, i) => glyph(fb, ch, WORD_X + i * K.ZSLOT_W, K.ZSLOT_Y, WORD_Z * 256, THEME.SNOW)); if (withZ) glyph(fb, 'z', K.ZSLOT_X, K.ZSLOT_Y, WORD_Z * 256, THEME.HOLLY);
 }
 
 /**
@@ -185,8 +158,7 @@ function wordmark(fb, withZ) {
  */
 function status(fb, t, dot, hollow) {
   const w = 2 * DOT_R + 1 + 5 + t.w, x = ((SHOW_W - w) / 2) | 0, cy = STATUS_Y + ((t.h / 2) | 0);
-  ellipse(fb, x + DOT_R, cy, DOT_R, DOT_R, dot);
-  if (hollow) ellipse(fb, x + DOT_R, cy, DOT_R - 1, DOT_R - 1, THEME.ESPRESSO);
+  ellipse(fb, x + DOT_R, cy, DOT_R, DOT_R, dot); if (hollow) ellipse(fb, x + DOT_R, cy, DOT_R - 1, DOT_R - 1, THEME.ESPRESSO);
   text(fb, t, x + 2 * DOT_R + 1 + 5, STATUS_Y, THEME.SAND);
 }
 
@@ -203,35 +175,28 @@ function footer(fb, hint) {
 /** The polar tables of scene_init: distance and angle of every pixel centre from the screen centre. */
 const polar = (() => {
   let t = null;
-  return () => {
-    if (t) return t;
+  return () => t ??= (() => {
     // Whole pixels up to R_MAX; 1024 angle steps per turn, 0 = right, clockwise (y points down)
     const radius = new Uint8Array(SHOW_W * SHOW_H), angle = new Uint16Array(SHOW_W * SHOW_H), sin = new Int16Array(1024);
     for (let k = 0; k < 1024; k++) sin[k] = Math.round(16384 * Math.sin((2 * Math.PI * k) / 1024));
-    for (let y = 0; y < SHOW_H; y++)
-      for (let x = 0; x < SHOW_W; x++) {
-        const dx = x + 0.5 - CX, dy = y + 0.5 - CY, i = y * SHOW_W + x;
-        radius[i] = Math.min(R_MAX, Math.floor(Math.hypot(dx, dy)));
-        angle[i] = Math.round((Math.atan2(dy, dx) * 1024) / (2 * Math.PI)) & 1023;
-      }
-    return (t = { radius, angle, sin });
-  };
+    for (let y = 0; y < SHOW_H; y++) for (let x = 0; x < SHOW_W; x++) {
+      const dx = x + 0.5 - CX, dy = y + 0.5 - CY, i = y * SHOW_W + x;
+      radius[i] = Math.min(R_MAX, Math.floor(Math.hypot(dx, dy))); angle[i] = Math.round((Math.atan2(dy, dx) * 1024) / (2 * Math.PI)) & 1023;
+    }
+    return { radius, angle, sin };
+  })();
 })();
 
-/** Draws the five Scenes into an L8 frame; no DOM, so Node tests can drive it. */
+/** Draws the five Scenes into a frame of Palette indices; no DOM, so Node tests can drive it. */
 export class SceneDrawer {
   /**
    * @param {{palette: number[], head: string[], body: string[]}} art parsed damdam.h
    * @param {typeof TEXT_VI} [text] the Vietnamese lines, baked 1-bit as on the Board
    */
   constructor(art, text = TEXT_VI) {
-    this.art = art;
-    this.a = compileArt(art);
-    this.txt = text;
-    this.src = new Uint8Array(SHOW_W * SHOW_H); // the Ready frame the spiral swallows
-    this.aux = new Uint8Array(SHOW_W * SHOW_H); // the loading frame the iris opens over
-    this.show = createShow();                    // what showFb holds: show_update_in's show_t
-    this.showFb = new Uint8Array(SHOW_W * SHOW_H); // the Dance frame, kept between redraws
+    this.art = art; this.a = compileArt(art); this.txt = text;
+    this.src = new Uint8Array(SHOW_W * SHOW_H); this.aux = new Uint8Array(SHOW_W * SHOW_H);
+    this.show = createShow(); this.showFb = new Uint8Array(SHOW_W * SHOW_H);
   }
 
   /**
@@ -242,11 +207,8 @@ export class SceneDrawer {
    */
   begin(fb, t) {
     const p = scenePose(SCENE.BEGIN, t);
-    fillRect(fb, 0, 0, SHOW_W, SHOW_H, THEME.ESPRESSO);
-    footer(fb, this.txt.beginHint);
-    cat2(fb, this.a, p.rig, true);
-    wordmark(fb, p.wordZ);
-    status(fb, this.txt.beginStatus, THEME.STONE, true);
+    fillRect(fb, 0, 0, SHOW_W, SHOW_H, THEME.ESPRESSO); footer(fb, this.txt.beginHint);
+    cat2(fb, this.a, p.rig, true); wordmark(fb, p.wordZ); status(fb, this.txt.beginStatus, THEME.STONE, true);
     // The z's fly in front of everything
     for (const z of p.z) if (z.on) glyph(fb, 'z', z.x, z.y, z.zoomQ6 * 4, z.slot);
   }
@@ -258,11 +220,8 @@ export class SceneDrawer {
    */
   ready(fb, now) {
     const p = scenePose(SCENE.READY, now);
-    fillRect(fb, 0, 0, SHOW_W, SHOW_H, THEME.ESPRESSO);
-    footer(fb, this.txt.readyHint);
-    cat2(fb, this.a, p.rig, false);
-    wordmark(fb, p.wordZ);
-    status(fb, this.txt.readyChip, THEME.HOLLY, false);
+    fillRect(fb, 0, 0, SHOW_W, SHOW_H, THEME.ESPRESSO); footer(fb, this.txt.readyHint);
+    cat2(fb, this.a, p.rig, false); wordmark(fb, p.wordZ); status(fb, this.txt.readyChip, THEME.HOLLY, false);
   }
 
   /**
@@ -274,21 +233,18 @@ export class SceneDrawer {
   spiral(fb, src, t) {
     const { radius, angle, sin } = polar();
     // Ease in (u^2): slow at first, then everything rushes into the centre
-    const u = Math.floor((t * 256) / K.SPIRAL_MS), e = Math.floor((u * u) / 256);
-    const inkR = Math.floor((K.INK_R * e) / 256);
+    const u = Math.floor((t * 256) / K.SPIRAL_MS), e = Math.floor((u * u) / 256), inkR = Math.floor((K.INK_R * e) / 256);
     // Per radius: where the content there came from, and how far it has turned
     const fromR = new Uint32Array(R_MAX + 1), twist = new Uint32Array(R_MAX + 1);
     for (let r = 0; r <= R_MAX; r++) {
       const d = R_MAX - r;
-      fromR[r] = e >= 256 ? 0xffff : Math.floor((r * 256) / (256 - e));
-      twist[r] = Math.floor((e * K.SPIRAL_HALF_TURNS * 512 * d * d) / (256 * R_MAX * R_MAX));
+      fromR[r] = e >= 256 ? 0xffff : Math.floor((r * 256) / (256 - e)); twist[r] = Math.floor((e * K.SPIRAL_HALF_TURNS * 512 * d * d) / (256 * R_MAX * R_MAX));
     }
     // Each destination pixel samples the source at its warped polar position
     for (let i = 0; i < fb.length; i++) {
       const r = radius[i];
       if (r < inkR) { fb[i] = THEME.INK; continue; }
-      const rs = fromR[r], a = (angle[i] - twist[r]) & 1023;
-      const xs = CX + ((rs * sin[(a + 256) & 1023]) >> 14), ys = CY + ((rs * sin[a]) >> 14);
+      const rs = fromR[r], a = (angle[i] - twist[r]) & 1023, xs = CX + ((rs * sin[(a + 256) & 1023]) >> 14), ys = CY + ((rs * sin[a]) >> 14);
       fb[i] = rs > R_MAX || xs < 0 || xs >= SHOW_W || ys < 0 || ys >= SHOW_H ? THEME.ESPRESSO : src[ys * SHOW_W + xs];
     }
   }
@@ -301,17 +257,14 @@ export class SceneDrawer {
    * @param {string} [tag] Song tag, '' for none
    */
   loading(fb, arcQ16, tag = '') {
-    const { radius, angle } = polar();
-    const arc = arcQ16 >> 6, full = arcQ16 === 65535, lo = K.RING_R - K.RING_W / 2, hi = K.RING_R + K.RING_W / 2;
+    const { radius, angle } = polar(), arc = arcQ16 >> 6, full = arcQ16 === 65535, lo = K.RING_R - K.RING_W / 2, hi = K.RING_R + K.RING_W / 2;
     for (let i = 0; i < fb.length; i++) {
       const r = radius[i];
-      if (r >= lo && r < hi) fb[i] = ((angle[i] - 768) & 1023) < arc || full ? THEME.HOLLY : THEME.STONE;
-      else fb[i] = r < K.INK_R ? THEME.INK : THEME.ESPRESSO;
+      fb[i] = r >= lo && r < hi ? (((angle[i] - 768) & 1023) < arc || full ? THEME.HOLLY : THEME.STONE) : r < K.INK_R ? THEME.INK : THEME.ESPRESSO;
     }
     bigText(fb, tag, TAG_Y);
     // Percent, centred on the hole
-    const pct = `${full ? 100 : (arcQ16 * 100) >> 16}%`;
-    bigText(fb, pct, CY - 12);
+    bigText(fb, `${full ? 100 : (arcQ16 * 100) >> 16}%`, CY - 12);
     text(fb, this.txt.hole, ((SHOW_W - this.txt.hole.w) / 2) | 0, CY + K.INK_R + 10, THEME.SAND);
   }
 
@@ -324,10 +277,8 @@ export class SceneDrawer {
    * @param {string} [tag] Song tag, '' for none
    */
   hole(fb, t, now, arcQ16, tag = '') {
-    if (t < K.SPIRAL_MS) {
-      this.ready(this.src, now - t);
-      this.spiral(fb, this.src, t);
-    } else this.loading(fb, arcQ16, tag);
+    if (t < K.SPIRAL_MS) { this.ready(this.src, now - t); this.spiral(fb, this.src, t); }
+    else this.loading(fb, arcQ16, tag);
   }
 
   /**
@@ -344,18 +295,15 @@ export class SceneDrawer {
     // The Song tag goes up on the LED sign before the Dance's first frame, as scene_draw does
     if (!this.show.drawn) this.show = createShow(tag);
     // The show frame redraws only on a Flip or a new input, as on the Board; a stall keeps it stiff
-    showUpdateIn(this.show, this.showFb, this.art, p, meter, input);
-    fb.set(this.showFb);
+    showUpdateIn(this.show, this.showFb, this.art, p, meter, input); fb.set(this.showFb);
     if (t >= K.RELEASE_MS) return;
     // Ease out: fast start, soft landing
     this.loading(this.aux, 65535, tag);
-    const { radius } = polar();
-    const u = Math.floor((t * 256) / K.RELEASE_MS), e = 256 - Math.floor(((256 - u) * (256 - u)) / 256);
+    const { radius } = polar(), u = Math.floor((t * 256) / K.RELEASE_MS), e = 256 - Math.floor(((256 - u) * (256 - u)) / 256);
     const inner = Math.floor(((R_MAX + K.RIM_W) * e) / 256), outer = Math.max(inner + K.RIM_W, K.INK_R);
     for (let i = 0; i < fb.length; i++) {
       const r = radius[i];
-      if (r >= outer) fb[i] = this.aux[i];
-      else if (r >= inner) fb[i] = r >= outer - K.RIM_EDGE ? THEME.HOLLY : THEME.INK;
+      if (r >= outer) fb[i] = this.aux[i]; else if (r >= inner) fb[i] = r >= outer - K.RIM_EDGE ? THEME.HOLLY : THEME.INK;
     }
   }
 
@@ -383,10 +331,8 @@ export class SceneDrawer {
   outro(fb, t, meter, tag = '') {
     const u = t - K.OUTRO_SLEEP_MS;
     if (u < 0) this.nap(fb, t, meter, tag);
-    else if (u < K.SPIRAL_MS) {
-      this.nap(this.src, K.OUTRO_SLEEP_MS, meter, tag);
-      this.spiral(fb, this.src, u);
-    } else this.loading(fb, sceneOutroRingQ16(t), tag);
+    else if (u < K.SPIRAL_MS) { this.nap(this.src, K.OUTRO_SLEEP_MS, meter, tag); this.spiral(fb, this.src, u); }
+    else this.loading(fb, sceneOutroRingQ16(t), tag);
   }
 }
 
@@ -395,7 +341,7 @@ export class SceneDrawer {
 const CANVAS_ZOOM = 3; // canvas pixels per LCD pixel
 
 /**
- * Shows the 240 x 320 scene frames on the canvas through the Palette, like the LTDC CLUT. The page
+ * Shows the 240 x 320 scene frames on the canvas through the Palette, as panel.c does. The page
  * shows the canvas at any size, seldom a whole multiple of 240, and picking the nearest pixel would
  * then drop some of the LED sign's 1 px dots. So every LCD pixel becomes a hard block of
  * CANVAS_ZOOM, and the browser scales that smoothly: edges stay sharp and no dot is lost.
@@ -403,21 +349,13 @@ const CANVAS_ZOOM = 3; // canvas pixels per LCD pixel
 export class LcdMirror {
   /** @param {HTMLCanvasElement} canvas the page's LCD; its pixel size is set here */
   constructor(canvas) {
-    canvas.width = SHOW_W * CANVAS_ZOOM;
-    canvas.height = SHOW_H * CANVAS_ZOOM;
-    this.ctx = canvas.getContext('2d');
-    this.ctx.imageSmoothingEnabled = false;
+    canvas.width = SHOW_W * CANVAS_ZOOM; canvas.height = SHOW_H * CANVAS_ZOOM;
+    this.ctx = canvas.getContext('2d'); this.ctx.imageSmoothingEnabled = false;
     // The frame at its own size, before it is blown up
-    this.frame = document.createElement('canvas');
-    this.frame.width = SHOW_W;
-    this.frame.height = SHOW_H;
-    this.frameCtx = this.frame.getContext('2d');
-    this.img = this.frameCtx.createImageData(SHOW_W, SHOW_H);
-    this.px = new Uint32Array(this.img.data.buffer); // RGBA bytes seen as one u32 per pixel
-    this.fb = new Uint8Array(SHOW_W * SHOW_H);
-    this.drawer = null;
-    this.lut = null;
-    this.last = '';
+    this.frame = document.createElement('canvas'); this.frame.width = SHOW_W; this.frame.height = SHOW_H;
+    this.frameCtx = this.frame.getContext('2d'); this.img = this.frameCtx.createImageData(SHOW_W, SHOW_H);
+    this.px = new Uint32Array(this.img.data.buffer); this.fb = new Uint8Array(SHOW_W * SHOW_H);
+    this.drawer = null; this.lut = null; this.last = '';
   }
 
   /**
@@ -427,8 +365,7 @@ export class LcdMirror {
   setArt(art) {
     this.drawer = new SceneDrawer(art);
     // Little-endian u32 over RGBA bytes is ABGR
-    this.lut = Uint32Array.from(paletteOf(art), (rgb) => 0xff000000 | ((rgb & 0xff) << 16) | (rgb & 0xff00) | ((rgb >> 16) & 0xff));
-    this.last = '';
+    this.lut = Uint32Array.from(paletteOf(art), (rgb) => 0xff000000 | ((rgb & 0xff) << 16) | (rgb & 0xff00) | ((rgb >> 16) & 0xff)); this.last = '';
   }
 
   /**
@@ -442,9 +379,7 @@ export class LcdMirror {
     const d = this.drawer;
     if (!d) return;
     clock.tick(now);
-    const tag = live.tag ?? '';
-    const n = Math.floor(now);
-    const t = Math.max(0, Math.floor(now - clock.since));
+    const tag = live.tag ?? '', n = Math.floor(now), t = Math.max(0, Math.floor(now - clock.since));
     // Each Dance starts from a fresh show_t: nothing drawn yet
     if (clock.scene !== SCENE.DANCE && d.show.drawn) d.show = createShow();
     // A key per visible state, so unchanged frames skip the raster

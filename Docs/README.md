@@ -1,13 +1,12 @@
 ---
 title: Spectrumz Documentation Index
-updated: 30-12-2026
-status: active
+updated: 31-12-2026
 tags: [spectrumz, index, docs, obsidian]
 ---
 
 # Spectrumz Documentation
 
-Persistent engineering documentation for **Spectrumz** (IT4210 Embedded Systems, Group Hug). Every document aligns to the canonical glossary in `CONTEXT.md` and the architecture contracts locked across the repository.
+Engineering documentation for **Spectrumz** (IT4210 Embedded Systems, Group Hug). Every document uses the glossary in `CONTEXT.md` and the contracts listed here.
 
 ```mermaid
 flowchart TB
@@ -32,13 +31,13 @@ flowchart TB
 
 ## Core References
 
-| Document | Scope | Status |
-|---|---|---|
-| [[course-map]] | Maps each subsystem to IT4210 lecture slides (chapters 3–6) | Current |
-| [[protocol]] | Wire framing (`0xA5`, CRC-16), `SPZ1` file layout, Credit, liveness | Current: Board states `0..4`, `4` = paused |
-| [[scenes]] | 5 Scenes, 8-colour Theme, Meters 2–7 Nodes & Bézier curve, F7/F8 input rules | Current |
-| [[acceptance]] | Measured numbers for `N1`–`N6`, `F7` and `F8`, with time, commit and evidence | Open: being measured (PR #10) |
-| [[use-case/README\|Use Cases Overview]] | 4-Use-Case DAG, ownership, budgets, acceptance codes (`N1`–`N6`, `F7`–`F8`) | Current (30-12-2026) |
+| Document | Scope |
+|---|---|
+| [[course-map]] | Maps each subsystem to IT4210 lecture slides (chapters 3–6) |
+| [[protocol]] | Wire framing (`0xA5`, CRC-16), `SPZ1` file layout, Board states `0..4` (`4` = paused), Credit, liveness |
+| [[scenes]] | 5 Scenes, 8-colour Theme, Meters 2–7 Nodes & Bézier curve, F7/F8 input rules |
+| [[acceptance]] | Measured numbers for `N1`–`N6`, `F7` and `F8`, with time, commit and evidence |
+| [[use-case/README\|Use Cases Overview]] | 4-Use-Case DAG, ownership, acceptance codes (`N1`–`N6`, `F7`–`F8`) |
 
 ## Architecture Decision Records
 
@@ -49,19 +48,19 @@ flowchart TB
 | [[0003-stream-through-playout-buffer]] | Stream via `~1.49 s` (`64 KB` CCM) Playout buffer | Credit flow control; `≥ 3 s` Hole wait (`66,150` silent samples) |
 | [[0004-link-over-st-link-vcp]] | Single ST-LINK VCP cable at `921,600` baud 8N1 | `2.08×` headroom over `44.1 KB/s` PCM; one cable carries power and Link |
 | [[0005-cubemx-project-libraries-first]] | CubeMX project + libraries-first rule | HAL, BSP and Web Audio first; team code in `USER CODE` blocks or its own files |
-| [[0006-touchgfx-draws-dam-dam]] | TouchGFX `Image` widgets draw Dam Dam on the Board | Not in the main program yet: the kit draws the L8 raster |
+| [[0006-raster-draws-dam-dam]] | The firmware draws Dam Dam; the LTDC shows it | Tilt shears row by row; same frames as the App |
 
 ## Use Case Dossiers
 
-| Dossier | Owner | Current Stage |
+| Dossier | Owner | Scope |
 |---|---|---|
-| [[use-case-1]] | Phạm Gia Hưng (`20230036`) | Merged (PR #2, PR #3); real-kit watch of Outro and LED sign open |
-| [[use-case-2]] | Nguyễn Khắc Duy (`202400100`) | Convert pipeline and 4-level `Samples/` merged; `estimateMeter()` still a stub |
-| [[use-case-3]] | Dương Thanh Minh (`20230047`) | `link.c` and wiring diagram ready; board firmware in progress (PR #7), not on `main` yet |
-| [[use-case-4]] | Phạm Lâm Tùng (`20235867`) | CI green on `main`; bench runs pending |
+| [[use-case-1]] | Phạm Gia Hưng (`20230036`) | Dam Dam, Scenes, App, `F7`/`F8` |
+| [[use-case-2]] | Nguyễn Khắc Duy (`202400100`) | Convert, Beat map, Meter, `SPZ1` |
+| [[use-case-3]] | Dương Thanh Minh (`20230047`) | Speaker chain, Link, Board firmware |
+| [[use-case-4]] | Phạm Lâm Tùng (`20235867`) | Parity, CI, bench measurements |
 
 ## Visual Assets
 
-- Hero banner: `Docs/assets/spectrumz-hero.svg` (Dam Dam at 85% scale, clipped to LCD frame).
-- Wiring schematic: `Docs/assets/spectrumz-schematic.svg` and `.drawio` source (no RTC, `PA5 = P2-21`, `5 V` `< 100 mA`).
-- Approved Scene renders: `Docs/scenes/s1_begin_first_z.png` through `s7_dance.png` (240 × 320 Renode SDRAM dumps at 2×).
+- Hero banner: `Docs/assets/spectrumz-hero.svg`.
+- Wiring schematic: `Docs/assets/spectrumz-schematic.svg` and `.drawio` source (`PA5 = P2-21`, `5 V` `< 100 mA`).
+- Scene renders: `Docs/scenes/s1_begin_first_z.png` through `s7_dance.png` (240 × 320, shown at 2×).

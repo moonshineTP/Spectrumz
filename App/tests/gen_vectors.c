@@ -27,7 +27,7 @@
  * Then one untagged line per show case:
  *   meter first_downbeat n valid beat count flip flips bar_beat phase bx by bl hx hy
  *   cx cy rx ry fnv
- * where cx..ry is the shadow ellipse and fnv the FNV-1a hash of the 240 x 320 L8 frame.
+ * where cx..ry is the shadow ellipse and fnv the FNV-1a hash of the 240 x 320 frame.
  * Last, the kit's inputs, so every line above keeps its place:
  *   inputconsts NAME=value for every constant of input.h
  *   tilt     seq rate dt udeg panic mdeg lean: one tilt_step each, a new seq starts level

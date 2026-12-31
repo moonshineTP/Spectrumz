@@ -1,6 +1,6 @@
 ---
 title: Third-party notices
-updated: 29-12-2026
+updated: 31-12-2026
 tags: [spectrumz, licence]
 ---
 
@@ -11,13 +11,21 @@ Spectrumz uses libraries rather than hand-rolled code ([ADR 0005](Docs/adr/0005-
 | Component | Licence | Where | How it arrives |
 |---|---|---|---|
 | STMicroelectronics BSP **Font12** glyphs (7 × 12), for the "Spectrumz" wordmark and the LCD mirror's text | BSD-3-Clause, © 2014 STMicroelectronics | `App/index.html` (inline SVG), `App/js/font12.js` (glyph table) | the wordmark's 9 glyphs as SVG rectangles, and the table the LCD mirror draws with; each file carries the notice |
-| Five Vietnamese text lines rendered in Arial Bold 13 px (Monotype) | bitmaps of the rendered lines only; no font file or glyph table is included | `App/js/text_vi.js`, `Src/port/metronome/text_vi.h` | baked once to 1-bit rows, because Font12 has no Vietnamese accents |
+| Five Vietnamese text lines rendered in Arial Bold 13 px (Monotype) | bitmaps of the rendered lines only; no font file or glyph table is included | `App/js/text_vi.js`, `Src/port/board/Core/Inc/text_vi.h` | baked once to 1-bit rows, because Font12 has no Vietnamese accents |
 | [web-audio-beat-detector](https://github.com/chrisguttandin/web-audio-beat-detector) 8.2.39 | MIT | `App/js/convert.js` | loaded at run time from jsDelivr; not vendored |
 | Six dance instrumentals by Kevin MacLeod, listed [below](#test-samples) | CC BY 4.0 | `Samples/L2-instrumental/` | test audio downloaded from incompetech.com |
 | Ten Vietnamese vocal tracks by Linh Hương Linux, listed [below](#test-samples) | CC0 1.0 and CC BY 4.0 | `Samples/L3-vietsong/` | test audio downloaded from Internet Archive |
 | Six non-English vocal tracks, listed [below](#test-samples) | CC BY 3.0 and CC BY-SA 3.0 | `Samples/L4-worldsong/` | test audio downloaded from Jamendo |
 
-The Board firmware (`Src/port/board/`) will add STM32CubeF4 HAL/BSP, FreeRTOS (MIT) and TouchGFX (ST Software License Agreement) through STM32CubeMX. Their notices travel with the generated project and will be listed here when it lands.
+The Board firmware (`Src/port/board/`) carries these parts of STM32Cube FW_F4 1.28.3, copied by STM32CubeMX or by hand and left unchanged; each part keeps its licence file or the notice in its file headers:
+
+| Component | Licence | Where |
+|---|---|---|
+| STM32F4xx HAL driver, © STMicroelectronics | BSD-3-Clause | `Src/port/board/Drivers/STM32F4xx_HAL_Driver/` |
+| STM32F429I-Discovery BSP, its LCD and gyroscope drivers, and fonts, © STMicroelectronics | BSD-3-Clause | `Src/port/board/Drivers/BSP/`, `Src/port/board/Utilities/Fonts/` |
+| CMSIS core, © Arm, and the STM32F4xx device files, © STMicroelectronics | Apache-2.0 | `Src/port/board/Drivers/CMSIS/` |
+| FreeRTOS kernel 10.3.1, © Amazon.com, Inc. or its affiliates | MIT | `Src/port/board/Middlewares/Third_Party/FreeRTOS/Source/`; STM32CubeMX writes the project's settings to `Src/port/board/Core/Inc/FreeRTOSConfig.h` under the same licence |
+| CMSIS-RTOS V2 wrapper for FreeRTOS, © Arm, portions © STMicroelectronics | Apache-2.0 | `Src/port/board/Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2/` |
 
 ## Test samples
 

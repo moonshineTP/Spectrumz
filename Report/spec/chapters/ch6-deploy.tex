@@ -1,40 +1,48 @@
-% Chương 6: Triển khai. Cần: bản đồ repo, bằng chứng, danh sách đo. Cung cấp: đường giao sản phẩm, kịch bản demo, sổ rủi ro.
+% Chương 6: Triển khai. Cần: bản đồ repo. Cung cấp: đường giao sản phẩm, lắp đặt, dựng từ nguồn, quy trình sử dụng, phương án dự phòng.
 \chapter{Triển khai}
-Ba đầu ra (App, firmware kit, bản xem trước PC) đi qua các đường giao riêng (Bảng~\ref{tab:ship}), kèm lắp đặt, kịch bản demo và sổ rủi ro.
+Bảng~\ref{tab:ship} nêu đường giao của ba đầu ra: App, firmware kit và bản xem trước PC.
 
 \begin{table}[!htbp]\centering\footnotesize\setlength{\tabcolsep}{3.5pt}\renewcommand{\arraystretch}{0.86}\caption{Ba sản phẩm và đường giao}\label{tab:ship}
 \begin{tabularx}{\textwidth}{L{1.7cm}YL{5.3cm}}
 \toprule\hrow \hd{Sản phẩm} & \hd{Đường giao} & \hd{Người dùng nhận}\\\midrule
-App & workflow \texttt{pages.yml} đẩy \texttt{App/} lên GitHub Pages khi đổi, kèm \texttt{damdam.h} & \url{\appurl}, Chrome; lên Pages 29-12-2026\\
-\srow Firmware & STM32CubeIDE dựng project trong \texttt{Src/port/board/}; nạp qua ST-LINK bằng CubeIDE hoặc \texttt{STM32\_Programmer\_CLI}; hai bàn thử nạp cùng một bản dựng; chưa có job CI cho firmware & Board đã nạp, cắm một cáp USB\\
+App & workflow \texttt{pages.yml} đẩy \texttt{App/} lên GitHub Pages khi đổi, kèm \texttt{damdam.h} & \url{\appurl}, Chrome\\
+\srow Firmware & STM32CubeIDE dựng project trong \texttt{Src/port/board/}, ngoài CI; nạp qua ST-LINK bằng CubeIDE hoặc \texttt{STM32\_Programmer\_CLI} & Board đã nạp, cắm một cáp USB\\
 Bản xem thử PC & job \texttt{windows-msys2} của CI đóng gói \texttt{damdam.exe} và \texttt{SDL2.dll} & tải từ trang Actions\\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 \section{Lắp đặt}
-Tín hiệu âm thanh lấy ở chân P2-21 (PA5). Chân P2-22 ngay cạnh là PA4, đường VSYNC của LCD, nên phải đếm chân trước khi cắm. Nguồn 5~V ở P1-1 và P1-2; mass ở P1-63, P1-64, P2-11, P2-29 và P2-63 (UM1670 Rev 6, Bảng 7 \cite{st:um1670}). Mạch âm thanh chưa chốt: nối thẳng hay qua lọc RC sẽ quyết định sau khi nghe và đo ở bàn thử. Chân 5~V của kit chỉ cấp dưới 100~mA cho mạch ngoài (UM1670, mục 7.4). Nếu vượt, nhóm giới hạn âm lượng hoặc cấp nguồn rời và phát biểu lại N5.
-
-\section{Kịch bản trình diễn}
-Dùng đúng nhãn App (bước 3 chạy với Board ảo tới khi firmware phát tiếng xong):
-\begin{enumerate}\small
-\item Mở App trên Chrome, thả một file mp3 vào ô ``Thả file nhạc vào đây''. App tự Convert rồi báo số Beat mark và cỡ file Spectrumz; chọn Meter nếu cần, ví dụ ``3/4 $\cdot$ Du Dương''.
-\item Bấm ``Kết nối Board'' và chọn cổng ST-LINK. Board trả HELLO\_ACK, và Nhật ký Link ghi phiên bản firmware cùng độ sâu Playout buffer.
-\item Bấm ``$\blacktriangleright$ Phát'' (Play). Sau 3~s chờ nạp, tiếng ra loa; khung phát hiện Trạng thái, Play position, thanh Playout buffer, Credit, Đã gửi, Underrun và Khung lỗi CRC theo STATUS, còn Dam Dam nhảy; ``$\blacksquare$ Dừng'' gửi STOP.
-\item Mở mục ``Kiểm bám nhịp'' và chọn File đáp án để chấm F-measure trong $\pm 70$~ms.
-\item Nếu Board gặp sự cố, bấm ``Ngắt Link'' rồi ``Dùng Board ảo'': cùng giao thức, cùng điệu nhảy, phát qua loa máy tính.
-\end{enumerate}
-
-\section{Rủi ro và việc còn lại}
-\begin{table}[!htbp]\centering\footnotesize\setlength{\tabcolsep}{3.5pt}\renewcommand{\arraystretch}{0.85}\caption{Sổ rủi ro tới buổi vấn đáp 31-12-2026}\label{tab:risk}
-\begin{tabularx}{\textwidth}{L{4.8cm}L{1.5cm}Y}
-\toprule\hrow \hd{Rủi ro} & \hd{Mức} & \hd{Đối sách}\\\midrule
-Board chưa phát tiếng: firmware USART1 DMA và DAC, TIM7 DMA chưa viết & cao & dựng trên nền HAL của demo UC1 trước, rồi chuyển vào project TouchGFX; Board ảo là dự phòng\\
-\srow Board chưa vẽ mèo bằng TouchGFX & trung bình & demo UC1 đã vẽ mèo bằng BSP trên kit; Board ảo và bản PC trình diễn điệu nhảy bằng đúng lõi ấy\\
-Cổng COM ảo chậm dưới 1.2 lần PCM & thấp & đo ngay buổi ghép đầu (Bảng~\ref{tab:bench}); giao thức chạy nguyên vẹn trên USB CDC (0.8~MB/s, đủ cho stereo 44.1~kHz) vì Credit độc lập đường truyền\\
-\srow Ampli kêu ù hoặc rè & trung bình & mass chung một điểm, lọc RC ở ngõ ra DAC\\
-Sinh mã CubeMX làm máy treo & trung bình & lưu mọi việc đang mở trước mỗi lần sinh mã\\
-\srow Ước lượng Meter tự động đang hoàn thiện & thấp & người dùng chọn Meter trong App\\
+\begin{table}[!htbp]\centering\footnotesize\setlength{\tabcolsep}{3.5pt}\renewcommand{\arraystretch}{0.86}\caption{Linh kiện và đấu nối}\label{tab:bom}
+\begin{tabularx}{\textwidth}{L{3.6cm}L{3.3cm}Y}
+\toprule\hrow \hd{Linh kiện} & \hd{Thông số} & \hd{Đấu nối}\\\midrule
+Kit STM32F429I-DISC1 & DAC, LCD, Gyro, USER & với máy tính qua cáp USB\\
+\srow Cáp USB mini-B & nguồn, nạp, nhạc & CN1 (ST-LINK) tới máy tính\\
+Ampli PAM8403 & 2 kênh, núm âm lượng & \texttt{B} P2-21, \texttt{G} P2-64, \texttt{power +} P1-2, \texttt{power $-$} P1-64\\
+\srow Loa thụ động & 4--8~$\Omega$, 2--3~W & \texttt{rout +}, \texttt{rout $-$}; không cực nào nối mass\\
+Dây DuPont cái--cái & 4 sợi & bốn đường vào ampli\\
 \bottomrule
 \end{tabularx}
 \end{table}
+
+Chân tín hiệu P2-21 (PA5) nằm cạnh P2-22 (PA4, VSYNC của LCD), nên phải đếm chân trước khi cắm. Mass ở P1-63, P1-64, P2-11, P2-29, P2-63 (UM1670 Rev 6, Bảng 7 \cite{st:um1670}) và P2-64 (sơ đồ nguyên lý MB1075 Rev E-01). Chân 5~V chỉ cấp dưới 100~mA (UM1670, mục 7.4), nên firmware giới hạn biên độ DAC để giữ N5 (một cáp). Chống nhiễu bằng mass chung một điểm và lọc RC sau DAC khi cần.
+
+\section{Dựng và nạp từ nguồn}
+\begin{enumerate}\small
+\item Trong CubeMX, mở \texttt{Src/port/board/board.ioc} (\textit{File > Load Project}) rồi bấm \textit{GENERATE CODE}. FMC cần \textit{Write recovery time} $\ge 3$.
+\item Trong CubeIDE: \textit{File > Import > Existing Projects into Workspace}, chọn \texttt{Src/port/board}, \textbf{không} tích \textit{Copy projects into workspace} để các thư mục liên kết không gãy.
+\item \textit{Build Project}, rồi \textit{Run} để nạp qua ST-LINK. LCD hiện Begin, và App bấm ``Kết nối Board''.
+\end{enumerate}
+
+\section{Quy trình sử dụng}
+Các bước dùng đúng nhãn của App:
+\begin{enumerate}\small
+\item Mở App trên Chrome, thả một file mp3 vào ô ``Thả file nhạc vào đây''. App tự Convert rồi báo số Beat mark và cỡ file Spectrumz, đồng thời tự tìm Meter, ví dụ 3/4 thì hiện ``Dance: Du Dương''.
+\item Bấm ``Kết nối Board'' và chọn cổng ST-LINK. Board trả HELLO\_ACK, và Nhật ký Link ghi phiên bản firmware cùng độ sâu Playout buffer.
+\item Bấm ``$\blacktriangleright$ Phát'' (Play). Sau 3~s chờ nạp, tiếng ra loa; khung phát hiện Trạng thái, Play position, thanh Playout buffer, Credit, Đã gửi, Underrun và Khung lỗi CRC theo STATUS, còn Dam Dam nhảy; ``$\blacksquare$ Dừng'' gửi STOP.
+\item Chọn một bài có sẵn: mục ``Kiểm bám nhịp'' tự so bộ dò với mốc đúng của bài và hiện F-measure trong $\pm 70$~ms. Với bài khác, xem dải lệch phách: mỗi nốt bass cách Beat mark gần nhất bao xa.
+\item Không có Board: bấm ``Dùng Board ảo'' (đang nối thì ``Ngắt Link'' trước): cùng giao thức, cùng điệu nhảy, phát qua loa máy tính.
+\end{enumerate}
+
+\section{Phương án dự phòng}
+Khi cổng COM ảo không đạt 1.2 lần tốc độ PCM, giao thức chạy nguyên trên USB CDC (0.8~MB/s), vì Credit độc lập với đường truyền. Vắng Board thì Board ảo và bản PC SDL2 chạy thay.

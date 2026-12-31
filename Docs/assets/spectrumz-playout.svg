@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 838 266" width="838" height="266" font-family="Arial, Helvetica, sans-serif" style="color-scheme: light dark" role="img" aria-labelledby="title desc">
+<title id="title">Playout buffer, Credit và Play position</title>
+<desc id="desc">Trục số mẫu của bài. Từ r tới w là phần đang nằm trong đệm, từ w tới r + C là phần còn trống, App không được gửi quá r + C. Play position n đứng ngay trước r.</desc>
+<style>
+  .bg { fill: #FBF6EE }
+  .ink { fill: #2B2118 }
+  .sub { fill: #5b5149 }
+  .rule { stroke: #8c8178; fill: none }
+  .beat { fill: #3A6EA5 }
+  .down { fill: #D62828 }
+  .beat-line { stroke: #3A6EA5; fill: none }
+  .down-line { stroke: #D62828; fill: none }
+  .wash { fill: #3A6EA5; fill-opacity: 0.13 }
+  .mono { font-family: Consolas, 'Courier New', monospace }
+  @media (prefers-color-scheme: dark) {
+    .bg { fill: #1e1913 }
+    .ink { fill: #D7CEC6 }
+    .sub { fill: #ADA59E }
+    .rule { stroke: #847B73 }
+    .beat, .wash { fill: #5B8FC7 }
+    .wash { fill-opacity: 0.22 }
+    .down { fill: #E5484D }
+    .beat-line { stroke: #5B8FC7 }
+    .down-line { stroke: #E5484D }
+  }
+</style>
+<rect class="bg" width="838" height="266"/>
+<text class="ink" x="17" y="30" font-size="20" text-anchor="start" font-weight="bold">Playout buffer và Credit</text>
+<text class="sub" x="17" y="49" font-size="12" text-anchor="start">Trục là số mẫu của bài, đếm từ mẫu đầu tiên. Đồng hồ DAC của Board đẩy r sang phải; App chạy theo.</text>
+<rect x="40" y="118" width="209" height="44" rx="4" class="rule" stroke-width="1"/>
+<text class="sub" x="133" y="145" font-size="12" text-anchor="middle">đã rời đệm</text>
+<rect x="251" y="118" width="248" height="44" rx="4" class="wash"/>
+<text class="ink" x="375" y="145" font-size="12" text-anchor="middle" font-weight="bold">đang nằm trong đệm</text>
+<rect x="501" y="118" width="148" height="44" rx="4" class="beat-line" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text class="ink" x="575" y="145" font-size="12" text-anchor="middle">còn trống</text>
+<path class="rule" stroke-width="1" stroke-dasharray="2 5" d="M650 140.0H790"/>
+<text class="sub" x="722" y="134" font-size="12" text-anchor="middle">chưa được gửi</text>
+<path class="rule" stroke-width="1.5" d="M250 106V98H650V106"/>
+<text class="ink" x="450" y="90" font-size="12" text-anchor="middle" font-weight="bold">C = 32,768 mẫu = 64 KB = 1.49 giây</text>
+<path class="rule" stroke-width="1.5" d="M250 164V174"/>
+<text class="ink" x="250" y="189" font-size="14" text-anchor="middle" font-weight="bold">r</text>
+<text class="sub" x="250" y="204" font-size="11" text-anchor="middle">số mẫu đã rời đệm</text>
+<path class="rule" stroke-width="1.5" d="M500 164V174"/>
+<text class="ink" x="500" y="189" font-size="14" text-anchor="middle" font-weight="bold">w</text>
+<text class="sub" x="500" y="204" font-size="11" text-anchor="middle">số mẫu Board đã nhận</text>
+<path class="rule" stroke-width="1.5" d="M650 164V174"/>
+<text class="ink" x="650" y="189" font-size="14" text-anchor="middle" font-weight="bold">r + C</text>
+<text class="sub" x="650" y="204" font-size="11" text-anchor="middle">App chỉ được gửi tới đây</text>
+<path class="rule" stroke-width="1.5" d="M790 164V174"/>
+<text class="ink" x="790" y="189" font-size="14" text-anchor="middle" font-weight="bold">T</text>
+<text class="sub" x="790" y="204" font-size="11" text-anchor="middle">hết bài</text>
+<path class="down-line" stroke-width="2" d="M224 110V168"/>
+<path class="down" d="M218 102L224 111L230 102Z"/>
+<text class="ink" x="214" y="106" font-size="12" text-anchor="end" font-weight="bold">Play position n: mẫu đang ra loa</text>
+<text class="ink" x="17" y="232" font-size="12" text-anchor="start">Credit K = 2 (r + C) byte, và không quá 2T. App chỉ gửi trong phạm vi K, nên w − r ≤ C: đệm không tràn.</text>
+<text class="ink" x="17" y="250" font-size="12" text-anchor="start">r đuổi kịp w thì đệm cạn: đó là Underrun. n đứng yên, và Dam Dam đứng chờ cùng tiếng nhạc.</text>
+</svg>

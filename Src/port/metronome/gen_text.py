@@ -1,10 +1,9 @@
 """Bake the Vietnamese lines of the Scenes into 1-bit bitmaps (text_vi.h). Needs Pillow.
 
-Usage:  python gen_text.py <bold.ttf>     -> text_vi.h next to this script
+Usage:  python gen_text.py <bold.ttf>     -> ../board/Core/Inc/text_vi.h
 
-BSP fonts are ASCII only, so diacritics are rendered here ahead of time, the same way TouchGFX
-converts TTF glyphs into bitmaps. The committed text_vi.h came from Arial Bold; any bold font
-with Vietnamese glyphs works.
+BSP fonts are ASCII only, so diacritics are rendered here ahead of time. The committed
+text_vi.h came from Arial Bold; any bold font with Vietnamese glyphs works.
 """
 import sys
 from pathlib import Path
@@ -32,7 +31,7 @@ def bake(text: str, font: ImageFont.FreeTypeFont) -> tuple:
     pad = 8
     img = Image.new("1", (right - left + 2 * pad, h), 0)
     draw = ImageDraw.Draw(img)
-    draw.fontmode = "1"  # no anti-aliasing: an L8 Palette has no blend levels
+    draw.fontmode = "1"  # no anti-aliasing: a Palette index has no blend levels
     draw.text((pad - left, 0), text, font=font, fill=1)
     # Crop the columns to the ink actually drawn; keep the full fixed height.
     x0, _, x1, _ = img.getbbox()
@@ -64,7 +63,8 @@ def main() -> int:
                 f"static const text_bmp_t {name} = {{{w}, {h}, {name}_BITS}};", ""]
         print(f"{name}: {w} x {h}")
     out += ["#endif", ""]
-    Path(__file__).with_name("text_vi.h").write_text("\n".join(out), encoding="utf-8", newline="\n")
+    target = Path(__file__).resolve().parents[1] / "board/Core/Inc/text_vi.h"
+    target.write_text("\n".join(out), encoding="utf-8", newline="\n")
     return 0
 
 

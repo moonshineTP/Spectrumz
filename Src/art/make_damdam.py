@@ -11,7 +11,7 @@ The renderer draws the body, then the head, so the head can move SLACK_X pixels
 sideways and SLACK_Y pixels up against the body without a gap at the neck.
 A back view (tabby cap and ringed tail seen from behind) keeps both silhouettes, so
 either head pairs with either body. Writes Src/art/damdam.h; --preview renders each
-pairing at the head's slack offsets to check the neck, --png the TouchGFX images.
+pairing at the head's slack offsets to check the neck, --png writes each layer as an image.
 """
 import argparse
 import pathlib
@@ -577,7 +577,7 @@ def write_tilt_preview(path, layers, zoom=5):
 
 
 def write_layer_pngs(folder, layers, zooms=(3, 2)):
-    """Writes each layer as a transparent PNG at screen size, for TouchGFX Image widgets.
+    """Writes each layer as a transparent PNG at screen size.
 
     Head images cover canvas rows 0..HEAD_H-1 and body images rows BODY_Y..H-1,
     all ART_W wide, so their top-left corners line up with the canvas the same
@@ -611,7 +611,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--preview", type=pathlib.Path, help="also write a PNG preview here")
     ap.add_argument("--tilt", type=pathlib.Path, help="also write a PNG of the cat leaning from -30 to 30 degrees here")
-    ap.add_argument("--png", type=pathlib.Path, help="also write every layer as TouchGFX PNGs (zoom 3 and 2) into this folder")
+    ap.add_argument("--png", type=pathlib.Path, help="also write every layer as PNGs (zoom 3 and 2) into this folder")
     args = ap.parse_args()
 
     layers = {"head": build_head(), "body": build_body(),

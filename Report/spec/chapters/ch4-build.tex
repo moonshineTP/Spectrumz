@@ -3,30 +3,33 @@
 Khi đưa bốn hợp đồng thiết kế xuống mã nguồn, nhóm giữ nguyên cấu trúc mô-đun để phần lõi C11 chạy độc lập với HAL, còn các ngoại vi STM32F429 được cấu hình qua CubeMX theo đúng giáo trình học phần \cite{it4210:ch3,it4210:ch4,it4210:ch5,it4210:ch6}. Toàn bộ mã nguồn công khai tại \url{\repourl}, tổ chức như Bảng~\ref{tab:repo}.
 
 \section{Bản đồ mã nguồn}
-\begin{table}[!htbp]\centering\footnotesize\caption{Thư mục mã nguồn, nội dung và tình trạng ngày \docdate}\label{tab:repo}
-\begin{tabularx}{\textwidth}{L{2.6cm}L{6.4cm}Y}
-\toprule\hrow \hd{Thư mục} & \hd{Nội dung} & \hd{Tình trạng}\\\midrule
-\texttt{App/} & trang HTML, 17 mô-đun JavaScript, 4 file test Node & \okmark{} đã commit và lên Pages ngày 29-12-2026\\
-\srow \texttt{Src/core/} & \texttt{link}, \texttt{player}, \texttt{beat}, \texttt{show}, \texttt{scene}, \texttt{input}, C11 không HAL & \okmark{} qua test, biên dịch cho Cortex-M4F\\
-\texttt{Src/art/} & \texttt{make\_damdam.py} sinh \texttt{damdam.h}; ảnh PNG đầu và thân cho TouchGFX & \okmark{} CI kiểm header khớp bộ sinh\\
-\srow \texttt{Src/port/pc/} & cửa sổ SDL2 thay LCD, âm thanh SDL thay loa & \okmark{} chạy\\
-\texttt{Src/port/board/} & project TouchGFX từ template STM32F429I-DISCO Rev E, cấu hình thêm bằng CubeMX & \pendmark{} dự kiến; demo UC1 vẽ bằng BSP, LTDC đã chạy trên kit ở \texttt{Src/port/metronome/}, chờ phần phát tiếng và TouchGFX\\
-\srow \texttt{Sim/renode/} & mô tả nền DISC1 cho Renode, chạy ELF và hiện LTDC & \pendmark{} nền đã có, chờ firmware\\
+\begin{table}[!htbp]\centering\footnotesize\caption{Thư mục mã nguồn và nội dung}\label{tab:repo}
+\begin{tabularx}{\textwidth}{L{2.6cm}Y}
+\toprule\hrow \hd{Thư mục} & \hd{Nội dung}\\\midrule
+\texttt{App/} & trang HTML, mô-đun JavaScript và test Node; đẩy lên GitHub Pages\\
+\srow \texttt{Src/core/} & \texttt{link}, \texttt{player}, \texttt{beat}, \texttt{show}, \texttt{scene}, \texttt{input}, \texttt{board}: C11 không HAL, biên dịch cho Cortex-M4F\\
+\texttt{Src/art/} & \texttt{make\_damdam.py} sinh \texttt{damdam.h} (CI kiểm header khớp bộ sinh)\\
+\srow \texttt{Src/port/pc/} & cửa sổ SDL2 thay LCD, âm thanh SDL thay loa\\
+\texttt{Src/port/board/} & project CubeMX: USART1 và DAC chạy DMA, luồng FreeRTOS, vẽ qua LTDC\\
+\srow \texttt{Sim/renode/} & mô tả nền DISC1 cho Renode, chạy ELF và hiện LTDC\\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 \section{Cấu hình ngoại vi}
-Template TouchGFX của kit đã cấu hình sẵn LTDC, DMA2D, SDRAM qua FMC; bộ điều khiển ILI9341 qua SPI5 và FreeRTOS cũng nằm sẵn trong đó \cite{it4210:ch6}. CubeMX thêm ba ngoại vi của Spectrumz theo Bảng~\ref{tab:cubemx}. Mã của nhóm chỉ nằm trong các khối \texttt{USER CODE}, nên sinh lại mã không xóa phần viết tay \cite[tr.~36--45]{it4210:ch3}.
+CubeMX sinh phần khởi tạo ngoại vi và FreeRTOS; LTDC, SDRAM, ILI9341 và Gyro do BSP của ST khởi động. Bảng~\ref{tab:cubemx} nêu các ngoại vi của Spectrumz. Trong file CubeMX sinh ra, mã của nhóm chỉ nằm trong các khối \texttt{USER CODE}; phần dài hơn nằm ở file riêng (\texttt{audio\_out.c}, \texttt{board\_port.c}, \texttt{link\_uart.c}), nên sinh lại mã không xóa phần viết tay \cite[tr.~36--45]{it4210:ch3}.
 
 \begin{table}[!htbp]\centering\footnotesize\caption{Cấu hình CubeMX và slide dạy nó}\label{tab:cubemx}
 \begin{tabularx}{\textwidth}{L{2.7cm}YL{3.2cm}}
 \toprule\hrow \hd{Ngoại vi} & \hd{Cấu hình} & \hd{Slide}\\\midrule
-USART1 (PA9, PA10) & 921{,}600 baud 8N1; nhận bằng DMA vòng, xử lý trong callback của HAL; cầu hàn SB11, SB15 nối sẵn tới cổng COM ảo của ST-LINK \cite{st:um1670} & ch.~4 tr.~40--43; ch.~5 tr.~26--28\\
-\srow DAC kênh 2 (PA5) & 12 bit căn phải; TRGO của TIM7 kích chuyển đổi; DMA vòng, nửa đầu và đầy gọi hai callback & ch.~5 tr.~6--11, 26--28\\
-TIM7 & sự kiện cập nhật làm TRGO, $A + 1 = \operatorname{round}(f_{\text{TIM}}/f_s)$ & ch.~3\\
-\srow TIM6 & nguồn thời gian của HAL, vì FreeRTOS giữ SysTick & ch.~6 tr.~21\\
-FreeRTOS (CMSIS-OS2) & luồng Link và luồng GUI, một hàng đợi báo có byte tới & ch.~6\\
+Đồng hồ & HSE 8~MHz, PLL $8/8 \times 360/2 = 180$~MHz; APB1 45~MHz (timer 90~MHz), APB2 90~MHz & ch.~3\\
+\srow USART1 (PA9, PA10) & 921{,}600 baud 8N1; nhận bằng DMA2 Stream2 vòng và ngắt idle line, gửi STATUS bằng DMA2 Stream7; cầu hàn SB11, SB15 nối sẵn tới cổng COM ảo của ST-LINK \cite{st:um1670} & ch.~4 tr.~40--43; ch.~5 tr.~26--28\\
+DAC kênh 2 (PA5) & 12 bit căn phải; TRGO của TIM7 kích chuyển đổi; DMA1 Stream6 vòng, nửa đầu và đầy gọi hai callback & ch.~5 tr.~6--11, 26--28\\
+\srow TIM7 & sự kiện cập nhật làm TRGO, $A + 1 = \operatorname{round}(f_{\text{TIM}}/f_s) = 4{,}082$ & ch.~3\\
+EXTI0 (PA0) & ngắt cạnh lên của nút \texttt{USER}; luồng \texttt{input} chống dội 20~ms & ch.~3 tr.~58--63\\
+\srow TIM6 & 1~ms, nguồn thời gian của HAL, vì SysTick thuộc kernel & ch.~6 tr.~21\\
+FreeRTOS & CMSIS\_V2; luồng \texttt{report}, \texttt{input} và \texttt{screen}; hàng đợi lần bấm; hook idle, tràn ngăn xếp, hết heap & ch.~6 tr.~18--36\\
+\srow LTDC (BSP) & một lớp RGB565 toàn màn hình, hai khung trong SDRAM, đổi địa chỉ ở vertical blank & ngoài slide\\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -44,12 +47,15 @@ uint32_t link_credit(const link_t *l) {          /* Src/core/link.c */
 uint32_t k = (uint32_t)((BEAT_FLIP_FLOOR_HZ * span + m->sample_rate - 1) / m->sample_rate);
 out->flip  = (uint32_t)(into * k / span);
 \end{lstlisting}
-Trên Board, hai callback DMA của DAC kênh 2 dùng đúng chữ ký chuẩn \texttt{stm32f4xx\_hal\_dac\_ex.h}. Mỗi ISR chỉ gọi \texttt{dac\_refill} để chép $H = 256$ mẫu và dịch 16 xuống 12 bit (thời gian ngắt chưa đo trên Board, sẽ kiểm bằng bộ đếm chu kỳ DWT ở bàn thử); mọi xử lý khác nằm ngoài ngắt. Đoạn sau là khung dự kiến cho \texttt{Src/port/board/} (thư mục chưa tạo, chưa chạy trên Board\unverified):
+Trên Board, hai callback DMA của DAC kênh 2 theo chữ ký HAL (\texttt{stm32f4xx\_hal\_dac\_ex.h}). Mỗi ngắt gọi \texttt{refill} để chép $H = 256$ mẫu và đổi sang mã 12 bit có hệ số âm lượng (mục~\ref{sec:dac}); \texttt{refill} đo thời gian của mình bằng bộ đếm chu kỳ DWT. Đoạn sau rút gọn từ \texttt{Src/port/board/Core/Src/audio\_out.c}:
 \begin{lstlisting}[language=C]
-/** @brief DMA has sent the first half of the DAC buffer: refill it from the Playout buffer. */
-void HAL_DACEx_ConvHalfCpltCallbackCh2(DAC_HandleTypeDef *hdac) { dac_refill(&dac_buf[0]); }
-/** @brief DMA has sent the second half: refill that half. */
-void HAL_DACEx_ConvCpltCallbackCh2(DAC_HandleTypeDef *hdac)     { dac_refill(&dac_buf[H]); }
+static void refill(uint16_t *half) {             /* one half of the DAC's DMA buffer */
+  board_render(board, pcm, AUDIO_HALF);          /* next 256 samples, or silence */
+  for (uint32_t i = 0; i < AUDIO_HALF; ++i)      /* rise: ramps once from 0 V to mid-range */
+    half[i] = (uint16_t)((int32_t)(rise / RISE) + (pcm[i] * volume >> 12));
+}
+void HAL_DACEx_ConvHalfCpltCallbackCh2(DAC_HandleTypeDef *h) { refill(&dma[0]); }
+void HAL_DACEx_ConvCpltCallbackCh2(DAC_HandleTypeDef *h)     { refill(&dma[AUDIO_HALF]); }
 \end{lstlisting}
 
 \section{App}
@@ -58,7 +64,7 @@ App chia theo cùng ranh giới với Board, nên mỗi mô-đun giữ một h�
 \begin{table}[!htbp]\centering\footnotesize\caption{Mô-đun của App}\label{tab:app}
 \begin{tabularx}{\textwidth}{L{4.6cm}Y}
 \toprule\hrow \hd{Mô-đun} & \hd{Việc}\\\midrule
-\texttt{convert.js}, \texttt{meter.js} & giải mã về 22.05~kHz mono; nhân đôi lên 44.1~kHz khi gọi bộ tìm nhịp để tránh bước nhảy phân số rồi rải Beat mark; khung đo năng lượng $<200$~Hz ước lượng Meter (đang hoàn thiện)\\
+\texttt{convert.js}, \texttt{meter.js} & giải mã về 22.05~kHz mono; nhân đôi lên 44.1~kHz khi gọi bộ tìm nhịp để tránh bước nhảy phân số rồi rải Beat mark; đo độ nhấn năng lượng $<200$~Hz ở mỗi nhịp cho phần tìm Meter\\
 \srow \texttt{spz.js}, \texttt{link.js} & dựng và đọc file Spectrumz; CRC, khung, bản tin, bản sao của \texttt{link.c}\\
 \texttt{session.js}, \texttt{transport.js} & HELLO, START, BEATS rồi PCM theo Credit; Web Serial lọc vendor \texttt{0x0483}, hoặc ống nối tới Board ảo\\
 \srow \texttt{board-mock.js}, \texttt{ring.js}, \texttt{dac-worklet.js} & Board ảo: cùng giao thức, STATUS mỗi 20~ms; AudioWorklet lấy 128 mẫu mỗi lần như một nửa đệm DMA\\
@@ -67,4 +73,4 @@ App chia theo cùng ranh giới với Board, nên mỗi mô-đun giữ một h�
 \end{tabularx}
 \end{table}
 
-Người dùng chọn Meter từ 2 tới 7 trong App; ước lượng tự động từ độ nhấn bass dưới 200~Hz ở mỗi nhịp đang hoàn thiện. Tới khi xong, ``Tự động'' hiện ``không rõ'' và Board nhảy Hào Hứng, không nhấn Downbeat. Mọi hàm, cả C lẫn JavaScript, mang một chú thích \texttt{@brief}, và mọi khối logic mang một dòng chú thích, để mỗi thành viên đọc được mã ở buổi vấn đáp.
+\texttt{estimateMeter} tự tìm Meter từ 2 tới 7 và Downbeat đầu. Khi không đủ rõ, App hiện ``không rõ'' và Board nhảy Hào Hứng, không nhấn Downbeat. Mọi hàm, cả C lẫn JavaScript, mang một chú thích \texttt{@brief}, và mọi khối logic mang một dòng chú thích, để người đọc theo được mã.

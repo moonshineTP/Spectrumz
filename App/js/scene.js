@@ -11,7 +11,6 @@ import { showRig, ZOOM, THEME } from './show.js';
 
 /** scene_t */
 export const SCENE = Object.freeze({ BEGIN: 0, READY: 1, HOLE: 2, DANCE: 3, OUTRO: 4 });
-export const SCENE_NAME = ['Begin', 'Ready', 'Hole', 'Dance', 'Outro'];
 
 /** The SCENE_* constants of scene.h, without the prefix; the "consts" vector line locks them. */
 export const SCENE_K = Object.freeze({
@@ -26,9 +25,7 @@ export const SCENE_K = Object.freeze({
   Z_FROM_X: 146, Z_FROM_Y: 108, Z_VIA_X: 204, Z_VIA_Y: 96,
 });
 
-const K = SCENE_K;
-const MS_PER_MIN = 60000;
-const Z_ZOOM_TO = 3; // a flying z lands at the wordmark's zoom
+const K = SCENE_K, MS_PER_MIN = 60000, Z_ZOOM_TO = 3; // a flying z lands at the wordmark's zoom
 
 /**
  * Ready's light Hào Hứng at tMs (< IDLE_PERIOD_MS) on the synthetic 4/4 clock, in zoom-2 pixels (warmup_rig).
@@ -37,17 +34,11 @@ const Z_ZOOM_TO = 3; // a flying z lands at the wordmark's zoom
  */
 function warmupRig(tMs) {
   // Beats elapsed = t * BPM / 60,000 exactly: whole beats, and the remainder as the phase
-  const q = tMs * K.IDLE_BPM;
-  const beat = Math.floor(q / MS_PER_MIN), flip = q % MS_PER_MIN;
+  const q = tMs * K.IDLE_BPM, beat = Math.floor(q / MS_PER_MIN), flip = q % MS_PER_MIN;
   const p = { beat, count: beat, flip, flips: MS_PER_MIN, barBeat: beat % K.IDLE_METER, phaseQ16: Math.floor((flip * 65536) / MS_PER_MIN) };
-  const r = showRig(p, K.IDLE_METER);
+  const r = showRig(p, K.IDLE_METER), scale = (v) => ((v * K.RIG_NUM) / K.RIG_DEN) | 0, { body, head } = r;
   // Zoom 3 to zoom 2, and lighter; C truncates toward zero, and | 0 does too without leaving a -0
-  const scale = (v) => ((v * K.RIG_NUM) / K.RIG_DEN) | 0;
-  r.body.x = scale(r.body.x);
-  r.body.y = scale(r.body.y);
-  r.body.lean = scale(r.body.lean);
-  r.head.x = scale(r.head.x);
-  r.head.y = scale(r.head.y);
+  body.x = scale(body.x); body.y = scale(body.y); body.lean = scale(body.lean); head.x = scale(head.x); head.y = scale(head.y);
   return r;
 }
 
@@ -58,15 +49,9 @@ function warmupRig(tMs) {
  */
 function nodRig(fMs) {
   // Progress through the droop, or through the lift after it, in Q8; all terms >= 0
-  const droop = fMs < K.NOD_DROOP_MS;
-  const part = droop ? fMs : fMs - K.NOD_DROOP_MS, len = droop ? K.NOD_DROOP_MS : K.NOD_PERIOD_MS - K.NOD_DROOP_MS;
-  const u = Math.floor((part * 256) / len);
-  // Smoothstep 3u^2 - 2u^3 slows the head at both ends; the lift runs it backwards
-  const e = Math.floor((3 * u * u - Math.floor((2 * u * u * u) / 256)) / 256);
-  const down = droop ? e : 256 - e;
-  const r = showRig(null, 0);
-  r.head.y = K.NOD_UP + Math.floor(((K.NOD_DOWN - K.NOD_UP) * down) / 256);
-  return r;
+  const droop = fMs < K.NOD_DROOP_MS, part = droop ? fMs : fMs - K.NOD_DROOP_MS, len = droop ? K.NOD_DROOP_MS : K.NOD_PERIOD_MS - K.NOD_DROOP_MS;
+  const u = Math.floor((part * 256) / len), e = Math.floor((3 * u * u - Math.floor((2 * u * u * u) / 256)) / 256), down = droop ? e : 256 - e;
+  const r = showRig(null, 0); r.head.y = K.NOD_UP + Math.floor(((K.NOD_DOWN - K.NOD_UP) * down) / 256); return r;
 }
 
 /** @returns {{x: number, y: number, zoomQ6: number, slot: number, on: boolean}} a z not in flight */
@@ -83,12 +68,9 @@ function flyingZ(ageMs) {
   // Quadratic Bezier in Q16 weights (a + b + c = 65536): head top, out right, up to the slot
   const a = (256 - e) * (256 - e), b = 2 * (256 - e) * e, c = e * e;
   return {
-    x: Math.floor((a * K.Z_FROM_X + b * K.Z_VIA_X + c * K.ZSLOT_X) / 65536),
-    y: Math.floor((a * K.Z_FROM_Y + b * K.Z_VIA_Y + c * K.ZSLOT_Y) / 65536),
+    x: Math.floor((a * K.Z_FROM_X + b * K.Z_VIA_X + c * K.ZSLOT_X) / 65536), y: Math.floor((a * K.Z_FROM_Y + b * K.Z_VIA_Y + c * K.ZSLOT_Y) / 65536),
     // It grows from x1 to the wordmark's x3 along the same ease
-    zoomQ6: 64 + Math.floor(((Z_ZOOM_TO - 1) * 64 * e) / 256),
-    slot: THEME.HOLLY,
-    on: true,
+    zoomQ6: 64 + Math.floor(((Z_ZOOM_TO - 1) * 64 * e) / 256), slot: THEME.HOLLY, on: true,
   };
 }
 
@@ -102,8 +84,7 @@ function sleepPose(pose, tMs) {
   // The latest launches, newest first; z number k left the head at k * Z_PERIOD_MS
   const newest = Math.floor(tMs / K.Z_PERIOD_MS);
   for (let back = 0; back < K.Z_COUNT && back <= newest; back++) {
-    const k = newest - back, age = tMs - k * K.Z_PERIOD_MS;
-    if (age <= K.Z_FLIGHT_MS) pose.z[k % K.Z_COUNT] = flyingZ(age);
+    const k = newest - back, age = tMs - k * K.Z_PERIOD_MS; if (age <= K.Z_FLIGHT_MS) pose.z[k % K.Z_COUNT] = flyingZ(age);
   }
 }
 
@@ -119,20 +100,13 @@ export function scenePose(s, tMs) {
   // Hole, Dance, and the Outro before the turn: rest rig, no z, no wordmark
   const pose = { rig: showRig(null, 0), z: Array.from({ length: K.Z_COUNT }, restingZ), wordZ: false };
   // Ready is awake: the warm-up, and the whole wordmark
-  if (s === SCENE.READY) {
-    pose.rig = warmupRig(tMs % K.IDLE_PERIOD_MS);
-    pose.wordZ = true;
-  }
+  if (s === SCENE.READY) { pose.rig = warmupRig(tMs % K.IDLE_PERIOD_MS); pose.wordZ = true; }
   // Begin is asleep: the nod, and the wordmark's z waits for the first landing
-  if (s === SCENE.BEGIN) {
-    sleepPose(pose, tMs);
-    pose.wordZ = tMs >= K.Z_FLIGHT_MS;
-  }
+  if (s === SCENE.BEGIN) { sleepPose(pose, tMs); pose.wordZ = tMs >= K.Z_FLIGHT_MS; }
   // The Outro sleeps like Begin from the turn on, with the Dance's bigger cat: the nod grows from
   // zoom 2 to ZOOM (3), and the z's leave from its higher head
   if (s === SCENE.OUTRO && tMs >= K.OUTRO_TURN_MS) {
-    sleepPose(pose, tMs - K.OUTRO_TURN_MS);
-    pose.rig.head.y = ((pose.rig.head.y * ZOOM) / K.IDLE_ZOOM) | 0;
+    sleepPose(pose, tMs - K.OUTRO_TURN_MS); pose.rig.head.y = ((pose.rig.head.y * ZOOM) / K.IDLE_ZOOM) | 0;
     for (const z of pose.z) if (z.on) z.y += K.OUTRO_Z_DY;
   }
   return pose;
@@ -147,10 +121,8 @@ export function scenePose(s, tMs) {
  */
 export function sceneRingQ16(tMs, buffered, cap) {
   // Each term saturates at 65535; buffered * 65536 stays exact in a double below 2^37
-  const byTime = tMs >= K.HOLE_MIN_MS ? 65535 : Math.floor((tMs * 65536) / K.HOLE_MIN_MS);
-  const byFill = cap === 0 || buffered >= cap ? 65535 : Math.floor((buffered * 65536) / cap);
-  // The arc waits for the slower of time and buffer
-  return Math.min(byTime, byFill);
+  const byTime = tMs >= K.HOLE_MIN_MS ? 65535 : Math.floor((tMs * 65536) / K.HOLE_MIN_MS), byFill = cap === 0 || buffered >= cap ? 65535 : Math.floor((buffered * 65536) / cap);
+  return Math.min(byTime, byFill); // the arc waits for the slower of time and buffer
 }
 
 /**

@@ -110,25 +110,28 @@ test('SCENE_K carries every scene.h constant, and HOLD_SAMPLES follows SCENE_HOL
   assert.equal(HOLD_SAMPLES, (c.HOLE_MIN_MS * SAMPLE_RATE) / 1000);
 });
 
-test('scene_pose matches at sampled times, and over one whole period plus the wrap', () => {
-  // Sampled lines: every field, so a failure names the time
-  for (const [s, t, ...want] of tagged.pose.map((f) => f.map(Number))) assert.deepEqual(poseFields(scenePose(s, t)), want, `scene ${s} t=${t}`);
-  assert.ok(tagged.pose.length > 500);
-  // Digests: t = 0..IDLE_PERIOD_MS - 1, then 30000, 31499 and 2^32 - 1, as gen_vectors.c walks them
-  const ts = [...Array(SCENE_K.IDLE_PERIOD_MS).keys(), 30000, 31499, 4294967295];
-  for (const [s, want] of tagged.posesum.map((f) => f.map(Number))) {
-    let h = 0x811c9dc5;
-    for (const t of ts) for (const v of poseFields(scenePose(s, t))) h = fnvI32(h, v);
-    assert.equal(h, want, `posesum of scene ${s}`);
+test('scene_pose and scene_ring_q16 match the C core', () => {
+  {
+    // Scene_pose matches at sampled times, and over one whole period plus the wrap
+    // Sampled lines: every field, so a failure names the time
+    for (const [s, t, ...want] of tagged.pose.map((f) => f.map(Number))) assert.deepEqual(poseFields(scenePose(s, t)), want, `scene ${s} t=${t}`);
+    assert.ok(tagged.pose.length > 500);
+    // Digests: t = 0..IDLE_PERIOD_MS - 1, then 30000, 31499 and 2^32 - 1, as gen_vectors.c walks them
+    const ts = [...Array(SCENE_K.IDLE_PERIOD_MS).keys(), 30000, 31499, 4294967295];
+    for (const [s, want] of tagged.posesum.map((f) => f.map(Number))) {
+      let h = 0x811c9dc5;
+      for (const t of ts) for (const v of poseFields(scenePose(s, t))) h = fnvI32(h, v);
+      assert.equal(h, want, `posesum of scene ${s}`);
+    }
   }
-});
-
-test('scene_ring_q16 matches at the edges and over a dense grid', () => {
-  for (const [t, b, cap, q] of tagged.ring.map((f) => f.map(Number))) assert.equal(sceneRingQ16(t, b, cap), q, `ring t=${t} buffered=${b} cap=${cap}`);
-  // The digest walks caps, then t, then buffered, as gen_vectors.c does
-  let h = 0x811c9dc5;
-  for (const cap of [65536, 40000, 1]) for (let t = 0; t < 3100; t += 13) for (let b = 0; b < 70000; b += 997) h = fnvI32(h, sceneRingQ16(t, b, cap));
-  assert.equal(h, Number(tagged.ringsum[0][0]));
+  {
+    // Scene_ring_q16 matches at the edges and over a dense grid
+    for (const [t, b, cap, q] of tagged.ring.map((f) => f.map(Number))) assert.equal(sceneRingQ16(t, b, cap), q, `ring t=${t} buffered=${b} cap=${cap}`);
+    // The digest walks caps, then t, then buffered, as gen_vectors.c does
+    let h = 0x811c9dc5;
+    for (const cap of [65536, 40000, 1]) for (let t = 0; t < 3100; t += 13) for (let b = 0; b < 70000; b += 997) h = fnvI32(h, sceneRingQ16(t, b, cap));
+    assert.equal(h, Number(tagged.ringsum[0][0]));
+  }
 });
 
 test('the Outro: its ring at every ms, and the stage after the music pixel for pixel', () => {
@@ -197,171 +200,186 @@ test('input.js carries every input.h constant', () => {
   for (const [k, v] of Object.entries(c)) assert.equal(input[k], v, k);
 });
 
-test('tilt_step, tilt_mdeg and tilt_lean match step by step, at the edges and on a swing', () => {
-  let seq = -1, t = null;
-  for (const [s, rate, dt, udeg, panic, mdeg, lean] of num(tagged.tilt)) {
-    // A new run starts from a level kit
-    if (s !== seq) { seq = s; t = input.createTilt(); }
-    input.tiltStep(t, rate, dt);
-    assert.deepEqual([t.udeg, +t.panic, input.tiltMdeg(t), input.tiltLean(t)], [udeg, panic, mdeg, lean], `tilt seq ${s} rate ${rate} dt ${dt}`);
-  }
-  assert.ok(tagged.tilt.length > 200);
-});
-
-test('tilt matches over long random walks', () => {
-  for (const [seed, steps, want, udeg] of num(tagged.tiltwalk)) {
-    let x = seed, h = 0x811c9dc5;
-    const t = input.createTilt();
-    for (let i = 0; i < steps; i++) {
-      // Two draws per step, as in gen_vectors.c: a mode and rate, then dt
-      const a = (x = lcg(x)), b = (x = lcg(x));
-      const rate = (a & 3) === 0 ? ((a >>> 8) % 5001) - 2500 : (a & 3) === 3 ? 0 : ((a >>> 8) % 1000001) - 500000;
-      input.tiltStep(t, rate, b % 121);
-      h = fnvI32(fnvI32(fnvI32(h, t.udeg), +t.panic), input.tiltLean(t));
+test('tilt matches the C core: steps, edges, random walks, lean table', () => {
+  {
+    // Tilt_step, tilt_mdeg and tilt_lean match step by step, at the edges and on a swing
+    let seq = -1, t = null;
+    for (const [s, rate, dt, udeg, panic, mdeg, lean] of num(tagged.tilt)) {
+      // A new run starts from a level kit
+      if (s !== seq) { seq = s; t = input.createTilt(); }
+      input.tiltStep(t, rate, dt);
+      assert.deepEqual([t.udeg, +t.panic, input.tiltMdeg(t), input.tiltLean(t)], [udeg, panic, mdeg, lean], `tilt seq ${s} rate ${rate} dt ${dt}`);
     }
-    assert.equal(t.udeg, udeg, `tiltwalk ${seed} end`);
-    assert.equal(h, want, `tiltwalk ${seed} digest`);
+    assert.ok(tagged.tilt.length > 200);
   }
-});
-
-test('tilt_lean matches at the table nodes and over the whole range, and never gives -0', () => {
-  for (const [udeg, mdeg, lean] of num(tagged.lean)) {
-    const t = { udeg, panic: false };
-    assert.equal(input.tiltMdeg(t), mdeg, `mdeg at ${udeg}`);
-    assert.equal(input.tiltLean(t), lean, `lean at ${udeg}`);
-  }
-  let h = 0x811c9dc5;
-  for (let v = -30000000; v <= 30000000; v += 333) {
-    const t = { udeg: v, panic: false };
-    h = fnvI32(fnvI32(h, input.tiltMdeg(t)), input.tiltLean(t));
-  }
-  assert.equal(h, Number(tagged.leansum[0][0]));
-  // Small negative angles cut to 0, not -0
-  assert.ok(Object.is(input.tiltLean({ udeg: -1000 }), 0));
-  assert.ok(Object.is(input.tiltMdeg({ udeg: -999 }), 0));
-});
-
-test('button_step matches on clean, bouncing, slow, edge, frozen and wrapping runs', () => {
-  let seq = -1, b = null;
-  for (const [s, raw, dt, ret, down, held] of num(tagged.button)) {
-    // A new run starts released
-    if (s !== seq) { seq = s; b = input.createButton(); }
-    const r = input.buttonStep(b, !!raw, dt);
-    assert.deepEqual([+r, +b.down, b.held], [ret, down, held], `button seq ${s} raw ${raw} dt ${dt}`);
-  }
-});
-
-test('button_step matches over long random walks', () => {
-  for (const [seed, steps, presses, want] of num(tagged.buttonwalk)) {
-    let x = seed, h = 0x811c9dc5, n = 0, level = false;
-    const b = input.createButton();
-    for (let i = 0; i < steps; i++) {
-      // The level flips about every 16 readings; polls every 0..6 ms, now and then 50 ms
-      const a = (x = lcg(x));
-      if ((a >>> 4) % 16 === 0) level = !level;
-      const dt = (a >>> 20) % 97 === 0 ? 50 : (a >>> 12) % 7;
-      const r = input.buttonStep(b, level, dt);
-      n += r;
-      h = fnvI32(fnvI32(fnvI32(h, +r), +b.down), b.held);
+  {
+    // Tilt matches over long random walks
+    for (const [seed, steps, want, udeg] of num(tagged.tiltwalk)) {
+      let x = seed, h = 0x811c9dc5;
+      const t = input.createTilt();
+      for (let i = 0; i < steps; i++) {
+        // Two draws per step, as in gen_vectors.c: a mode and rate, then dt
+        const a = (x = lcg(x)), b = (x = lcg(x));
+        const rate = (a & 3) === 0 ? ((a >>> 8) % 5001) - 2500 : (a & 3) === 3 ? 0 : ((a >>> 8) % 1000001) - 500000;
+        input.tiltStep(t, rate, b % 121);
+        h = fnvI32(fnvI32(fnvI32(h, t.udeg), +t.panic), input.tiltLean(t));
+      }
+      assert.equal(t.udeg, udeg, `tiltwalk ${seed} end`);
+      assert.equal(h, want, `tiltwalk ${seed} digest`);
     }
-    assert.equal(n, presses, `buttonwalk ${seed} presses`);
-    assert.equal(h, want, `buttonwalk ${seed} digest`);
   }
-});
-
-test('stall_step matches at the 1,200 ms edge, past it, through the fall, at 33 ms polls and with no time passing', () => {
-  let seq = -1, s = null;
-  for (const [q, stalled, dt, ret, ms] of num(tagged.stall)) {
-    // A new run starts with a running song
-    if (q !== seq) { seq = q; s = input.createStall(); }
-    const r = input.stallStep(s, !!stalled, dt);
-    assert.deepEqual([r, s.ms], [ret, ms], `stall seq ${q} stalled ${stalled} dt ${dt}`);
-  }
-  assert.ok(tagged.stall.length > 50);
-});
-
-test('stall_step matches over long random walks', () => {
-  for (const [seed, steps, glares, want] of num(tagged.stallwalk)) {
-    let x = seed, h = 0x811c9dc5, n = 0, stalled = false;
-    const s = input.createStall();
-    for (let i = 0; i < steps; i++) {
-      // The song stops or runs again about one reading in 8; gaps of 0..40 ms, now and then 2 s
-      const a = (x = lcg(x));
-      if ((a >>> 4) % 8 === 0) stalled = !stalled;
-      const dt = (a >>> 20) % 61 === 0 ? 2000 : (a >>> 12) % 41;
-      const r = input.stallStep(s, stalled, dt);
-      n += r;
-      h = fnvI32(fnvI32(h, r), s.ms);
+  {
+    // Tilt_lean matches at the table nodes and over the whole range, and never gives -0
+    for (const [udeg, mdeg, lean] of num(tagged.lean)) {
+      const t = { udeg, panic: false };
+      assert.equal(input.tiltMdeg(t), mdeg, `mdeg at ${udeg}`);
+      assert.equal(input.tiltLean(t), lean, `lean at ${udeg}`);
     }
-    assert.equal(n, glares, `stallwalk ${seed} glares`);
-    assert.equal(h, want, `stallwalk ${seed} digest`);
+    let h = 0x811c9dc5;
+    for (let v = -30000000; v <= 30000000; v += 333) {
+      const t = { udeg: v, panic: false };
+      h = fnvI32(fnvI32(h, input.tiltMdeg(t)), input.tiltLean(t));
+    }
+    assert.equal(h, Number(tagged.leansum[0][0]));
+    // Small negative angles cut to 0, not -0
+    assert.ok(Object.is(input.tiltLean({ udeg: -1000 }), 0));
+    assert.ok(Object.is(input.tiltMdeg({ udeg: -999 }), 0));
   }
 });
 
-test('show_update_in: lean, startled face and stall draw the same frame as the C core', () => {
-  const fb = new Uint8Array(SHOW_W * SHOW_H);
-  for (const [meter, n, lean, panic, stall, ret, fnv] of num(tagged.showin)) {
-    // A fresh show_t in C draws every line, so each one is a full frame
-    assert.equal(ret, 1);
-    const p = new BeatLocator({ marks, sampleRate: 22050, meter, firstDownbeat: 0 }).locate(n);
-    assert.equal(showUpdateIn(createShow(), fb, art, p, meter, { lean, panic: !!panic, stall }), true);
-    assert.equal(frameHash(fb), fnv, `showin M=${meter} n=${n} lean=${lean} panic=${panic} stall=${stall}`);
+test('button_step matches the C core: set runs and random walks', () => {
+  {
+    // Button_step matches on clean, bouncing, slow, edge, frozen and wrapping runs
+    let seq = -1, b = null;
+    for (const [s, raw, dt, ret, down, held] of num(tagged.button)) {
+      // A new run starts released
+      if (s !== seq) { seq = s; b = input.createButton(); }
+      const r = input.buttonStep(b, !!raw, dt);
+      assert.deepEqual([+r, +b.down, b.held], [ret, down, held], `button seq ${s} raw ${raw} dt ${dt}`);
+    }
   }
-  assert.equal(tagged.showin.length, 7 * 4 * 11);
+  {
+    // Button_step matches over long random walks
+    for (const [seed, steps, presses, want] of num(tagged.buttonwalk)) {
+      let x = seed, h = 0x811c9dc5, n = 0, level = false;
+      const b = input.createButton();
+      for (let i = 0; i < steps; i++) {
+        // The level flips about every 16 readings; polls every 0..6 ms, now and then 50 ms
+        const a = (x = lcg(x));
+        if ((a >>> 4) % 16 === 0) level = !level;
+        const dt = (a >>> 20) % 97 === 0 ? 50 : (a >>> 12) % 7;
+        const r = input.buttonStep(b, level, dt);
+        n += r;
+        h = fnvI32(fnvI32(fnvI32(h, +r), +b.down), b.held);
+      }
+      assert.equal(n, presses, `buttonwalk ${seed} presses`);
+      assert.equal(h, want, `buttonwalk ${seed} digest`);
+    }
+  }
 });
 
-test('show_update_in remembers what it drew: no redraw, and a stall stays stiff', () => {
-  const fb = new Uint8Array(SHOW_W * SHOW_H);
-  let seq = -1, s = null, redraws = 0, skips = 0;
-  for (const [q, meter, n, lean, panic, stall, ret, fnv] of num(tagged.showseq)) {
-    // One show_t per run, as in gen_vectors.c; a skipped redraw leaves the last frame in fb
-    if (q !== seq) { seq = q; s = createShow(); }
-    const p = new BeatLocator({ marks, sampleRate: 22050, meter, firstDownbeat: 0 }).locate(n);
-    const r = showUpdateIn(s, fb, art, p, meter, { lean, panic: !!panic, stall });
-    const at = `showseq ${q} M=${meter} n=${n} lean=${lean} panic=${panic} stall=${stall}`;
-    assert.equal(+r, ret, `redraw at ${at}`);
-    assert.equal(frameHash(fb), fnv, `frame at ${at}`);
-    if (r) redraws++; else skips++;
+test('stall_step matches the C core: set runs and random walks', () => {
+  {
+    // Stall_step matches at the 1,200 ms edge, past it, through the fall, at 33 ms polls and with no time passing
+    let seq = -1, s = null;
+    for (const [q, stalled, dt, ret, ms] of num(tagged.stall)) {
+      // A new run starts with a running song
+      if (q !== seq) { seq = q; s = input.createStall(); }
+      const r = input.stallStep(s, !!stalled, dt);
+      assert.deepEqual([r, s.ms], [ret, ms], `stall seq ${q} stalled ${stalled} dt ${dt}`);
+    }
+    assert.ok(tagged.stall.length > 50);
   }
-  // The script has both outcomes, so neither rule passes by never firing
-  assert.ok(redraws > 0 && skips > 0);
+  {
+    // Stall_step matches over long random walks
+    for (const [seed, steps, glares, want] of num(tagged.stallwalk)) {
+      let x = seed, h = 0x811c9dc5, n = 0, stalled = false;
+      const s = input.createStall();
+      for (let i = 0; i < steps; i++) {
+        // The song stops or runs again about one reading in 8; gaps of 0..40 ms, now and then 2 s
+        const a = (x = lcg(x));
+        if ((a >>> 4) % 8 === 0) stalled = !stalled;
+        const dt = (a >>> 20) % 61 === 0 ? 2000 : (a >>> 12) % 41;
+        const r = input.stallStep(s, stalled, dt);
+        n += r;
+        h = fnvI32(fnvI32(h, r), s.ms);
+      }
+      assert.equal(n, glares, `stallwalk ${seed} glares`);
+      assert.equal(h, want, `stallwalk ${seed} digest`);
+    }
+  }
 });
 
-test('the LED sign: every Meter, tag, position and stall draws the same frame as the C core', () => {
-  const fb = new Uint8Array(SHOW_W * SHOW_H), frames = new Set();
-  for (const [meter, tag, n, stall, ret, fnv] of tagged.sign.map(([m, t, ...rest]) => [Number(m), t, ...rest.map(Number)])) {
-    // A fresh show_t with the tag set, as the caller does before the Dance's first frame
-    assert.equal(ret, 1);
-    const p = new BeatLocator({ marks, sampleRate: 22050, meter, firstDownbeat: 0 }).locate(n);
-    assert.equal(showUpdateIn(createShow(tag), fb, art, p, meter, { lean: 0, panic: false, stall }), true);
-    assert.equal(frameHash(fb), fnv, `sign M=${meter} tag=${tag} n=${n} stall=${stall}`);
-    frames.add(fnv);
+test('show_update_in matches the C core: frames and redraws', () => {
+  {
+    // Show_update_in: lean, startled face and stall draw the same frame as the C core
+    const fb = new Uint8Array(SHOW_W * SHOW_H);
+    for (const [meter, n, lean, panic, stall, ret, fnv] of num(tagged.showin)) {
+      // A fresh show_t in C draws every line, so each one is a full frame
+      assert.equal(ret, 1);
+      const p = new BeatLocator({ marks, sampleRate: 22050, meter, firstDownbeat: 0 }).locate(n);
+      assert.equal(showUpdateIn(createShow(), fb, art, p, meter, { lean, panic: !!panic, stall }), true);
+      assert.equal(frameHash(fb), fnv, `showin M=${meter} n=${n} lean=${lean} panic=${panic} stall=${stall}`);
+    }
+    assert.equal(tagged.showin.length, 7 * 4 * 11);
   }
-  // 7 Meters, 3 tags, 5 positions, 3 stalls, and no two cases alike by accident
-  assert.equal(tagged.sign.length, 7 * 3 * 5 * 3);
-  assert.ok(frames.size > 7 * 3 * 3 * 2, `${frames.size} different frames`);
+  {
+    // Show_update_in remembers what it drew: no redraw, and a stall stays stiff
+    const fb = new Uint8Array(SHOW_W * SHOW_H);
+    let seq = -1, s = null, redraws = 0, skips = 0;
+    for (const [q, meter, n, lean, panic, stall, ret, fnv] of num(tagged.showseq)) {
+      // One show_t per run, as in gen_vectors.c; a skipped redraw leaves the last frame in fb
+      if (q !== seq) { seq = q; s = createShow(); }
+      const p = new BeatLocator({ marks, sampleRate: 22050, meter, firstDownbeat: 0 }).locate(n);
+      const r = showUpdateIn(s, fb, art, p, meter, { lean, panic: !!panic, stall });
+      const at = `showseq ${q} M=${meter} n=${n} lean=${lean} panic=${panic} stall=${stall}`;
+      assert.equal(+r, ret, `redraw at ${at}`);
+      assert.equal(frameHash(fb), fnv, `frame at ${at}`);
+      if (r) redraws++; else skips++;
+    }
+    // The script has both outcomes, so neither rule passes by never firing
+    assert.ok(redraws > 0 && skips > 0);
+  }
 });
 
-test('the LED sign moves Flip by Flip only: one show_t through 40 positions in a row', () => {
-  const fb = new Uint8Array(SHOW_W * SHOW_H), s = createShow('PINE');
-  let redraws = 0;
-  for (const [n, ret, beat, flip, fnv] of num(tagged.signseq)) {
-    const p = new BeatLocator({ marks, sampleRate: 22050, meter: 4, firstDownbeat: 0 }).locate(n);
-    assert.deepEqual([p.beat, p.flip], [beat, flip], `position at n=${n}`);
-    assert.equal(+showUpdateIn(s, fb, art, p, 4, null), ret, `redraw at n=${n}`);
-    assert.equal(frameHash(fb), fnv, `frame at n=${n}`);
-    redraws += ret;
+test('the LED sign matches the C core: frames, Flips, and dark in the Outro', () => {
+  {
+    // The LED sign: every Meter, tag, position and stall draws the same frame as the C core
+    const fb = new Uint8Array(SHOW_W * SHOW_H), frames = new Set();
+    for (const [meter, tag, n, stall, ret, fnv] of tagged.sign.map(([m, t, ...rest]) => [Number(m), t, ...rest.map(Number)])) {
+      // A fresh show_t with the tag set, as the caller does before the Dance's first frame
+      assert.equal(ret, 1);
+      const p = new BeatLocator({ marks, sampleRate: 22050, meter, firstDownbeat: 0 }).locate(n);
+      assert.equal(showUpdateIn(createShow(tag), fb, art, p, meter, { lean: 0, panic: false, stall }), true);
+      assert.equal(frameHash(fb), fnv, `sign M=${meter} tag=${tag} n=${n} stall=${stall}`);
+      frames.add(fnv);
+    }
+    // 7 Meters, 3 tags, 5 positions, 3 stalls, and no two cases alike by accident
+    assert.equal(tagged.sign.length, 7 * 3 * 5 * 3);
+    assert.ok(frames.size > 7 * 3 * 3 * 2, `${frames.size} different frames`);
   }
-  assert.ok(redraws > 5 && redraws < 40, `${redraws} redraws`);
-});
-
-test('the Outro keeps the LED sign hanging dark, no light', () => {
-  const fb = new Uint8Array(SHOW_W * SHOW_H);
-  for (const [meter, back, t, fnv] of num(tagged.signafter)) {
-    rasterizeAfter(fb, art, scenePose(SCENE.OUTRO, t).rig, meter, !!back, true);
-    assert.equal(frameHash(fb), fnv, `signafter M=${meter} t=${t}`);
+  {
+    // The LED sign moves Flip by Flip only: one show_t through 40 positions in a row
+    const fb = new Uint8Array(SHOW_W * SHOW_H), s = createShow('PINE');
+    let redraws = 0;
+    for (const [n, ret, beat, flip, fnv] of num(tagged.signseq)) {
+      const p = new BeatLocator({ marks, sampleRate: 22050, meter: 4, firstDownbeat: 0 }).locate(n);
+      assert.deepEqual([p.beat, p.flip], [beat, flip], `position at n=${n}`);
+      assert.equal(+showUpdateIn(s, fb, art, p, 4, null), ret, `redraw at n=${n}`);
+      assert.equal(frameHash(fb), fnv, `frame at n=${n}`);
+      redraws += ret;
+    }
+    assert.ok(redraws > 5 && redraws < 40, `${redraws} redraws`);
   }
-  assert.equal(tagged.signafter.length, 8);
+  {
+    // The Outro keeps the LED sign hanging dark, no light
+    const fb = new Uint8Array(SHOW_W * SHOW_H);
+    for (const [meter, back, t, fnv] of num(tagged.signafter)) {
+      rasterizeAfter(fb, art, scenePose(SCENE.OUTRO, t).rig, meter, !!back, true);
+      assert.equal(frameHash(fb), fnv, `signafter M=${meter} t=${t}`);
+    }
+    assert.equal(tagged.signafter.length, 8);
+  }
 });
 
 test('show_in_t: no input is the plain frame, lean wraps like C, the extra faces fit', () => {
