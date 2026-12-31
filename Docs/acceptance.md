@@ -61,7 +61,16 @@ So no sample is lost and none is late. What the team hears is too quiet, with a 
 | 256, full range | 74.0 dB | 60.2 dB | 49.6 dB | |
 | 12, in the kit now | 47.3 dB | 33.6 dB | 23.0 dB | 29.6 dB |
 
-These are calculated from the line in `refill()` that scales the samples, not measured at the speaker. Doubling the constant and turning the knob down keeps the loudness and gains 6 dB, against this noise and against anything the wires pick up before the knob.
+These are calculated from the line in `refill()` that scales the samples, not measured at the speaker.
+
+**The fix.** The constant is now 24, and the App sends the kit its own mix of the song (`App/js/master.js`): the bass under 300 Hz, which a 0.5 W speaker cannot sound, goes out, and the rest is raised under a limiter. The Beat map, the download and the Virtual Board keep the song as it was. Calculated above 300 Hz, on whole songs:
+
+| Songs | Louder by | Signal to rounding noise, before | after |
+|---|---|---|---|
+| 22 real songs, median | 12.9 dB | 29.4 dB | 42.6 dB |
+| 6 built-in songs, median | 10.9 dB | 27.5 dB | 39.1 dB |
+
+**Nobody has heard it on the kit yet.** A larger signal also stands further above anything the wires pick up before the knob, by 6 dB from the constant alone.
 
 The buzz itself has **no proven cause** yet. Pausing a song tells the two suspects apart: rounding noise stops with the music, and hum from the wires stays.
 

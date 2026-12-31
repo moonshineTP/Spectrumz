@@ -27,7 +27,7 @@ A Spectrumz file is the stream with its frames removed, so the App can save it a
 
 The last Beat mark is a closing mark: the first grid point at or after `total_samples`, so the final beat keeps a full period and its Beat phase stays exact. A receiver accepts one mark at or past `total_samples`; Play never reaches it.
 
-PCM is plain s16le, the same format as a WAV file, so the shared core plays it on the PC unchanged; the Board turns each sample into a DAC code (`sample + 0x8000`, top 12 bits) at the edge. A PCM frame always carries an even number of bytes.
+PCM is plain s16le, the same format as a WAV file, so the shared core plays it on the PC unchanged; the Board turns each sample into a 12-bit DAC code around mid-scale at the edge (`2048 + (sample * volume >> 12)`, volume 256 = full range). A PCM frame always carries an even number of bytes.
 
 ## Frame
 
