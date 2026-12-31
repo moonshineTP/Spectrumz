@@ -24,7 +24,7 @@ Trong kit đã có sẵn firmware mới nhất. **Không cần nạp lại.**
 
 1. Cắm cáp vào cổng USB ở phía ST-LINK (CN1). Màn hình hiện mèo ngủ.
 2. Mở <https://moonshinetp.github.io/Spectrumz/App/> bằng Chrome trên máy tính.
-3. Ở ô **1 Convert**, bấm bài có sẵn **4/4 · Hào Hứng**. Với file tự thả vào, App chưa đoán được loại nhịp, nên phải tự chọn ở ô **Meter** trước khi phát.
+3. Ở ô **1 Convert**, bấm bài có sẵn **4/4 · Hào Hứng**. Với file tự thả vào, App tự đoán loại nhịp và phách đầu nhịp.
 4. Bấm **Kết nối Board**, chọn cổng ST-LINK. Mèo trên kit thức dậy.
 5. Bấm **▶ Phát**. Kit nạp khoảng 3 giây rồi mèo nhảy.
 6. Bấm nút xanh **USER**: mèo dừng. Bấm lần nữa: nhảy tiếp đúng chỗ cũ. Nghiêng kit sang hai bên: mèo nghiêng theo.
@@ -63,7 +63,7 @@ Soát lại từng dây, vặn núm âm lượng về giữa, rồi cắm USB.
 
 Ngưỡng 0.1 V suy từ datasheet PAM8403: khi có tụ, hai ngõ ra chỉ lệch nhau khoảng 10 mV. Cách này chưa ai thử trên bo của nhóm, nên hãy ghi lại số đọc được.
 
-**Cách B, không có đồng hồ:** cần Python, STM32CubeIDE và nhánh `feat/link-sound` tải về máy. Đóng App, mở terminal tại `Src/Physical` rồi chạy lệnh dưới. Đạt khi có dòng `PASS speaker: capacitor in the input`.
+**Cách B, không có đồng hồ:** cần Python, STM32CubeIDE và nhánh `main` tải về máy. Đóng App, mở terminal tại `Src/Physical` rồi chạy lệnh dưới. Đạt khi có dòng `PASS speaker: capacitor in the input`.
 
 ```powershell
 python kit.py wiring --expect speaker
@@ -77,7 +77,7 @@ python kit.py wiring --expect speaker
 
 **Đạt khi:** tiếng gõ nghe rõ và khớp với bước nhảy.
 
-**Muốn to hơn:** sửa `audio_out_volume` trong [`audio_out.c`](../port/board/Core/Src/audio_out.c), dựng và nạp lại theo [hướng dẫn CubeIDE](../port/board/README.md). Giá trị hiện tại là 12. Theo tính toán từ giới hạn 100 mA của chân 5V, mức cao nhất là **26 với loa 8 Ω** và **18 với loa 4 Ω**. Code khóa lúc 09:00 ngày 31-12, nên sau giờ đó chỉ chỉnh bằng núm.
+**Muốn to hơn:** sửa `audio_out_volume` trong [`audio_out.c`](../port/board/Core/Src/audio_out.c), dựng và nạp lại theo [hướng dẫn CubeIDE](../port/board/README.md). Giá trị hiện tại là 24, đặt cho **loa 8 Ω 0.5 W**. Theo tính toán từ giới hạn 100 mA của chân 5V, mức cao nhất là **26 với loa 8 Ω** và **18 với loa 4 Ω**, nên **thay bằng loa 4 Ω thì phải hạ xuống 18** trước khi vặn núm lên.
 
 **Có thêm đồng hồ đo dòng:** mắc nối tiếp giữa `P1-2` và `power +` khi đang phát to nhất. Cần dưới 100 mA (WP3.1).
 
@@ -93,11 +93,11 @@ python kit.py wiring --expect speaker
 | Có hình, không có tiếng | Vặn núm, soát dây `B` và `G`, xem loa có ở `rout` không, rồi chạy `python kit.py tone` để nghe 1 giây âm 440 Hz |
 | Chưa rõ lỗi do dây hay do code | `python kit.py wiring` kiểm dây (cần CubeIDE), `python kit.py link` kiểm giao thức (chỉ cần Python). Đóng App trước khi chạy |
 
-**Đường lui:** nếu 11:00 ngày 31-12 vẫn chưa có tiếng, dừng sửa và rút dây ampli. Buổi vấn đáp dùng kit cho phần hình, và **Dùng Board ảo** trong App cho phần tiếng.
+**Đường lui:** nếu vẫn chưa có tiếng, dừng sửa và rút dây ampli. Buổi vấn đáp dùng kit cho phần hình, và **Dùng Board ảo** trong App cho phần tiếng.
 
 ## Ghi kết quả
 
-Chép bảng này vào bình luận của PR #8. Bước nào chưa làm thì ghi "chưa làm".
+Chép bảng này vào bình luận của PR #10. Bước nào chưa làm thì ghi "chưa làm".
 
 | Việc | Cần đạt | Kết quả |
 |---|---|---|

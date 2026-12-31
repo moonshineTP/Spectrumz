@@ -21,6 +21,7 @@ import { BUILT_IN, metronomeSong } from './metronome.js';
 import { SCENE, sceneRingQ16 } from './scene.js';
 import { LcdMirror, SceneClock } from './lcd.js';
 import { songTag } from './songtag.js';
+import { master } from './master.js';
 
 const $ = (id) => document.getElementById(id);
 const STATE_VI = ['chờ', 'nạp đệm', 'đang phát', 'xong', 'tạm dừng'];
@@ -612,7 +613,10 @@ async function play() {
   log(`Play ${s.name} [${s.tag}] · Meter ${s.meter || 'không rõ'} · ${num(s.marks.length)} Beat mark`, 'start');
   let finishedNormally = false;
   try {
-    const fin = await session.play(currentSpz(), ac.signal, { tag: s.tag });
+    // The real Board drives a 0.5 W speaker, so its copy of the song is mixed for it. The Board ảo,
+    // the download and the beat analysis keep the song as converted.
+    const spz = linkKind() === 'board' ? buildSpz({ ...s, pcm: master(s.pcm, s.sampleRate) }) : currentSpz();
+    const fin = await session.play(spz, ac.signal, { tag: s.tag });
     // A Board that never says done is missing samples: a PCM frame died on the Link
     if (fin.state === STATE.DONE) {
       finishedNormally = true;
