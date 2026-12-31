@@ -25,10 +25,10 @@ Three rules keep this page honest:
 | **N4** smooth | ≥ 6 Flips a second | Renode, `528a8a6`: 6.00 at the least, 0 missed | 30-12-2026 17:34, `08d6edf`: 6.000 at the least, 0 of 558 missed | **pass**; repeat on the final image |
 | **N5** one cable | one USB cable powers, programs and streams | | 31-12-2026: the amplifier plays from the same cable; the kit's supply stays at 2.92 V during a tone | works; the current is **not measured** |
 | **N6** start of sound | 3.0 to 3.5 s after Play | | by script, from START to the first moving Play position: 3.03 s on 30-12-2026 17:42, 3.02 s on 31-12-2026 on both firmwares | passes by the counter; **not timed** at the speaker |
-| **F7** USER button | ≤ 100 ms; 20 presses give 10 pauses and 10 resumes | Renode, `08d6edf`: 39 ms at worst, 10 and 10 | 30-12-2026 02:49, `c656f3f`: 37 ms at worst in 10 presses, 5 pauses and 5 resumes | time passes; 20 presses by hand **not done** |
+| **F7** USER button | ≤ 100 ms; 20 presses give 10 pauses and 10 resumes | Renode, `08d6edf`: 39 ms at worst, 10 and 10 | 30-12-2026 02:49, `c656f3f`: 37 ms at worst in 10 presses, 5 pauses and 5 resumes; 31-12-2026, `469e137`: works by hand, not counted | time passes; 20 presses by hand **not done** |
 | **F8** tilt | ≤ 100 ms; no drift in 60 s | Renode, `528a8a6`: 88 ms at worst | 56 ms when nudged, **168 ms once** on a turn to 30°; 0.000° after 69 s at rest | drift passes; the time limit is **not shown to hold** |
 | Sample clock | within 200 ppm of 22,050 Hz | TIM7 at 90 MHz / 4,082 gives 22,048 Hz: −90 ppm, calculated | 22,047 and 22,048 samples a second, over 4 s each | agrees; **too short to judge**, because 1 ms of timing error in 4 s is already 250 ppm |
-| 5 V current of the amplifier | < 100 mA (UM1670, 7.4) | | | **not measured**: no ammeter |
+| 5 V current of the amplifier | < 100 mA (UM1670, 7.4) | calculated for an 8 Ω speaker with the knob fully up: 98 mA for a full-scale sine, 59 mA in the loudest 100 ms of 24 songs | | **not measured**: no ammeter |
 
 Times are +07.
 
@@ -36,10 +36,11 @@ Times are +07.
 
 | Firmware | On the real kit | What is known there |
 |---|---|---|
-| `469e137`, with FreeRTOS and volume 24 | **since 31-12-2026 11:24** | the Link test passes, with 0 Underruns and 0 audio errors; the worst refill takes 6,885 cycles |
+| `7c1dcc5`, with FreeRTOS and volume 26 | **in the kit now** (31-12-2026, read before 11:38) | the Link test passes, with 0 Underruns and 0 audio errors; the worst refill takes 6,885 cycles. Not heard yet |
+| `469e137`, the same with volume 24 | from 31-12-2026 11:24 | the same Link results. Heard by the team: louder, no buzz with the knob at 75 %; the USER button and the tilt work |
 | `7193376`, without FreeRTOS, volume 12 | until then | the numbers of 30-12-2026 and of 31-12-2026 before 11:24; the team heard songs through the speaker |
 
-A number belongs to the firmware it was measured on. N4, F7 and F8 below come from the older one and have to be measured again, because three tasks now share the CPU that one loop had for itself. The refill of the sound did not get slower: 6,885 cycles against 6,881.
+A number belongs to the firmware it was measured on. The times of N4, F7 and F8 above come from the oldest one and have to be measured again, because three tasks now share the CPU that one loop had for itself. By hand, the button and the tilt already work on the new one. The refill of the sound did not get slower: 6,885 cycles against 6,881.
 
 ## Sound on the kit
 
@@ -54,7 +55,7 @@ Measured on 31-12-2026 at 11:15 with `Src/Physical/kit.py`, firmware `7193376`:
 
 So no sample is lost and none is late. What the team heard was too quiet, with a buzz that grows with the knob and when a hand comes near the amplifier.
 
-**Volume and noise.** The volume constant is 12 of 256, which protects the kit's 5 V pin. The DAC then uses ±96 of its ±2,048 codes. Rounding to so few steps leaves 47.3 dB for a full-scale sine, where the full range gives 74.0 dB. A song is quieter than that sine, so it keeps about 50.3 dB plus its level in dBFS. The 22 real songs have a median level of −16.8 dBFS:
+**Volume and noise.** The volume constant was 12 of 256, to protect the kit's 5 V pin. The DAC then used ±96 of its ±2,048 codes. Rounding to so few steps leaves 47.3 dB for a full-scale sine, where the full range gives 74.0 dB. A song is quieter than that sine, so it keeps about 50.3 dB plus its level in dBFS. The 22 real songs have a median level of −16.8 dBFS:
 
 | Volume constant | Full-scale sine | 22 real songs, median | Quietest song | Quiet passages, median |
 |---|---|---|---|---|
@@ -63,16 +64,14 @@ So no sample is lost and none is late. What the team heard was too quiet, with a
 
 These are calculated from the line in `refill()` that scales the samples, not measured at the speaker.
 
-**The fix.** The constant is now 24, and the App sends the kit its own mix of the song (`App/js/master.js`): the bass under 300 Hz, which a 0.5 W speaker cannot sound, goes out, and the rest is raised under a limiter. The Beat map, the download and the Virtual Board keep the song as it was. Calculated above 300 Hz, on whole songs:
+**The fix.** The constant is now 26, the most that the 5 V pin allows with an 8 Ω speaker, and the App sends the kit its own mix of the song (`App/js/master.js`): the bass under 300 Hz, which a 0.5 W speaker cannot sound, goes out, and the rest is raised under a limiter. The Beat map, the download and the Virtual Board keep the song as it was. Calculated above 300 Hz, on whole songs:
 
 | Songs | Louder by | Signal to rounding noise, before | after |
 |---|---|---|---|
-| 22 real songs, median | 12.9 dB | 29.4 dB | 42.6 dB |
-| 6 built-in songs, median | 10.9 dB | 27.5 dB | 39.1 dB |
+| 22 real songs, median | 16.5 dB | 29.4 dB | 46.2 dB |
+| 6 built-in songs, median | 11.8 dB | 27.5 dB | 39.9 dB |
 
-**Nobody has heard it on the kit yet.** A larger signal also stands further above anything the wires pick up before the knob, by 6 dB from the constant alone.
-
-The buzz itself has **no proven cause** yet. Pausing a song tells the two suspects apart: rounding noise stops with the music, and hum from the wires stays.
+The team heard the step before this one, volume 24: louder, and **no buzz with the knob at 75 %**. The larger signal stands further above anything the wires pick up before the knob, which fits, and is no proof of where the buzz came from. The loudness in dB was not measured.
 
 ## N1 on real music
 
