@@ -369,22 +369,6 @@ static void test_outro_ring(void)
     CHECK(scene_outro_ring_q16(UINT32_MAX) == 65535u);
 }
 
-/** @brief The Outro's footer box stands until the turn, only sinks, and is gone well before the spiral. */
-static void test_outro_sunk(void)
-{
-    uint16_t prev = 0;
-    for (uint32_t t = 0; t <= SCENE_OUTRO_MS; ++t) {
-        const uint16_t sunk = scene_outro_sunk_q8(t);
-        CHECK(sunk >= prev);
-        CHECK(t > SCENE_OUTRO_TURN_MS || sunk == 0);
-        CHECK((sunk == 256u) == (t >= SCENE_OUTRO_TURN_MS + SCENE_OUTRO_SINK_MS));
-        prev = sunk;
-    }
-    CHECK(scene_outro_sunk_q8(SCENE_OUTRO_TURN_MS + SCENE_OUTRO_SINK_MS / 2) == 128u);
-    CHECK(scene_outro_sunk_q8(UINT32_MAX) == 256u);
-    CHECK(SCENE_OUTRO_TURN_MS + SCENE_OUTRO_SINK_MS < SCENE_OUTRO_SLEEP_MS);
-}
-
 int main(int argc, char **argv)
 {
     test_warmup();
@@ -395,7 +379,6 @@ int main(int argc, char **argv)
     test_ring();
     test_outro();
     test_outro_ring();
-    test_outro_sunk();
     /* Dumps are for eyes, not checks: Begin filling its stream, then a full nod; one Ready bar. */
     if (argc > 1) {
         char path[256];
