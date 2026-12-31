@@ -54,6 +54,12 @@ static show_rig_t warmup_rig(uint32_t t_ms)
     return r;
 }
 
+/** @brief Smoothstep 3u^2 - 2u^3 for u = 0..256 in Q8: slow at both ends. */
+static int32_t smooth_q8(int32_t u)
+{
+    return (3 * u * u - 2 * u * u * u / 256) / 256;
+}
+
 /** @brief Begin's nod at f_ms (< SCENE_NOD_PERIOD_MS): the body rests, the head sinks slowly, then lifts. */
 static show_rig_t nod_rig(uint32_t f_ms)
 {
@@ -62,8 +68,8 @@ static show_rig_t nod_rig(uint32_t f_ms)
     const uint32_t part = droop ? f_ms : f_ms - SCENE_NOD_DROOP_MS;
     const uint32_t len = droop ? SCENE_NOD_DROOP_MS : SCENE_NOD_PERIOD_MS - SCENE_NOD_DROOP_MS;
     const int32_t u = (int32_t)(part * 256u / len);
-    /* Smoothstep 3u^2 - 2u^3 slows the head at both ends; the lift runs it backwards. */
-    const int32_t e = (3 * u * u - 2 * u * u * u / 256) / 256;
+    /* Slow at both ends; the lift runs it backwards. */
+    const int32_t e = smooth_q8(u);
     const int32_t down = droop ? e : 256 - e;
     show_rig_t r = {{0, 0, 0}, {0, 0, 0}};
     r.head.y = (int16_t)(SCENE_NOD_UP + (SCENE_NOD_DOWN - SCENE_NOD_UP) * down / 256);
@@ -151,6 +157,16 @@ uint16_t scene_outro_ring_q16(uint32_t t_ms)
     if (t_ms <= from)
         return 0;
     return t_ms >= to ? 65535u : (uint16_t)((t_ms - from) * 65535u / (to - from));
+}
+
+/** @brief How far the Outro's footer box has sunk, in Q8 (see scene.h). */
+uint16_t scene_outro_sunk_q8(uint32_t t_ms)
+{
+    /* It stands until the cat turns, then sinks with the falling asleep. */
+    if (t_ms <= SCENE_OUTRO_TURN_MS)
+        return 0;
+    const uint32_t part = t_ms - SCENE_OUTRO_TURN_MS;
+    return part >= SCENE_OUTRO_SINK_MS ? 256u : (uint16_t)smooth_q8((int32_t)(part * 256u / SCENE_OUTRO_SINK_MS));
 }
 
 /** @brief The Scene that follows event e in Scene s (see scene.h). */

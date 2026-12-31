@@ -622,13 +622,21 @@ static void test_sign(void)
     CHECK(memcmp(a, b, sizeof a[0] * DOC_LAMP_Y) == 0);
     /* The Outro: dark, every LED out, no light under it; without a tag, nothing hangs there. */
     const show_rig_t rest = show_rig(NULL, 4);
-    show_after(a, &rest, 4, false, true);
+    show_after(a, &rest, 4, false, true, 0);
     CHECK(a[6][60] == THEME_MOCHA && lit_in_rows(a, DOC_LAMP_Y, 44) == 0);
     for (int c = 0; c < DOC_LED_COLS; ++c)
         for (int r = -DOC_LED_PAD; r < 7 + DOC_LED_PAD; ++r)
             CHECK(led(a, c, r) == THEME_ESPRESSO);
-    show_after(a, &rest, 4, false, false);
+    show_after(a, &rest, 4, false, false, 0);
     CHECK(lit_in_rows(a, 0, 44) == 0);
+    /* The footer box sinks as one piece, dots included: half way it is 17 px lower, at 256 it is gone. */
+    show_after(b, &rest, 4, false, false, 128);
+    CHECK(memcmp(a, b, sizeof a[0] * (SHOW_H - 34)) == 0);
+    CHECK(memcmp(a[SHOW_H - 34], b[SHOW_H - 17], sizeof a[0] * 17) == 0);
+    show_after(b, &rest, 4, false, false, 256);
+    for (int y = SHOW_H - 34; y < SHOW_H; ++y)
+        for (int x = 0; x < SHOW_W; ++x)
+            CHECK(b[y][x] == THEME_ESPRESSO);
 }
 
 /**

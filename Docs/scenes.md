@@ -14,7 +14,7 @@ The Board's LCD and the App walk the same five **Scenes**. Each of the first thr
 | 2 | **Ready** | Sẵn sàng | same layout; only the face and neck turn to the front, so the cat looks over its shoulder; "● Đã kết nối" | **Chọn bài** (Convert), then **Phát** (Play) |
 | 3 | **Hole** | Hố | the screen spirals into a black hole that becomes a loading ring; it lasts at least 3 s, longer if the Playout buffer needs it | none: the Board leaves it at max(START + 3 s, buffer full or stream ended) |
 | 4 | **Dance** | Nhảy | the hole opens like an iris onto Dam Dam dancing; notes rise from a glow line on the footer and fade | **Dừng** (Stop), or the song ends |
-| 5 | **Outro** | Hết bài | Dam Dam turns its back and sleeps on the stage, then a short Hole leads back to Ready | none: it lasts 3.6 s |
+| 5 | **Outro** | Hết bài | Dam Dam turns its back and sleeps on the stage while the beat box sinks away, then a short Hole leads back to Ready | none: it lasts 3.6 s |
 
 ### End of a song
 
@@ -23,7 +23,7 @@ When a song plays to its end, the Outro walks back to Ready in 3.6 s. **Dừng**
 | Time | LCD shows |
 |---|---|
 | 0 to 0.3 s | Dance stage without glow or notes, every bar dot out; the cat stands still, facing us |
-| 0.3 to 2.2 s | the cat has turned its back on the same spot, at the same size; it nods as in Begin, 3/2 as far, and "z"s rise from its head. No wordmark, status line or footer hint |
+| 0.3 to 2.2 s | the cat has turned its back on the same spot, at the same size; it nods as in Begin, 3/2 as far, and "z"s rise from its head. No wordmark, status line or footer hint. From 0.3 to 0.9 s the footer box with the beat dots sinks out of the LCD |
 | 2.2 to 2.8 s | the spiral swallows that stage |
 | 2.8 to 3.6 s | the loading ring with the Song tag; it is full for the last 0.15 s |
 
@@ -148,7 +148,7 @@ Liveness (Docs/protocol.md): the App sends HELLO after 1 s without any frame, so
 | Footer with hint line | Begin, Ready | full-width Mocha band, y 286–320, one 15 px line centred: "Mở App, bấm Kết nối" / "Chọn bài, bấm Nạp Spectrumz" | Sand on Mocha |
 | Dam Dam | Dance | 2.7 screen pixels per art pixel, 90 % of zoom 3 (172 × 194), x 34–206, head top y 65, feet y 259: 27 px above the footer. Rigs still count in zoom-3 pixels and are scaled when drawn, so an art pixel is 2 or 3 pixels wide. Shadow rx 47, ry 5 on y 259 | art tones: `ART_HEAD`, `ART_BODY`; `ART_HEAD_PANIC` and `ART_HEAD_SULK` replace the head only |
 | Ring | Hole | centre (120, 160), radius 48, 6 px wide; arc = min(t / 3 s, buffered / buffer bytes) | Stone track, Holly arc, Snow percent |
-| Footer, beat dots, Flips | Dance | half-width footer (FOOT_W 120); one dot per Node of the Dance, lit on the Node the cat is at and Holly only on a known Downbeat. An unknown Meter shows the two dots of its two Nodes, never Holly | Mocha, Snow / Holly / Stone, Sand / Ash |
+| Footer, beat dots, Flips | Dance, Outro | half-width footer (FOOT_W 120); one dot per Node of the Dance, lit on the Node the cat is at and Holly only on a known Downbeat. An unknown Meter shows the two dots of its two Nodes, never Holly. In the Outro there are no Flips, every dot is out, and the box sinks 34 px, from 0.3 to 0.9 s, until it is gone | Mocha, Snow / Holly / Stone, Sand / Ash |
 | LED sign | Dance, Outro | hangs on two cables from the top edge: case x 60–179, y 6–34, as wide as the footer box. 56 × 11 LEDs of 1 px at pitch 2: the middle 7 rows show "<Song tag>.SPZ" coming in from the right, one letter per beat, with 8 dark columns between two passes. The 2 rows above and below stay unlit, so the margin round the text is LEDs too, and the whole name fits. The highest hop, in 4/4, reaches y 45 from 60 BPM up. No tag, no sign | name Snow, ".SPZ" Holly, unlit LEDs Espresso on Ink, case Mocha |
 | Sign light | Dance | from the middle of the sign's bottom (120, 35), behind everything else: rays 30° apart that turn 33/1024 of a turn per beat and dim with distance, about 60 glints that change every beat, and at y 35–44 the floor's glow line turned over. A glare puts the light out and keeps the text; in the Outro the sign hangs dark | Mocha and the Snow fade ramp, glints Snow |
 | Glow line | Dance | x 60–179, y 276–285, exactly as long as the footer box and resting on it; brightest at the centre, 3 steps dimmer at both ends, fading upward | Holly and its fade ramp |

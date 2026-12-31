@@ -191,7 +191,7 @@ static void draw_ready(show_fb_t fb, uint32_t t_ms)
 static void draw_nap(show_fb_t fb, uint32_t t_ms, uint8_t meter, const char *tag)
 {
     const scene_pose_t p = scene_pose(SCENE_OUTRO, t_ms);
-    show_after(fb, &p.rig, meter, t_ms >= SCENE_OUTRO_TURN_MS, tag && tag[0]);
+    show_after(fb, &p.rig, meter, t_ms >= SCENE_OUTRO_TURN_MS, tag && tag[0], scene_outro_sunk_q8(t_ms));
     draw_z(fb, &p);
 }
 

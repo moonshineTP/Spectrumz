@@ -682,29 +682,32 @@ export function rasterize(fb, art, p, meter, input = null, tag = '') {
  * @param {Uint8Array} fb framebuffer
  * @param {number} meter M or 0, already through knownMeter
  * @param {number} lit Node that is lit (nodeOf), -1 for none; red only on a known Downbeat
+ * @param {number} [down] px below their usual row
  */
-function barDots(fb, meter, lit) {
+function barDots(fb, meter, lit, down = 0) {
   const n = nodeCount(meter), pitch = n > 5 ? DOT_PITCH_LONG : DOT_PITCH; // a long bar draws its dots closer
-  for (let b = 0; b < n; b++) disc(fb, SHOW_W / 2 + Math.trunc(((2 * b - (n - 1)) * pitch) / 2), DOTS_Y, DOT_R, b !== lit ? DOT_OFF : b === 0 && meter ? DOT_DOWN : DOT_ON);
+  for (let b = 0; b < n; b++) disc(fb, SHOW_W / 2 + Math.trunc(((2 * b - (n - 1)) * pitch) / 2), DOTS_Y + down, DOT_R, b !== lit ? DOT_OFF : b === 0 && meter ? DOT_DOWN : DOT_ON);
 }
 
 /**
  * The Dance stage once the music is over: no glow, no notes, every dot out, and the cat on its
- * usual spot at its usual size (show_after).
+ * usual spot at its usual size, while the footer box sinks away (show_after).
  * @param {Uint8Array} fb 240 x 320 Palette indices
  * @param {{head: string[], body: string[]}} art parsed damdam.h
  * @param {ReturnType<typeof showRig>} rig pose in ZOOM pixels with body.lean 0 (scenePose of SCENE.OUTRO)
  * @param {number} meter M or 0
  * @param {boolean} back the cat has turned its back
  * @param {boolean} [sign] the Dance had an LED sign (a Song tag): it hangs there dark, with no light
+ * @param {number} [sunkQ8] how far the footer box, dots included, has sunk: 0 in place, 256 below the LCD
  */
-export function rasterizeAfter(fb, art, rig, meter, back, sign = false) {
-  const a = compileArt(art), s = showShadow(rig);
+export function rasterizeAfter(fb, art, rig, meter, back, sign = false, sunkQ8 = 0) {
+  const a = compileArt(art), s = showShadow(rig), down = Math.floor((FOOT_H * sunkQ8) / 256);
   fillRect(fb, 0, 0, SHOW_W, SHOW_H, BG); if (sign) signCase(fb, '', null, false);
-  fillRect(fb, FOOT_X, FOOT_Y, FOOT_W, FOOT_H, FLOOR); ellipse(fb, s.cx, s.cy, s.rx, s.ry, SHADOW);
+  // The footer box sinks as one piece; what passes the LCD's bottom edge is clipped
+  fillRect(fb, FOOT_X, FOOT_Y + down, FOOT_W, FOOT_H, FLOOR); ellipse(fb, s.cx, s.cy, s.rx, s.ry, SHADOW);
   // A header without the back view keeps the front layers
   drawCat(fb, back && a.headBack && a.bodyBack ? { head: a.headBack, body: a.bodyBack } : a, onScreen(rig));
-  barDots(fb, knownMeter(meter), -1);
+  barDots(fb, knownMeter(meter), -1, down);
 }
 
 /**

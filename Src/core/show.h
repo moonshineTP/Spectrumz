@@ -201,12 +201,13 @@ bool show_update_in(show_t *s, show_fb_t fb, const beat_pos_t *p, uint8_t meter,
 
 /**
  * @brief Draws the Dance stage once the music is over: no glow, no notes, no Flips, every bar dot
- *        out, and the cat on its usual spot at its usual size.
+ *        out, and the cat on its usual spot at its usual size, while the footer box sinks away.
  * @param rig the pose in pixels at SHOW_ZOOM, with body.lean 0 (scene_pose of SCENE_OUTRO).
  * @param meter Meter of the song that ended; an unknown one has the two dots of its two Nodes.
  * @param back the cat has turned its back.
  * @param sign the Dance had an LED sign (a Song tag): it hangs there dark, with no light.
+ * @param sunk_q8 how far the footer box, dots included, has sunk: 0 in place, 256 below the LCD.
  */
-void show_after(show_fb_t fb, const show_rig_t *rig, uint8_t meter, bool back, bool sign);
+void show_after(show_fb_t fb, const show_rig_t *rig, uint8_t meter, bool back, bool sign, uint16_t sunk_q8);
 
 #endif

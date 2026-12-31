@@ -10,7 +10,7 @@
  * which first shows through the opening iris.
  * Everything lands in one 240 x 320 frame of Palette indices, so the spiral warps text too.
  */
-import { SCENE, SCENE_K as K, scenePose, sceneOutroRingQ16 } from './scene.js';
+import { SCENE, SCENE_K as K, scenePose, sceneOutroRingQ16, sceneOutroSunkQ8 } from './scene.js';
 import { showUpdateIn, createShow, showIn, rasterizeAfter, compileArt, fillRect, paletteOf, THEME, SHOW_W, SHOW_H, ART_W, ART_BODY_Y } from './show.js';
 import { FONT12, FONT12_W, FONT12_H } from './font12.js';
 import { TEXT_VI } from './text_vi.js';
@@ -312,12 +312,12 @@ export class SceneDrawer {
    * nodding under rising z's. The z's leave at the top: there is no title here for them to land in.
    * @param {Uint8Array} fb framebuffer
    * @param {number} t ms since the song ended
-   * @param {number} meter M or 0 of the song that ended: its bar dots stay, unlit
+   * @param {number} meter M or 0 of the song that ended: its bar dots, unlit, sink with the footer box
    * @param {string} [tag] its Song tag: the LED sign hangs there dark, behind the z's
    */
   nap(fb, t, meter, tag = '') {
     const p = scenePose(SCENE.OUTRO, t);
-    rasterizeAfter(fb, this.art, p.rig, meter, t >= K.OUTRO_TURN_MS, !!tag);
+    rasterizeAfter(fb, this.art, p.rig, meter, t >= K.OUTRO_TURN_MS, !!tag, sceneOutroSunkQ8(t));
     for (const z of p.z) if (z.on) glyph(fb, 'z', z.x, z.y, z.zoomQ6 * 4, z.slot);
   }
 

@@ -443,15 +443,15 @@ static void draw_notes(show_fb_t fb, const show_note_t notes[SHOW_NOTES])
 
 /**
  * @brief Draws one dot per Node of the Dance (meter is known or 0); the lit dot is lit's Node, red
- *        only on a known Downbeat.
+ *        only on a known Downbeat. The dots stand down px below their usual row.
  */
-static void draw_bar(show_fb_t fb, int lit, uint8_t meter)
+static void draw_bar(show_fb_t fb, int lit, uint8_t meter, int down)
 {
     /* Dots centred in the footer; a long bar draws them closer together. */
     const int n = (int)node_count(meter), pitch = n > 5 ? DOT_PITCH_LONG : DOT_PITCH;
     for (int b = 0; b < n; ++b) {
         int cx = SHOW_W / 2 + (2 * b - (n - 1)) * pitch / 2;
-        disc(fb, cx, DOTS_Y, DOT_R, b != lit ? DOT_OFF : b == 0 && meter ? DOT_DOWN : DOT_ON);
+        disc(fb, cx, DOTS_Y + down, DOT_R, b != lit ? DOT_OFF : b == 0 && meter ? DOT_DOWN : DOT_ON);
     }
 }
 
@@ -758,25 +758,27 @@ bool show_update_in(show_t *s, show_fb_t fb, const beat_pos_t *p, uint8_t meter,
         draw_notes(fb, notes);
     draw_cat(fb, &px, ART_BODY, glare ? ART_HEAD_SULK : now.panic ? ART_HEAD_PANIC : ART_HEAD);
     /* The lit dot is the Node the cat dances to, so the dots and the pose cannot disagree. */
-    draw_bar(fb, valid ? (int)node_of(p, meter) : -1, meter);
+    draw_bar(fb, valid ? (int)node_of(p, meter) : -1, meter, 0);
     draw_flips(fb, valid ? p->flip : 0, valid ? p->flips : 0);
     return true;
 }
 
 /** @brief Draws the Dance stage once the music is over (see show.h). */
-void show_after(show_fb_t fb, const show_rig_t *rig, uint8_t meter, bool back, bool sign)
+void show_after(show_fb_t fb, const show_rig_t *rig, uint8_t meter, bool back, bool sign, uint16_t sunk_q8)
 {
     /* The stage of show_update_in without what the music brings: glow, notes and Flips; the sign
      * still hangs there, dark. */
     fill_rect(fb, 0, 0, SHOW_W, SHOW_H, BG);
     if (sign)
         sign_case(fb, "", NULL, false);
-    fill_rect(fb, FOOT_X, FOOT_Y, FOOT_W, FOOT_H, FLOOR);
+    /* The footer box sinks as one piece; what passes the LCD's bottom edge is clipped. */
+    const int down = FOOT_H * sunk_q8 / 256;
+    fill_rect(fb, FOOT_X, FOOT_Y + down, FOOT_W, FOOT_H, FLOOR);
     int16_t sx, sy, srx, sry;
     show_shadow(rig, &sx, &sy, &srx, &sry);
     ellipse(fb, sx, sy, srx, sry, SHADOW);
     const show_rig_t px = on_screen(rig);
     draw_cat(fb, &px, back ? ART_BODY_BACK : ART_BODY, back ? ART_HEAD_BACK : ART_HEAD);
-    /* The bar's dots stay, all of them out. */
-    draw_bar(fb, -1, known_meter(meter));
+    /* The bar's dots are all out, and go down with their box. */
+    draw_bar(fb, -1, known_meter(meter), down);
 }
