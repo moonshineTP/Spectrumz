@@ -102,7 +102,7 @@ sequenceDiagram
 
 - Nothing is lost and nothing repeats, because the Board stops reading its Playout buffer and the Credit follows the Play position. However long the pause is, the buffer cannot overflow.
 - The Link stays alive: STATUS and HELLO go on, so neither side reaches its 3 s limit.
-- The App's rule for a lost frame (a Play position standing still for 1.5 s) does not count time spent paused.
+- The App's rule for a lost frame (a Play position standing still for 0.2 s after the last PCM) does not count time spent paused.
 - STOP ends a paused song. If the App falls silent for 3 s during a pause, the Board drops the song and shows Begin.
 
 A paused stream shows two things at once: the Board is a peer on the Link, not a loudspeaker, and a stalled stream recovers without a gap.
@@ -121,4 +121,4 @@ On Connect the App sends STOP right after the first HELLO_ACK. A page closed or 
 
 ## Lost PCM frame
 
-A PCM frame carries no offset, so a frame dropped for a bad CRC is gone without a trace: later audio arrives 512 samples early, and the Board never reaches `total_samples`, so it never reports done. The Board writes a LOG line for each dropped frame. The App ends Play once all PCM is sent, `buffered` is 0 and the Play position has not moved for 1.5 s outside a pause, and it tells the user a frame may have been lost. A drop is a fault signal, not an expected event: USB retries its own errors, so a loss points at a UART receive overrun on the Board. An offset field in PCM would let the Board fill the gap with silence and keep Beat phase; it stays out until a drop is seen on the bench.
+A PCM frame carries no offset, so a frame dropped for a bad CRC is gone without a trace: later audio arrives 512 samples early, so from there to the end of the song the sound runs 23 ms ahead of the Dance for each lost frame, and the Board runs dry before `total_samples`. Left alone it would never report done, and the cat would glare for ever instead of going to sleep. The Board writes a LOG line for each dropped frame. So once all PCM is sent, `buffered` is 0 and the Play position has not moved for 0.2 s outside a pause, with STATUS coming in all that time, the App sends the missing samples, `total_samples` minus the Play position, as silence. The bytes sent then pass the Credit on purpose: the Board never got the lost ones, so the silence fits its empty buffer. The Board then reaches the end, reports done and walks through the Outro, and the App tells the user how many samples were lost. If silence does not help within 1.5 s, the App ends Play and sends STOP, so both sides show Ready. A drop is a fault signal, not an expected event: USB retries its own errors, so a loss points at a UART receive overrun on the Board. An offset field in PCM would let the Board fill the gap with silence and keep Beat phase; it stays out until a drop is seen on the bench.
