@@ -12,14 +12,14 @@ import { settle, WIRES, AMP_PAD_X, wirePath, knobGain, turnKnob } from '../js/ki
 test('the wires reach the holes of the real board, at every angle', () => {
   {
     // The PAM8403 holes in the order the real board has them, from the knob
-    // User, 30-12-2026: R, G, L, power +, power −, lout −, lout +, rout +, rout −, left to right
+    // User, 31-12-2026: B, G, L, power +, power −, lout −, lout +, rout +, rout −, left to right
     const order = Object.entries(AMP_PAD_X).sort((a, b) => a[1] - b[1]).map(([k]) => k);
-    assert.deepEqual(order, ['R', 'G', 'L', 'power+', 'power−', 'lout−', 'lout+', 'rout+', 'rout−']);
+    assert.deepEqual(order, ['B', 'G', 'L', 'power+', 'power−', 'lout−', 'lout+', 'rout+', 'rout−']);
   }
   {
     // Four wires, each from its pin into its hole, at every angle the kit can take
-    // README schematic (cce7134): 5V to power +, both GNDs to power − and G, PA5 to L
-    assert.deepEqual(WIRES.map((w) => `${w.pin}>${w.pad}`), ['P1-2>power+', 'P1-64>power−', 'P2-64>G', 'P2-21>L']);
+    // README schematic: 5V to power +, both GNDs to power − and G, PA5 to B
+    assert.deepEqual(WIRES.map((w) => `${w.pin}>${w.pad}`), ['P1-2>power+', 'P1-64>power−', 'P2-64>G', 'P2-21>B']);
     for (const deg of [-30, -12.5, 0, 12.5, 30])
       for (const w of WIRES) {
         const d = wirePath(w, deg), end = /H(-?[\d.]+) V(-?[\d.]+)$/.exec(d);

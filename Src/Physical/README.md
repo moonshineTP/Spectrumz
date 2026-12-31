@@ -18,7 +18,7 @@ Pull the USB cable before wiring.
 
 | Module | Module pin → kit |
 |---|---|
-| PAM8403 amplifier | `power +` → `5V` (`P1-2`), `power −` → `P1-64`, `L` → `PA5` = **`P2-21`**, `G` → `P2-64`; `lout +` and `lout −` go to the speaker only |
+| PAM8403 amplifier | `power +` → `5V` (`P1-2`), `power −` → `P1-64`, `B` → `PA5` = **`P2-21`**, `G` → `P2-64`; `rout +` and `rout −`, the outputs of `B`, go to the speaker only |
 | TinyRTC (DS1307, AT24C32) | `VCC` → `5V` (`P1-1`), `GND` → `P1-63`, `SCL` → `PA8` (`P1-53`), `SDA` → `PC9` (`P1-54`) |
 | SPI flash | `VCC` → `3V` (`P2-1`), `GND` → `P2-63`, `CS` → `PE4`, `CLK` → `PE2`, `DO` → `PE5`, `DI` → `PE6` |
 

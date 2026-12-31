@@ -43,18 +43,18 @@ Thả một file nhạc dài hơn 10 phút, bấm **▶ Phát**, để tab App h
 
 | Chữ trên bo PAM8403 | Chân kit | Lưu ý |
 |---|---|---|
-| `power +` | `P1-2` (5V) | Không được chạm vào `L`: PA5 chỉ chịu tối đa 4 V |
+| `power +` | `P1-2` (5V) | Không được chạm vào `B`: PA5 chỉ chịu tối đa 4 V |
 | `power −` | `P1-64` (GND) | |
 | `G` | `P2-64` (GND) | |
-| `L` | `P2-21` (PA5) | Chân **phía trong** của hàng in chữ "PA4". Chân phía ngoài là tín hiệu màn hình |
-| `lout +`, `lout −` | Để trống | Chỉ nối loa ở bước 4, không bao giờ nối xuống GND |
-| `R`, `rout +`, `rout −` | Để trống | |
+| `B` | `P2-21` (PA5) | Chân **phía trong** của hàng in chữ "PA4". Chân phía ngoài là tín hiệu màn hình |
+| `rout +`, `rout −` | Để trống | Chỉ nối loa ở bước 4, không bao giờ nối xuống GND. Đây là ngõ ra của `B` |
+| `L`, `lout +`, `lout −` | Để trống | |
 
 Soát lại từng dây, vặn núm âm lượng về giữa, rồi cắm USB.
 
 **Vì sao phải kiểm tụ:** khi im lặng, kit vẫn giữ PA5 ở 1.46 V. Tụ ở ngõ vào của bo chặn điện áp một chiều này. Thiếu tụ, ampli khuếch đại nó và đẩy dòng một chiều qua loa, loa có thể nóng rồi cháy.
 
-**Cách A, đồng hồ đo điện:** đặt thang DC 20 V, đo giữa `lout +` và `lout −`, vừa đo vừa vặn núm từ đầu tới cuối.
+**Cách A, đồng hồ đo điện:** đặt thang DC 20 V, đo giữa `rout +` và `rout −`, vừa đo vừa vặn núm từ đầu tới cuối.
 
 | Đọc được | Nghĩa là |
 |---|---|
@@ -71,7 +71,7 @@ python kit.py wiring --expect speaker
 
 ## 4. Nối loa
 
-1. Rút USB. Nối hai cực loa vào `lout +` và `lout −`. Vặn núm về mức nhỏ.
+1. Rút USB. Nối hai cực loa vào `rout +` và `rout −`. Vặn núm về mức nhỏ.
 2. Cắm USB, mở App, phát lại bài ở bước 1, rồi vặn núm lên từ từ.
 3. Sờ vào chip ampli sau một phút. Ấm là bình thường, nóng rát thì rút USB ngay.
 
@@ -89,8 +89,8 @@ python kit.py wiring --expect speaker
 | App báo không mở được cổng | Đóng CubeIDE và các tab App khác, vì mỗi lúc chỉ một chương trình dùng được cổng |
 | Mèo đứng hình hoặc App mất kết nối | Bấm nút đen **RESET** trên kit, tải lại trang, nối lại |
 | Underrun hoặc lỗi CRC khác 0 | Chụp cả ô số liệu và **Nhật ký Link**, gửi vào PR |
-| Màn hình trắng hoặc nhiễu sau khi cắm dây | Rút USB ngay. Dây `L` đang cắm nhầm sang `P2-22` |
-| Có hình, không có tiếng | Vặn núm, soát dây `L` và `G`, rồi chạy `python kit.py tone` để nghe 1 giây âm 440 Hz |
+| Màn hình trắng hoặc nhiễu sau khi cắm dây | Rút USB ngay. Dây `B` đang cắm nhầm sang `P2-22` |
+| Có hình, không có tiếng | Vặn núm, soát dây `B` và `G`, xem loa có ở `rout` không, rồi chạy `python kit.py tone` để nghe 1 giây âm 440 Hz |
 | Chưa rõ lỗi do dây hay do code | `python kit.py wiring` kiểm dây (cần CubeIDE), `python kit.py link` kiểm giao thức (chỉ cần Python). Đóng App trước khi chạy |
 
 **Đường lui:** nếu 11:00 ngày 31-12 vẫn chưa có tiếng, dừng sửa và rút dây ampli. Buổi vấn đáp dùng kit cho phần hình, và **Dùng Board ảo** trong App cho phần tiếng.
@@ -105,7 +105,7 @@ Chép bảng này vào bình luận của PR #8. Bước nào chưa làm thì gh
 | USER dừng và phát tiếp, nghiêng kit | Đúng | |
 | Phát 10 phút: Underrun (N2) | 0 | |
 | Phát 10 phút: Khung lỗi CRC | Ghi số | |
-| Điện áp `lout +` tới `lout −`, hoặc `kit.py wiring` | Dưới 0.1 V, hoặc PASS | |
+| Điện áp `rout +` tới `rout −`, hoặc `kit.py wiring` | Dưới 0.1 V, hoặc PASS | |
 | Có tiếng, khớp nhịp | Có | |
 | Máy Minh dựng, nạp được kit và chạy được App | Được | |
 | Dòng chân 5V khi to nhất | Dưới 100 mA | |

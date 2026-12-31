@@ -14,15 +14,16 @@
 const W = 310, H = 430, PIVOT = { x: 155, y: 178 }, BOARD = { x: 62, y: 30, w: 186, h: 296 };
 const MAX_DEG = 30, KEY_DEG_PER_S = 90, DRAG_DEG_PER_PX = 0.25, MIN_PRESS_MS = 120, ARROWS = { ArrowLeft: -1, ArrowRight: 1 };
 
-// The PAM8403 board (README schematic, cce7134): its 9 holes in one row, in mm from the far end,
-// as on the real board; counted from the knob they read R, G, L, power +, power −, lout −, lout +,
-// rout +, rout − (user, 30-12-2026). Here the board lies turned a quarter clockwise, never
-// mirrored, so the row runs along its top edge and the knob sits on the left.
-const AMP_PADS_MM = { 'rout−': 2.30, 'rout+': 4.84, 'lout+': 7.38, 'lout−': 9.92, 'power−': 15.00, 'power+': 17.54, L: 22.62, G: 25.16, R: 27.70 };
+// The PAM8403 board (README schematic): its 9 holes in one row, in mm from the far end,
+// as on the real board; counted from the knob they read B, G, L, power +, power −, lout −, lout +,
+// rout +, rout − (user, 31-12-2026); B is the input of the channel that leaves at rout. Here the
+// board lies turned a quarter clockwise, never mirrored, so the row runs along its top edge and the
+// knob sits on the left.
+const AMP_PADS_MM = { 'rout−': 2.30, 'rout+': 4.84, 'lout+': 7.38, 'lout−': 9.92, 'power−': 15.00, 'power+': 17.54, L: 22.62, G: 25.16, B: 27.70 };
 const AMP = { x: 12, y: 372, w: 196, h: 52, padY: 380, mm: 6 }; // stage px; 6 px per mm along the row
-/** Stage x of each hole: R first, at the knob's end. */
-export const AMP_PAD_X = Object.fromEntries(Object.entries(AMP_PADS_MM).map(([k, mm]) => [k, 44 + Math.round((AMP_PADS_MM.R - mm) * AMP.mm)]));
-const AMP_GROUPS = [['input', ['R', 'G', 'L']], ['power', ['power+', 'power−']], ['lout', ['lout−', 'lout+']], ['rout', ['rout+', 'rout−']]];
+/** Stage x of each hole: B first, at the knob's end. */
+export const AMP_PAD_X = Object.fromEntries(Object.entries(AMP_PADS_MM).map(([k, mm]) => [k, 44 + Math.round((AMP_PADS_MM.B - mm) * AMP.mm)]));
+const AMP_GROUPS = [['input', ['B', 'G', 'L']], ['power', ['power+', 'power−']], ['lout', ['lout−', 'lout+']], ['rout', ['rout+', 'rout−']]];
 
 // The volume knob, over the board's left edge. It turns 270 degrees between its two stops.
 const KNOB = { x: 17, y: 398, r: 12, hit: 20, sweep: 270 }, KNOB_START = 0.7;
@@ -50,16 +51,16 @@ export function turnKnob(level, from, to) {
 }
 
 // The four wires from the kit: header pin (board coordinates), side rail, run height and hole.
-// Each side nests its two wires so they never cross; but the left pins feed the power holes and
-// the right pins the input holes further left, so the two sides must cross 4 times. There the
-// lower runs hop over the higher wires' drops, as the README schematic does.
+// The left pins feed the power holes and the right pins the input holes further left, so the two
+// sides must cross 4 times, and PA5 crosses GND once more on its way to B. There the lower runs
+// hop over the higher wires' drops, as the README schematic does.
 export const WIRES = [
   { name: '5V <0.1A', pin: 'P1-2', at: [5, 76], rail: 18, drop: 356, pad: 'power+', colour: '#e0484f' }, { name: 'GND', pin: 'P1-64', at: [5, 272], rail: 28, drop: 350, pad: 'power−', colour: '#907e6d' },
-  { name: 'GND', pin: 'P2-64', at: [181, 272], rail: 264, drop: 334, pad: 'G', colour: '#907e6d' }, { name: 'PA5 DAC', pin: 'P2-21', at: [181, 150], rail: 276, drop: 342, pad: 'L', colour: '#f08c12' },
+  { name: 'GND', pin: 'P2-64', at: [181, 272], rail: 264, drop: 334, pad: 'G', colour: '#907e6d' }, { name: 'PA5 DAC', pin: 'P2-21', at: [181, 150], rail: 276, drop: 342, pad: 'B', colour: '#f08c12' },
 ];
-// The speaker's two wires: from lout − and lout + up, over, and down to the cone's terminals,
-// nested so they do not cross; R, rout + and rout − stay free.
-const SPEAKER_WIRES = [{ pad: 'lout−', up: 360, side: 218, term: 394 }, { pad: 'lout+', up: 366, side: 212, term: 408 }];
+// The speaker's two wires: from rout + and rout − up, over, and down to the cone's terminals,
+// nested so they do not cross; L, lout + and lout − stay free.
+const SPEAKER_WIRES = [{ pad: 'rout+', up: 360, side: 218, term: 394 }, { pad: 'rout−', up: 366, side: 212, term: 408 }];
 
 /**
  * Where a kit wire runs along its height crosses another wire's drop into its hole, the run hops.
@@ -110,7 +111,7 @@ export function wirePath(w, deg) {
 /** The amplifier board drawn as the README draws it, turned a quarter clockwise. */
 function ampMarkup() {
   const wired = Object.fromEntries([...WIRES.map((w) => [w.pad, w.colour]), ...SPEAKER_WIRES.map((s) => [s.pad, '#2e9e6b'])]);
-  const mark = { R: 'R', G: 'G', L: 'L', 'power+': '+', 'power−': '−', 'lout−': '−', 'lout+': '+', 'rout+': '+', 'rout−': '−' };
+  const mark = { B: 'B', G: 'G', L: 'L', 'power+': '+', 'power−': '−', 'lout−': '−', 'lout+': '+', 'rout+': '+', 'rout−': '−' };
   // The board, the chip, then the holes with their silk marks and groups; the knob is knobMarkup()
   let s = `<rect x="${AMP.x}" y="${AMP.y}" width="${AMP.w}" height="${AMP.h}" rx="3" fill="#1e7a4a" stroke="#145535" stroke-width="1.5"/>` +
     `<rect x="122" y="409" width="62" height="12" rx="2" fill="#1b1b1b"/><text x="153" y="418" text-anchor="middle" fill="#cfd4d9" style="font-size:8px">PAM8403</text>` +
@@ -179,7 +180,7 @@ function markup() {
   </g>
   <path class="kp-cable" fill="none" stroke="#4a78b0" stroke-width="4"/>${ampMarkup()}
   <path d="${speaker}" stroke="#2e9e6b" stroke-width="2" fill="none" stroke-linejoin="round"/>
-  <text x="226" y="391" text-anchor="middle" style="font-size:8px">−</text><text x="226" y="420" text-anchor="middle" style="font-size:8px">+</text>
+  <text x="226" y="391" text-anchor="middle" style="font-size:8px">+</text><text x="226" y="420" text-anchor="middle" style="font-size:8px">−</text>
   <g class="kp-cone"><rect x="222" y="390" width="12" height="22" fill="#8d9095"/><path d="M234 390 L254 374 V428 L234 412 Z" fill="#b9bcc0"/></g>
   <path class="kp-waves" d="M261 388 q8 13 0 26 M270 380 q15 21 0 42" stroke="var(--holly)" stroke-width="2" fill="none"/>
   <text x="250" y="366" text-anchor="middle">Loa thụ động</text>
