@@ -20,14 +20,14 @@ Three rules keep this page honest:
 | Id | Limit | On the PC, the Virtual Board or Renode | On the real kit | Verdict |
 |---|---|---|---|---|
 | **N1** beat tracking | F ≥ 0.80 within ±70 ms | click tracks: 0.991 to 0.994 on 8 of 8; built-in songs: 1.000 on 6 of 6; real voices over planted drums: F ≥ 0.80 on 93 of 96 | does not need the kit | passes where the beats are known; on real music **6 of 22 songs are proved to fail in at least one run**, the rest are not proved either way (below) |
-| **N2** no gaps | 0 Underruns in 10 minutes | songs of 32 s: 0 Underruns; 10 minutes: | songs of 10 s, by script: 0 Underruns, but one of three lost 768 samples to a line error before the fix of 18:03; 31-12-2026, 4 s by script: 88,200 of 88,200 samples, 0 Underruns, 0 damaged frames; 10 minutes: | **not measured** over 10 minutes |
+| **N2** no gaps | 0 Underruns in 10 minutes | songs of 32 s: 0 Underruns; 10 minutes: | songs of 10 s, by script: 0 Underruns, but one of three lost 768 samples to a line error before the fix of 18:03; 31-12-2026, 4 s by script, on both firmwares: 88,200 of 88,200 samples, 0 Underruns, 0 damaged frames; 10 minutes: | **not measured** over 10 minutes |
 | **N3** picture and sound | Flip 0 within ±40 ms of the click | | | **not measured** |
 | **N4** smooth | ≥ 6 Flips a second | Renode, `528a8a6`: 6.00 at the least, 0 missed | 30-12-2026 17:34, `08d6edf`: 6.000 at the least, 0 of 558 missed | **pass**; repeat on the final image |
 | **N5** one cable | one USB cable powers, programs and streams | | 31-12-2026: the amplifier plays from the same cable; the kit's supply stays at 2.92 V during a tone | works; the current is **not measured** |
-| **N6** start of sound | 3.0 to 3.5 s after Play | | by script, from START to the first moving Play position: 3.03 s on 30-12-2026 17:42, 3.02 s on 31-12-2026 | passes by the counter; **not timed** at the speaker |
+| **N6** start of sound | 3.0 to 3.5 s after Play | | by script, from START to the first moving Play position: 3.03 s on 30-12-2026 17:42, 3.02 s on 31-12-2026 on both firmwares | passes by the counter; **not timed** at the speaker |
 | **F7** USER button | ≤ 100 ms; 20 presses give 10 pauses and 10 resumes | Renode, `08d6edf`: 39 ms at worst, 10 and 10 | 30-12-2026 02:49, `c656f3f`: 37 ms at worst in 10 presses, 5 pauses and 5 resumes | time passes; 20 presses by hand **not done** |
 | **F8** tilt | ≤ 100 ms; no drift in 60 s | Renode, `528a8a6`: 88 ms at worst | 56 ms when nudged, **168 ms once** on a turn to 30°; 0.000° after 69 s at rest | drift passes; the time limit is **not shown to hold** |
-| Sample clock | within 200 ppm of 22,050 Hz | TIM7 at 90 MHz / 4,082 gives 22,048 Hz: −90 ppm, calculated | 22,047 samples a second over 4 s | agrees; **too short to judge**, because 1 ms of timing error in 4 s is already 250 ppm |
+| Sample clock | within 200 ppm of 22,050 Hz | TIM7 at 90 MHz / 4,082 gives 22,048 Hz: −90 ppm, calculated | 22,047 and 22,048 samples a second, over 4 s each | agrees; **too short to judge**, because 1 ms of timing error in 4 s is already 250 ppm |
 | 5 V current of the amplifier | < 100 mA (UM1670, 7.4) | | | **not measured**: no ammeter |
 
 Times are +07.
@@ -36,14 +36,14 @@ Times are +07.
 
 | Firmware | On the real kit | What is known there |
 |---|---|---|
-| `7193376`, without FreeRTOS | **in the kit's Flash now**, equal byte for byte (31-12-2026) | every kit number of 31-12-2026 on this page; the team has heard songs through the speaker |
-| `main`, with FreeRTOS | **never** | nothing; it was built in CubeIDE without an error or a warning |
+| `469e137`, with FreeRTOS and volume 24 | **since 31-12-2026 11:24** | the Link test passes, with 0 Underruns and 0 audio errors; the worst refill takes 6,885 cycles |
+| `7193376`, without FreeRTOS, volume 12 | until then | the numbers of 30-12-2026 and of 31-12-2026 before 11:24; the team heard songs through the speaker |
 
-A number belongs to the firmware it was measured on. After `main` is flashed, N2, N4, F7 and F8 have to be measured again, because three tasks now share the CPU that one loop had for itself.
+A number belongs to the firmware it was measured on. N4, F7 and F8 below come from the older one and have to be measured again, because three tasks now share the CPU that one loop had for itself. The refill of the sound did not get slower: 6,885 cycles against 6,881.
 
 ## Sound on the kit
 
-Measured on 31-12-2026 with `Src/Physical/kit.py`, firmware `7193376`:
+Measured on 31-12-2026 at 11:15 with `Src/Physical/kit.py`, firmware `7193376`:
 
 | What | Result |
 |---|---|
@@ -52,14 +52,14 @@ Measured on 31-12-2026 with `Src/Physical/kit.py`, firmware `7193376`:
 | Refill of one half buffer | 6,881 cycles at worst, 38 µs of the 11.6 ms allowed |
 | Restarts of the DAC | 0 in 98,026 half buffers |
 
-So no sample is lost and none is late. What the team hears is too quiet, with a buzz that grows with the knob and when a hand comes near the amplifier.
+So no sample is lost and none is late. What the team heard was too quiet, with a buzz that grows with the knob and when a hand comes near the amplifier.
 
 **Volume and noise.** The volume constant is 12 of 256, which protects the kit's 5 V pin. The DAC then uses ±96 of its ±2,048 codes. Rounding to so few steps leaves 47.3 dB for a full-scale sine, where the full range gives 74.0 dB. A song is quieter than that sine, so it keeps about 50.3 dB plus its level in dBFS. The 22 real songs have a median level of −16.8 dBFS:
 
 | Volume constant | Full-scale sine | 22 real songs, median | Quietest song | Quiet passages, median |
 |---|---|---|---|---|
 | 256, full range | 74.0 dB | 60.2 dB | 49.6 dB | |
-| 12, in the kit now | 47.3 dB | 33.6 dB | 23.0 dB | 29.6 dB |
+| 12, in `7193376` | 47.3 dB | 33.6 dB | 23.0 dB | 29.6 dB |
 
 These are calculated from the line in `refill()` that scales the samples, not measured at the speaker.
 
@@ -190,3 +190,4 @@ One line per measurement: time, who, what, commit, result, where the evidence is
 | 31-12-2026 11:13 | host session | rounding noise on 22 real songs | `8e3775d` | 33.6 dB in the median at volume 12 | the table above |
 | 31-12-2026 11:15 | sound session | Link, wiring and tone on the kit | `7193376` | all checks pass: 88,200 samples, 0 Underruns, 0 damaged frames; sound 3.02 s after START | `kit.py link --tone`, `kit.py wiring` |
 | 31-12-2026 11:17 | Sanitizer session | the same, with `findPhase()` | PR #10 | 6 of 22 contradict themselves; F ≥ 0.80 on 93 of 96 | the two tables above |
+| 31-12-2026 11:24 | sound session | the FreeRTOS firmware on the kit for the first time | `469e137` | nothing fails: 88,200 samples, 0 Underruns, 0 damaged frames, sound 3.02 s after START, HELLO_ACK within 3.3 ms | `kit.py link --tone` |
