@@ -105,4 +105,4 @@ Edit `board.ioc`, save, then press **GENERATE CODE**. CubeMX rewrites `Core/` an
 - Keep FMC's **Write recovery time** at 3 or more. With 2, CubeMX calls the FMC not ready and stops.
 - CubeIDE 2.x opens an `.ioc` in the separate STM32CubeMX application, unlike the slides' older version.
 
-`python Src/Physical/kit.py link` tests the Link and the sound on the kit ([Physical](../../Physical/README.md)).
+`python Src/physical/kit.py link` tests the Link and the sound on the kit ([physical](../../physical/README.md)).

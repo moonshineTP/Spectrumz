@@ -48,7 +48,7 @@ git -C C:\Spectrumz sparse-checkout set Src App
 
 ## 4. Thử App
 
-Mở <https://moonshinetp.github.io/Spectrumz/App/>, bấm **Kết nối Board**, chọn bài có sẵn **4/4 · Hào Hứng**, rồi **▶ Phát**. Các việc cần nhìn nằm ở bước 1 của [HUONG-DAN.md](../../Physical/HUONG-DAN.md#1-nối-app).
+Mở <https://moonshinetp.github.io/Spectrumz/App/>, bấm **Kết nối Board**, chọn bài có sẵn **4/4 · Hào Hứng**, rồi **▶ Phát**. Các việc cần nhìn nằm ở bước 1 của [HUONG-DAN.md](../../physical/HUONG-DAN.md#1-nối-app).
 
 **Phòng thi mất mạng:** chạy App từ thư mục code. Cách này cần Python; sáu bài có sẵn và file `.spz` không cần mạng, còn đổi file mp3 thì cần.
 

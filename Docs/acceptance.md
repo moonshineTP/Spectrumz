@@ -44,7 +44,7 @@ A number belongs to the firmware it was measured on. The times of N4, F7 and F8 
 
 ## Sound on the kit
 
-Measured on 31-12-2026 at 11:15 with `Src/Physical/kit.py`, firmware `7193376`:
+Measured on 31-12-2026 at 11:15 with `Src/physical/kit.py`, firmware `7193376`:
 
 | What | Result |
 |---|---|
