@@ -69,7 +69,7 @@ If two answers both reach F ≥ 0.80 against the true beats, then they agree wit
 | 05-icarus-part-2-naban | 132.2 | ? | 2/3 | 0.47 | contradicts itself: one answer fails N1 |
 | 06-obrazovanie-russian-rednecks | 117.6 | ? | 0/3 | 0.05 | contradicts itself: one answer fails N1 |
 
-13 of 22 songs contradict themselves, and 4 of 22 give the same answer each time. **The same answer is no proof of a right one.** "Trang Sách Cũ" is steady at 150 BPM while its source says 72, and "Starting Out Waltz" is steady at 129 BPM in 4/4 while its composer says 138 in 3/4.
+13 of 22 songs contradict themselves, and 4 of 22 give the same answer each time. **The same answer is no proof of a right one.** Of those 4, only "Glee Club Polka" also has the tempo its composer gives. "Trang Sách Cũ" is steady at 150 BPM while its source says 72, "Quán Nhỏ Đêm Mưa" at 151 against 82, and "Starting Out Waltz" at 129 in 4/4 against 138 in 3/4.
 
 ### Real voices over planted drums
 
