@@ -11,10 +11,10 @@
 #define RISE 15u         /* samples per code on the way up to it: 1.4 s, so the speaker does not pop */
 
 volatile audio_out_stats_t audio_out_stats;
-/* +-192 DAC codes, about 0.14 V. With the knob fully up, a full-scale sine then gives the 8 ohm,
- * 0.5 W speaker 0.3 W, and the amplifier takes some 87 mA from the kit's 5V pin, which gives 100.
- * A 4 ohm speaker allows 18 at most. */
-volatile uint32_t audio_out_volume = 24u;
+/* +-208 DAC codes, about 0.15 V, the most for an 8 ohm speaker: with the knob fully up, a full-scale
+ * sine gives 0.35 W of the speaker's 0.5 W and takes some 100 mA, all the kit's 5V pin gives. Music
+ * takes far less. A 4 ohm speaker allows 18. */
+volatile uint32_t audio_out_volume = 26u;
 
 static board_t *board;
 static uint16_t dma[2u * AUDIO_HALF]; /* SRAM: the DMA cannot reach the CCM */

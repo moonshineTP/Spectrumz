@@ -77,7 +77,7 @@ python kit.py wiring --expect speaker
 
 **Đạt khi:** tiếng gõ nghe rõ và khớp với bước nhảy.
 
-**Muốn to hơn:** sửa `audio_out_volume` trong [`audio_out.c`](../port/board/Core/Src/audio_out.c), dựng và nạp lại theo [hướng dẫn CubeIDE](../port/board/README.md). Giá trị hiện tại là 24, đặt cho **loa 8 Ω 0.5 W**. Theo tính toán từ giới hạn 100 mA của chân 5V, mức cao nhất là **26 với loa 8 Ω** và **18 với loa 4 Ω**, nên **thay bằng loa 4 Ω thì phải hạ xuống 18** trước khi vặn núm lên.
+**Muốn to hơn:** sửa `audio_out_volume` trong [`audio_out.c`](../port/board/Core/Src/audio_out.c), dựng và nạp lại theo [hướng dẫn CubeIDE](../port/board/README.md). Giá trị hiện tại là 26, mức cao nhất cho **loa 8 Ω 0.5 W**. Theo tính toán từ giới hạn 100 mA của chân 5V, mức cao nhất là **26 với loa 8 Ω** và **18 với loa 4 Ω**, nên **thay bằng loa 4 Ω thì phải hạ xuống 18** trước khi vặn núm lên.
 
 **Có thêm đồng hồ đo dòng:** mắc nối tiếp giữa `P1-2` và `power +` khi đang phát to nhất. Cần dưới 100 mA (WP3.1).
 

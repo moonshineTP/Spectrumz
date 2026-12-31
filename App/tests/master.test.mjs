@@ -39,6 +39,13 @@ test('no sample passes the ceiling, not even a lone spike in quiet music', () =>
   }
 });
 
+test('one stray click does not keep a quiet song quiet', () => {
+  const spiked = sine(1000, 0.05);
+  spiked[FS / 2] = 1;
+  const before = s16(spiked), after = master(before, FS);
+  assert.ok(peak(after.subarray(0, FS / 4)) > 6 * peak(before.subarray(0, FS / 4)));
+});
+
 test('a quiet song comes out louder, and silence stays silent', () => {
   const quiet = s16(sine(1000, 0.03));
   assert.ok(peak(master(quiet, FS)) > 6 * peak(quiet));

@@ -8,10 +8,10 @@
 export const CUTOFF_HZ = 300;
 /** The limiter's ceiling, -1 dBFS. */
 export const CEILING = 10 ** (-1 / 20);
-const DRIVE = 10 ** (6 / 20); // how far over the ceiling the loudest peak is pushed
-const MAX_MAKEUP = 10 ** (18 / 20); // so that a nearly silent song does not become loud noise
+const DRIVE = 10 ** (12 / 20); // how far over the ceiling the reference level is pushed
+const MAX_MAKEUP = 10 ** (30 / 20); // so that a nearly silent song does not become loud noise
 const LOOKAHEAD_S = 0.005;
-const RELEASE_S = 0.1;
+const RELEASE_S = 0.05;
 
 /**
  * One second-order highpass (R. Bristow-Johnson's cookbook).
@@ -87,6 +87,24 @@ function limit(x, fs) {
 }
 
 /**
+ * The level of the song that DRIVE is measured from; 0 for silence. The limiter holds the ceiling
+ * whatever this returns, so it decides only how loud the song comes out.
+ * @param {Float32Array} y the song after the highpass
+ * @returns {number} full scale = 1
+ */
+function reference(y) {
+  // The level that 99.9 % of the samples stay under, so a few stray peaks cannot move it
+  let top = 0;
+  for (let i = 0; i < y.length; i++) top = Math.max(top, Math.abs(y[i]));
+  if (top === 0) return 0;
+  const bins = new Uint32Array(1024);
+  for (let i = 0; i < y.length; i++) bins[Math.min(1023, Math.floor((Math.abs(y[i]) / top) * 1024))]++;
+  let k = 1023;
+  for (let over = y.length / 1000; k > 0 && over >= bins[k]; k--) over -= bins[k];
+  return (top * (k + 1)) / 1024;
+}
+
+/**
  * Mixes a song for the real Board. The length stays, so Beat marks and Play position still fit.
  * @param {Int16Array} pcm mono samples
  * @param {number} fs sample rate, Hz
@@ -96,9 +114,8 @@ export function master(pcm, fs) {
   const x = new Float32Array(pcm.length);
   for (let i = 0; i < pcm.length; i++) x[i] = pcm[i] / 32768;
   const y = highpass(x, fs);
-  let peak = 0;
-  for (let i = 0; i < y.length; i++) peak = Math.max(peak, Math.abs(y[i]));
-  const makeup = peak > 0 ? Math.min(MAX_MAKEUP, (CEILING * DRIVE) / peak) : 0;
+  const level = reference(y);
+  const makeup = level > 0 ? Math.min(MAX_MAKEUP, (CEILING * DRIVE) / level) : 0;
   for (let i = 0; i < y.length; i++) y[i] *= makeup;
   limit(y, fs);
   const out = new Int16Array(y.length);
