@@ -46,8 +46,11 @@ function drum(bpm, meter, seconds) {
 const WRONG = [['metro-3-8-150bpm', 150, 100, 0.503], ['metro-5-4-108bpm', 108, 172.8, 0.156], ['metro-7-8-168bpm', 168, 96, 0.503]];
 const RIGHT = [['metro-2-4-112bpm', 112, 0.503], ['metro-3-4-96bpm', 96, 0.503], ['metro-4-4-120bpm', 120, 0.004], ['metro-2-2-92bpm', 92, 0.503], ['metro-6-8-104bpm', 104, 0.503]];
 
+// Node has no Web Audio, and the stand-in library never reads the buffer
+globalThis.AudioBuffer = class { copyToChannel() {} };
+
 for (const [stem, bpm, tempo, offset] of WRONG) {
-  test(`${stem}: ${tempo} BPM is corrected to ${bpm}, F passes N1`, () => {
+  test(`${stem}: ${tempo} BPM is corrected to ${bpm}, F passes N1`, async () => {
     const { mono, ref } = sample(stem);
     const r = correctTempo({ bpm: Math.round(tempo), tempo, offset }, mono, FS);
     assert.ok(Math.abs(r.tempo - bpm) < 0.01, `tempo ${r.tempo}`);
@@ -55,6 +58,9 @@ for (const [stem, bpm, tempo, offset] of WRONG) {
     assert.ok(fMeasure(marks, ref).f > 0.98);
     // Also within ±10 ms
     assert.ok(fMeasure(marks, ref, 0.01).f > 0.98);
+    // detectTempo hands the library answer to the same correction
+    const d = await detectTempo(mono, async () => ({ bpm: Math.round(tempo), tempo, offset }));
+    assert.ok(Math.abs(d.tempo - bpm) < 0.01, `detectTempo ${d.tempo}`);
   });
 }
 
@@ -72,14 +78,7 @@ for (const [stem, tempo, offset] of RIGHT) {
   });
 }
 
-test('detectTempo hands the library answer to the correction', async () => {
-  // Node has no Web Audio, and the stand-in library never reads the buffer
-  globalThis.AudioBuffer = class { copyToChannel() {} };
-  const r = await detectTempo(sample('metro-3-8-150bpm').mono, async () => ({ bpm: 100, tempo: 100, offset: 0.503 }));
-  assert.ok(Math.abs(r.tempo - 150) < 0.01, `tempo ${r.tempo}`);
-});
-
-test('a wrong tempo is corrected in hard songs, and only a regular bass pulse can change it', () => {
+test('hard songs: only a regular bass pulse changes the tempo, and a snare keeps the first beat off the bass line', () => {
   {
     // A 3 min 3/4 song read at 4/3 of its tempo is corrected too
     const r = correctTempo({ bpm: 128, tempo: 128, offset: 0.03 }, drum(96, 3, 180), FS);
@@ -116,30 +115,30 @@ test('a wrong tempo is corrected in hard songs, and only a regular bass pulse ca
     assert.ok(bassOnsets(messy, FS).length > 30);
     assert.equal(correctTempo(guess, messy, FS), guess);
   }
-});
-
-test('a bass line between the beats does not move the first beat while a snare marks it', () => {
-  const beat = 0.5, first = 0.2, song = (snare) => {
-    const out = new Float32Array(30 * FS);
-    /** One sound at a beat number: a decaying sine, or noise that repeats on every run. */
-    const add = (at, peak, fade, hz) => { const i0 = Math.round((first + at * beat) * FS); for (let i = 0; i < 4 * fade * FS && i0 + i < out.length; i++) out[i0 + i] += peak * Math.exp(-i / (fade * FS)) * (hz ? Math.sin((2 * Math.PI * hz * i) / FS) : ((i * 7919) % 211) / 105 - 1); };
-    for (let k = 0; first + k * beat < 29; k++) { add(k, 0.4, 0.05, 70); add(k + 0.5, 0.6, 0.05, 70); if (snare && k % 2) add(k, 0.3, 0.03, 0); }
-    return out;
-  };
-  // The library follows the louder bass, half a beat late
-  const heard = { bpm: 120, tempo: 120, offset: first + beat / 2 };
-  assert.ok(Math.abs(findPhase(heard, song(true), FS).offset - first) < 0.012);
-  // Without the snare nothing tells the two apart, and the louder bass wins
-  assert.ok(Math.abs(findPhase(heard, song(false), FS).offset - heard.offset) < 0.012);
-  // A song that starts on a beat keeps that beat, wherever the library put the first one
-  for (const spec of BUILT_IN) {
-    const { pcm, marks } = metronomeSong(spec), mono = Float32Array.from(pcm, (v) => v / 32768);
-    for (let late = 0; late < 1; late += 0.07) {
-      const found = beatGrid(spec.tempo, findPhase({ bpm: spec.tempo, tempo: spec.tempo, offset: (late * 60) / spec.tempo }, mono, FS).offset, mono.length);
-      assert.equal(found.length, marks.length, `${spec.name}, ${late.toFixed(2)} of a beat late`);
-      assert.ok(found.every((m, i) => Math.abs(m - marks[i]) < 0.015 * FS));
+  {
+    // A bass line between the beats does not move the first beat while a snare marks it
+    const beat = 0.5, first = 0.2, song = (snare) => {
+      const out = new Float32Array(30 * FS);
+      /** One sound at a beat number: a decaying sine, or noise that repeats on every run. */
+      const add = (at, peak, fade, hz) => { const i0 = Math.round((first + at * beat) * FS); for (let i = 0; i < 4 * fade * FS && i0 + i < out.length; i++) out[i0 + i] += peak * Math.exp(-i / (fade * FS)) * (hz ? Math.sin((2 * Math.PI * hz * i) / FS) : ((i * 7919) % 211) / 105 - 1); };
+      for (let k = 0; first + k * beat < 29; k++) { add(k, 0.4, 0.05, 70); add(k + 0.5, 0.6, 0.05, 70); if (snare && k % 2) add(k, 0.3, 0.03, 0); }
+      return out;
+    };
+    // The library follows the louder bass, half a beat late
+    const heard = { bpm: 120, tempo: 120, offset: first + beat / 2 };
+    assert.ok(Math.abs(findPhase(heard, song(true), FS).offset - first) < 0.012);
+    // Without the snare nothing tells the two apart, and the louder bass wins
+    assert.ok(Math.abs(findPhase(heard, song(false), FS).offset - heard.offset) < 0.012);
+    // A song that starts on a beat keeps that beat, wherever the library put the first one
+    for (const spec of BUILT_IN) {
+      const { pcm, marks } = metronomeSong(spec), mono = Float32Array.from(pcm, (v) => v / 32768);
+      for (let late = 0; late < 1; late += 0.07) {
+        const found = beatGrid(spec.tempo, findPhase({ bpm: spec.tempo, tempo: spec.tempo, offset: (late * 60) / spec.tempo }, mono, FS).offset, mono.length);
+        assert.equal(found.length, marks.length, `${spec.name}, ${late.toFixed(2)} of a beat late`);
+        assert.ok(found.every((m, i) => Math.abs(m - marks[i]) < 0.015 * FS));
+      }
     }
+    // Silence moves nothing
+    assert.ok(Math.abs(findPhase(heard, new Float32Array(FS * 10), FS).offset - heard.offset) < 1e-9);
   }
-  // Silence moves nothing
-  assert.ok(Math.abs(findPhase(heard, new Float32Array(FS * 10), FS).offset - heard.offset) < 1e-9);
 });

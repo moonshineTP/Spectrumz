@@ -46,6 +46,11 @@ test('two answers that both pass N1 agree to at least AGREE_MIN, and no higher l
     assert.ok(Math.abs(r.worst - 0.04) < 1e-12);
     assert.equal(fMeasure([], [1]).worst, 0);
   }
+  {
+    // Only a level 1 sample's name leads to a truth file
+    assert.deepEqual(truthUrls('metro-3-8-150bpm.m4a'), TRUTH_DIRS.map((d) => `${d}metro-3-8-150bpm.beats`));
+    for (const name of ['bai-hat.mp3', 'metro-3-8-150bpm (1).wav', '../metro-3-8-150bpm.wav']) assert.deepEqual(truthUrls(name), []);
+  }
 });
 
 test('retakes clear a detector that follows the music and catch one that does not', () => {
@@ -74,9 +79,4 @@ test('retakes clear a detector that follows the music and catch one that does no
   assert.ok(all({ ...own, times: own.times.map((t) => t + period / 2) }, (c) => hear(c, period / 2)).every((r) => r.same));
   // Near the ends of the detector's range every retake stays inside it
   for (const tempo of [90, 93, 135, 172, 180]) assert.ok(retakesOf(tempo, TEMPO_RANGE).every((c) => tempo * c.speed >= 90 && tempo * c.speed <= 180), `${tempo} BPM`);
-});
-
-test("only a level 1 sample's name leads to a truth file", () => {
-  assert.deepEqual(truthUrls('metro-3-8-150bpm.m4a'), TRUTH_DIRS.map((d) => `${d}metro-3-8-150bpm.beats`));
-  for (const name of ['bai-hat.mp3', 'metro-3-8-150bpm (1).wav', '../metro-3-8-150bpm.wav']) assert.deepEqual(truthUrls(name), []);
 });
