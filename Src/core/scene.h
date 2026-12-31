@@ -33,6 +33,7 @@ typedef enum { SCENE_BEGIN, SCENE_READY, SCENE_HOLE, SCENE_DANCE, SCENE_OUTRO } 
 
 /* The Outro, after the last sample: the nap on the Dance stage, then a short Hole back to Ready. */
 #define SCENE_OUTRO_TURN_MS 300u   /* the cat still faces us; then it turns its back and sleeps */
+#define SCENE_OUTRO_SINK_MS 600u   /* from the turn on, the footer box takes this long to sink away */
 #define SCENE_OUTRO_SLEEP_MS 2200u /* the nap ends here, the turn included */
 #define SCENE_OUTRO_HOLE_MS 1400u  /* the spiral (SCENE_SPIRAL_MS), then the ring */
 #define SCENE_OUTRO_FULL_MS 150u   /* the ring stays full this long before Ready */
@@ -135,6 +136,13 @@ uint16_t scene_ring_q16(uint32_t t_ms, uint32_t buffered, uint32_t cap);
  * @return 0 until the spiral is over, 65535 for the last SCENE_OUTRO_FULL_MS and after them.
  */
 uint16_t scene_outro_ring_q16(uint32_t t_ms);
+
+/**
+ * @brief How far the footer box with the beat dots has sunk out of the LCD in the Outro, in Q8.
+ * @param t_ms milliseconds since the Outro began.
+ * @return 0 until the turn, 256 (gone) from SCENE_OUTRO_SINK_MS after it, eased at both ends.
+ */
+uint16_t scene_outro_sunk_q8(uint32_t t_ms);
 
 /** @brief The Scene that follows event e in Scene s (Docs/scenes.md, "Board scene machine");
  *         s itself when e does not move it. */

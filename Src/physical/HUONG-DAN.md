@@ -63,7 +63,7 @@ Soát lại từng dây, vặn núm âm lượng về giữa, rồi cắm USB.
 
 Ngưỡng 0.1 V suy từ datasheet PAM8403: khi có tụ, hai ngõ ra chỉ lệch nhau khoảng 10 mV. Cách này chưa ai thử trên bo của nhóm, nên hãy ghi lại số đọc được.
 
-**Cách B, không có đồng hồ:** cần Python, STM32CubeIDE và nhánh `main` tải về máy. Đóng App, mở terminal tại `Src/Physical` rồi chạy lệnh dưới. Đạt khi có dòng `PASS speaker: capacitor in the input`.
+**Cách B, không có đồng hồ:** cần Python, STM32CubeIDE và nhánh `main` tải về máy. Đóng App, mở terminal tại `Src/physical` rồi chạy lệnh dưới. Đạt khi có dòng `PASS speaker: capacitor in the input`.
 
 ```powershell
 python kit.py wiring --expect speaker

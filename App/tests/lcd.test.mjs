@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { SceneClock, SceneDrawer } from '../js/lcd.js';
-import { SCENE, SCENE_K } from '../js/scene.js';
+import { SCENE, SCENE_K, sceneOutroSunkQ8 } from '../js/scene.js';
 import { parseArt, rasterize, THEME, SHOW_W, SHOW_H } from '../js/show.js';
 
 const art = parseArt(readFileSync(new URL('../../Src/art/damdam.h', import.meta.url), 'utf8'));
@@ -166,12 +166,18 @@ test('Outro: the cat naps, turns its back, and the ring carries the Song tag to 
     // Cat pixels are the Palette slots from 16 up; its box on screen
     const cat = (f) => { const b = [SHOW_W, SHOW_H, 0, 0]; f.forEach((v, i) => { if (v < 16) return; const x = i % SHOW_W, y = (i / SHOW_W) | 0; b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); }); return b; };
     const danceCat = cat(stage);
+    let sunk = 0;
     // Through the nap and the spiral: no wordmark (Snow), no status or footer text (Sand)
     for (let t = 0; t < SCENE_K.OUTRO_SLEEP_MS + SCENE_K.SPIRAL_MS; t += 50) {
       drawer.outro(fb, t, 4, 'JAZZ');
       assert.equal(count(fb, THEME.SNOW) + count(fb, THEME.SAND), 0, `text on screen at ${t} ms`);
       if (t >= SCENE_K.OUTRO_SLEEP_MS) continue;
-      same(rows(fb, floor, SHOW_H), rows(stage, floor, SHOW_H), `the floor at ${t} ms`);
+      // The footer box stands until the turn, then sinks for 0.6 s as one piece and is gone
+      const down = Math.floor((34 * sceneOutroSunkQ8(t)) / 256);
+      assert.ok(down >= sunk && (t > SCENE_K.OUTRO_TURN_MS || down === 0) && (t < SCENE_K.OUTRO_TURN_MS + SCENE_K.OUTRO_SINK_MS || down === 34), `the box ${down} px down at ${t} ms`);
+      sunk = down;
+      same(rows(fb, floor + down, SHOW_H), rows(stage, floor, SHOW_H - down), `the footer box at ${t} ms`);
+      assert.equal(count(fb, THEME.MOCHA, [0, floor, SHOW_W, floor + down]), 0, `nothing left above the box at ${t} ms`);
       // Same feet and same size as in the Dance; only the nod moves the head, 2 px up to 5 px down
       const c = cat(fb);
       assert.equal(c[3], danceCat[3], `feet at ${t} ms`);

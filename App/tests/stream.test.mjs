@@ -106,82 +106,90 @@ function dropPcm(board, lose) {
   board.receive = (b) => { if (b[1] === MSG.PCM && lose(++k)) return; receive(b); };
 }
 
-test('PCM frames lost on the Link: silence makes them up, so the song still ends in done', async (t) => {
-  for (const [name, lose, lost] of [['one frame', (k) => k === 10, 512], ['three frames', (k) => k > 9 && k < 13, 1536], ['the last frame', (k) => k === 130, 102]]) {
+test('PCM lost on the Link is made up with silence; a pause or a late frame is no loss, and a Board that gets no silence ends Play', async (t) => {
+  {
+    // PCM frames lost on the Link: silence makes them up, so the song still ends in done
+    for (const [name, lose, lost] of [['one frame', (k) => k === 10, 512], ['three frames', (k) => k > 9 && k < 13, 1536], ['the last frame', (k) => k === 130, 102]]) {
+      const { session, board, heard } = rig(t, 2048, { fillMs: 30 });
+      await session.hello();
+      dropPcm(board, lose);
+      const s = song(), fin = await session.play(buildSpz(s), new AbortController().signal);
+      assert.equal(fin.state, STATE.DONE, name);
+      assert.equal(fin.lost, lost, name);
+      // Exactly the missing samples were sent, and they are silence at the end
+      assert.equal(heard.length, s.pcm.length, name);
+      assert.ok(heard.slice(-lost).every((v) => v === 0), name);
+      await session.close();
+    }
+  }
+  {
+    // Silence lost on the Link as well is sent again, once per loss
     const { session, board, heard } = rig(t, 2048, { fillMs: 30 });
     await session.hello();
-    dropPcm(board, lose);
+    // Frame 10 is music, 131 and 132 are the silence sent for it: only the third try arrives
+    let sent = 0;
+    dropPcm(board, (k) => { sent = k; return k === 10 || k === 131 || k === 132; });
     const s = song(), fin = await session.play(buildSpz(s), new AbortController().signal);
-    assert.equal(fin.state, STATE.DONE, name);
-    assert.equal(fin.lost, lost, name);
-    // Exactly the missing samples were sent, and they are silence at the end
-    assert.equal(heard.length, s.pcm.length, name);
-    assert.ok(heard.slice(-lost).every((v) => v === 0), name);
+    assert.deepEqual([fin.state, fin.lost, heard.length, sent], [STATE.DONE, 512, s.pcm.length, 133]);
+    await session.close();
   }
-});
-
-test('silence lost on the Link as well is sent again, once per loss', async (t) => {
-  const { session, board, heard } = rig(t, 2048, { fillMs: 30 });
-  await session.hello();
-  // Frame 10 is music, 131 and 132 are the silence sent for it: only the third try arrives
-  let sent = 0;
-  dropPcm(board, (k) => { sent = k; return k === 10 || k === 131 || k === 132; });
-  const s = song(), fin = await session.play(buildSpz(s), new AbortController().signal);
-  assert.deepEqual([fin.state, fin.lost, heard.length, sent], [STATE.DONE, 512, s.pcm.length, 133]);
-});
-
-test('no silence is sent while USER pauses the song, however long', async (t) => {
-  const { session, board } = rig(t, 2048, { fillMs: 30, stallMs: 150 });
-  await session.hello();
-  let sent = 0;
-  dropPcm(board, (k) => { sent = k; return k === 10; });
-  // USER pauses the moment the last PCM is in; the pause outlasts both windows
-  const done = session.play(buildSpz(song()), new AbortController().signal);
-  assert.ok(await until(() => sent === 130 && board.state === STATE.PLAYING, 5000));
-  board.setPaused(true);
-  assert.ok(await until(() => board.state === STATE.PAUSED, 1000));
-  await new Promise((r) => setTimeout(r, 300));
-  assert.deepEqual([sent, board.state], [130, STATE.PAUSED]);
-  // The song goes on, and only then do the missing samples show
-  board.setPaused(false);
-  const fin = await done;
-  assert.deepEqual([fin.state, fin.lost, sent], [STATE.DONE, 512, 131]);
-});
-
-test('PCM that a stalled browser delivers late is not taken for lost', async (t) => {
-  const { session, board, heard } = rig(t, 2048, { fillMs: 130 });
-  await session.hello();
-  // The last six frames wait on the way, and the Board runs dry
-  const receive = board.receive.bind(board), late = [];
-  let k = 0, open = false;
-  board.receive = (b) => { if (b[1] === MSG.PCM && ++k >= 125 && !open) late.push(b); else receive(b); };
-  // STATUS passes until the App has seen that dry Board, then stops: the browser stands still
-  const toApp = board.onBytes;
-  let dry = false, frozen = false;
-  board.onBytes = (b) => { if (!frozen) toApp(b); };
-  session.onStatus = (s) => { dry ||= k === 130 && s.state === STATE.PLAYING && s.buffered === 0; };
-  const s = song(), done = session.play(buildSpz(s), new AbortController().signal);
-  assert.ok(await until(() => dry, 5000));
-  frozen = true;
-  await new Promise((r) => setTimeout(r, 250));
-  // It wakes up: STATUS first, still from the dry Board, and the late frames a moment after
-  frozen = false;
-  await new Promise((r) => setTimeout(r, 20));
-  open = true;
-  late.forEach(receive);
-  const fin = await done;
-  assert.deepEqual([fin.state, fin.lost, k], [STATE.DONE, 0, 130]);
-  assert.ok(heard.every((v, i) => v === s.pcm[i]), 'the song is whole');
-});
-
-test('a Board that never gets the silence ends Play without done, and is sent to Ready', async (t) => {
-  const { session, board } = rig(t, 2048, { fillMs: 30, stallMs: 150 });
-  await session.hello();
-  // The last frames die, and so does all the silence sent for them
-  dropPcm(board, (k) => k >= 125);
-  const fin = await session.play(buildSpz(song()), new AbortController().signal);
-  assert.notEqual(fin.state, STATE.DONE);
-  assert.ok(await until(() => board.state === STATE.IDLE, 1000), 'STOP reached the Board');
+  {
+    // No silence is sent while USER pauses the song, however long
+    const { session, board } = rig(t, 2048, { fillMs: 30, stallMs: 150 });
+    await session.hello();
+    let sent = 0;
+    dropPcm(board, (k) => { sent = k; return k === 10; });
+    // USER pauses the moment the last PCM is in; the pause outlasts both windows
+    const done = session.play(buildSpz(song()), new AbortController().signal);
+    assert.ok(await until(() => sent === 130 && board.state === STATE.PLAYING, 5000));
+    board.setPaused(true);
+    assert.ok(await until(() => board.state === STATE.PAUSED, 1000));
+    await new Promise((r) => setTimeout(r, 300));
+    assert.deepEqual([sent, board.state], [130, STATE.PAUSED]);
+    // The song goes on, and only then do the missing samples show
+    board.setPaused(false);
+    const fin = await done;
+    assert.deepEqual([fin.state, fin.lost, sent], [STATE.DONE, 512, 131]);
+    await session.close();
+  }
+  {
+    // PCM that a stalled browser delivers late is not taken for lost
+    const { session, board, heard } = rig(t, 2048, { fillMs: 130 });
+    await session.hello();
+    // The last six frames wait on the way, and the Board runs dry
+    const receive = board.receive.bind(board), late = [];
+    let k = 0, open = false;
+    board.receive = (b) => { if (b[1] === MSG.PCM && ++k >= 125 && !open) late.push(b); else receive(b); };
+    // STATUS passes until the App has seen that dry Board, then stops: the browser stands still
+    const toApp = board.onBytes;
+    let dry = false, frozen = false;
+    board.onBytes = (b) => { if (!frozen) toApp(b); };
+    session.onStatus = (s) => { dry ||= k === 130 && s.state === STATE.PLAYING && s.buffered === 0; };
+    const s = song(), done = session.play(buildSpz(s), new AbortController().signal);
+    assert.ok(await until(() => dry, 5000));
+    frozen = true;
+    await new Promise((r) => setTimeout(r, 250));
+    // It wakes up: STATUS first, still from the dry Board, and the late frames a moment after
+    frozen = false;
+    await new Promise((r) => setTimeout(r, 20));
+    open = true;
+    late.forEach(receive);
+    const fin = await done;
+    assert.deepEqual([fin.state, fin.lost, k], [STATE.DONE, 0, 130]);
+    assert.ok(heard.every((v, i) => v === s.pcm[i]), 'the song is whole');
+    await session.close();
+  }
+  {
+    // A Board that never gets the silence ends Play without done, and is sent to Ready
+    const { session, board } = rig(t, 2048, { fillMs: 30, stallMs: 150 });
+    await session.hello();
+    // The last frames die, and so does all the silence sent for them
+    dropPcm(board, (k) => k >= 125);
+    const fin = await session.play(buildSpz(song()), new AbortController().signal);
+    assert.notEqual(fin.state, STATE.DONE);
+    assert.ok(await until(() => board.state === STATE.IDLE, 1000), 'STOP reached the Board');
+    await session.close();
+  }
 });
 
 test('liveness: HELLOs keep the Link, a silent App drops the stream, a silent Board is lost', async (t) => {

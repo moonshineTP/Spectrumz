@@ -299,10 +299,16 @@ function drawWaveLayer(layer, s) {
   // Beat marks first, so the waveform sits on top
   const total = s.pcm.length;
   const ash = theme('ash'), holly = theme('holly');
+  // A long song would be all lines: beats under 2 px apart stay out, and of the bars every 2nd, 4th, 8th… stays
+  const beatPx = w / dpr / s.marks.length, dense = beatPx < 2;
+  let every = s.meter || 1;
+  while (dense && every * beatPx < 6) every *= 2;
   for (let i = 0; i < s.marks.length; i++) {
     if (s.marks[i] >= total) break;
+    const kept = i >= s.firstDownbeat && (i - s.firstDownbeat) % every === 0;
+    if (dense && !kept) continue;
     const x = Math.round((s.marks[i] / total) * w) + 0.5;
-    const down = s.meter && (i - s.firstDownbeat) % s.meter === 0 && i >= s.firstDownbeat;
+    const down = s.meter && kept;
     g.fillStyle = down ? holly : ash;
     g.fillRect(x, down ? 0 : h * 0.15, 1 * dpr, down ? h : h * 0.7);
   }
@@ -588,7 +594,9 @@ async function boardRestarted(why) {
   try {
     await session.rehello();
     // Back to Ready only if this Link still stands and no new Play took the screen
-    if (app.session === session && !app.play) app.scene.go(SCENE.READY, performance.now());
+    if (app.session !== session) return;
+    say('linkMsg', `Đã nối lại ${linkKind() === 'mock' ? 'Board ảo' : 'Board'}.`, 'ok');
+    if (!app.play) app.scene.go(SCENE.READY, performance.now());
   } catch { /* no HELLO_ACK: liveness reports the Link lost */ }
   finally { app.rebooting = false; }
 }

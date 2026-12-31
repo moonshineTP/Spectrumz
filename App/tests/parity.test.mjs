@@ -14,7 +14,7 @@ import { readFileSync } from 'node:fs';
 import { BeatLocator } from '../js/beat.js';
 import { showRig, showShadow, knownMeter, NODES, showGlow, showNotes, showIn, showUpdateIn, createShow, parseArt, rasterize, rasterizeAfter, frameHash, paletteOf, THEME, SHOW_K, NOTE_ART, SHOW_W, SHOW_H, ART_W, ART_HEAD_H } from '../js/show.js';
 import * as input from '../js/input.js';
-import { scenePose, sceneRingQ16, sceneOutroRingQ16, SCENE, SCENE_K } from '../js/scene.js';
+import { scenePose, sceneRingQ16, sceneOutroRingQ16, sceneOutroSunkQ8, SCENE, SCENE_K } from '../js/scene.js';
 import { HOLD_SAMPLES } from '../js/ring.js';
 import { SAMPLE_RATE } from '../js/spz.js';
 
@@ -134,18 +134,22 @@ test('scene_pose and scene_ring_q16 match the C core', () => {
   }
 });
 
-test('the Outro: its ring at every ms, and the stage after the music pixel for pixel', () => {
+test('the Outro: its ring and its sinking footer box at every ms, and the stage after the music pixel for pixel', () => {
   let h = 0x811c9dc5;
   for (let t = 0; t <= 4000; t++) h = fnvI32(h, sceneOutroRingQ16(t));
   assert.equal(fnvI32(h, sceneOutroRingQ16(4294967295)), Number(tagged.outroring[0][0]));
-  const fb = new Uint8Array(SHOW_W * SHOW_H), frames = new Set();
+  h = 0x811c9dc5;
+  for (let t = 0; t <= 4000; t++) h = fnvI32(h, sceneOutroSunkQ8(t));
+  assert.equal(fnvI32(h, sceneOutroSunkQ8(4294967295)), Number(tagged.outrosunk[0][0]));
+  const fb = new Uint8Array(SHOW_W * SHOW_H), frames = {};
   for (const [meter, back, t, fnv] of tagged.after.map((f) => f.map(Number))) {
-    rasterizeAfter(fb, art, scenePose(SCENE.OUTRO, t).rig, meter, !!back);
+    rasterizeAfter(fb, art, scenePose(SCENE.OUTRO, t).rig, meter, !!back, false, sceneOutroSunkQ8(t));
     assert.equal(frameHash(fb), fnv, `M=${meter} t=${t}`);
-    frames.add(fnv);
+    (frames[t] ??= new Set()).add(fnv);
   }
-  // Front, and three heights of the nod, for 2 to 7 dots (an unknown Meter keeps two, as 2/4 does)
-  assert.ok(tagged.after.length === 64 && frames.size >= 7 * 4, `${frames.size} different frames`);
+  // 2 to 7 dots make six frames (an unknown Meter keeps two, as 2/4 does) until the box has taken them down
+  assert.equal(tagged.after.length, 72);
+  assert.deepEqual(Object.entries(frames).map(([t, f]) => [Number(t), f.size]), [[0, 6], [299, 6], [300, 6], [600, 6], [800, 1], [1300, 1], [1700, 1], [2199, 1], [2200, 1]]);
 });
 
 test('SHOW_K, the note art and the glow line match show.h and show.c', () => {
@@ -375,7 +379,7 @@ test('the LED sign matches the C core: frames, Flips, and dark in the Outro', ()
     // The Outro keeps the LED sign hanging dark, no light
     const fb = new Uint8Array(SHOW_W * SHOW_H);
     for (const [meter, back, t, fnv] of num(tagged.signafter)) {
-      rasterizeAfter(fb, art, scenePose(SCENE.OUTRO, t).rig, meter, !!back, true);
+      rasterizeAfter(fb, art, scenePose(SCENE.OUTRO, t).rig, meter, !!back, true, sceneOutroSunkQ8(t));
       assert.equal(frameHash(fb), fnv, `signafter M=${meter} t=${t}`);
     }
     assert.equal(tagged.signafter.length, 8);

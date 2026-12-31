@@ -78,5 +78,6 @@ test('retakes clear a detector that follows the music and catch one that does no
   // The blind spot: wrong in the same way each time looks clean, so the same answer is no pass
   assert.ok(all({ ...own, times: own.times.map((t) => t + period / 2) }, (c) => hear(c, period / 2)).every((r) => r.same));
   // Near the ends of the detector's range every retake stays inside it
-  for (const tempo of [90, 93, 135, 172, 180]) assert.ok(retakesOf(tempo, TEMPO_RANGE).every((c) => tempo * c.speed >= 90 && tempo * c.speed <= 180), `${tempo} BPM`);
+  const [low, high] = TEMPO_RANGE;
+  for (const tempo of [low, low + 2, 120, high - 2, high]) assert.ok(retakesOf(tempo, TEMPO_RANGE).every((c) => tempo * c.speed >= low && tempo * c.speed <= high), `${tempo} BPM`);
 });

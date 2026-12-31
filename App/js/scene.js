@@ -15,7 +15,7 @@ export const SCENE = Object.freeze({ BEGIN: 0, READY: 1, HOLE: 2, DANCE: 3, OUTR
 /** The SCENE_* constants of scene.h, without the prefix; the "consts" vector line locks them. */
 export const SCENE_K = Object.freeze({
   HOLE_MIN_MS: 3000, SPIRAL_MS: 600, RELEASE_MS: 400,
-  OUTRO_TURN_MS: 300, OUTRO_SLEEP_MS: 2200, OUTRO_HOLE_MS: 1400, OUTRO_FULL_MS: 150, OUTRO_MS: 3600, OUTRO_Z_DY: -57,
+  OUTRO_TURN_MS: 300, OUTRO_SINK_MS: 600, OUTRO_SLEEP_MS: 2200, OUTRO_HOLE_MS: 1400, OUTRO_FULL_MS: 150, OUTRO_MS: 3600, OUTRO_Z_DY: -57,
   Z_PERIOD_MS: 1000, Z_FLIGHT_MS: 2500, Z_COUNT: 3,
   NOD_PERIOD_MS: 3000, NOD_DROOP_MS: 2000, NOD_UP: -2, NOD_DOWN: 4,
   IDLE_BPM: 104, IDLE_METER: 4, IDLE_ZOOM: 2, RIG_NUM: 1, RIG_DEN: 2, IDLE_PERIOD_MS: 30000,
@@ -43,6 +43,13 @@ function warmupRig(tMs) {
 }
 
 /**
+ * Smoothstep 3u^2 - 2u^3 in Q8: slow at both ends (smooth_q8).
+ * @param {number} u 0..256
+ * @returns {number} 0..256
+ */
+const smoothQ8 = (u) => Math.floor((3 * u * u - Math.floor((2 * u * u * u) / 256)) / 256);
+
+/**
  * Begin's nod at fMs (< NOD_PERIOD_MS): the body rests, the head sinks slowly, then lifts (nod_rig).
  * @param {number} fMs milliseconds into the nod
  * @returns {ReturnType<typeof showRig>} the rig, only head.y set
@@ -50,7 +57,7 @@ function warmupRig(tMs) {
 function nodRig(fMs) {
   // Progress through the droop, or through the lift after it, in Q8; all terms >= 0
   const droop = fMs < K.NOD_DROOP_MS, part = droop ? fMs : fMs - K.NOD_DROOP_MS, len = droop ? K.NOD_DROOP_MS : K.NOD_PERIOD_MS - K.NOD_DROOP_MS;
-  const u = Math.floor((part * 256) / len), e = Math.floor((3 * u * u - Math.floor((2 * u * u * u) / 256)) / 256), down = droop ? e : 256 - e;
+  const u = Math.floor((part * 256) / len), e = smoothQ8(u), down = droop ? e : 256 - e;
   const r = showRig(null, 0); r.head.y = K.NOD_UP + Math.floor(((K.NOD_DOWN - K.NOD_UP) * down) / 256); return r;
 }
 
@@ -134,4 +141,16 @@ export function sceneOutroRingQ16(tMs) {
   const from = K.OUTRO_SLEEP_MS + K.SPIRAL_MS, to = K.OUTRO_MS - K.OUTRO_FULL_MS;
   if (tMs <= from) return 0;
   return tMs >= to ? 65535 : Math.floor(((tMs - from) * 65535) / (to - from));
+}
+
+/**
+ * How far the footer box with the beat dots has sunk out of the LCD in the Outro, in Q8 (scene_outro_sunk_q8).
+ * @param {number} tMs milliseconds since the Outro began, a uint32
+ * @returns {number} 0 until the turn, 256 (gone) from OUTRO_SINK_MS after it
+ */
+export function sceneOutroSunkQ8(tMs) {
+  // It stands until the cat turns, then sinks with the falling asleep
+  const part = tMs - K.OUTRO_TURN_MS;
+  if (part <= 0) return 0;
+  return part >= K.OUTRO_SINK_MS ? 256 : smoothQ8(Math.floor((part * 256) / K.OUTRO_SINK_MS));
 }

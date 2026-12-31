@@ -18,7 +18,8 @@
  *   ring     t buffered cap q16: scene_ring_q16 at edge cases
  *   ringsum  fnv: scene_ring_q16 over a dense grid of t, buffered and cap
  *   outroring fnv: scene_outro_ring_q16 for t = 0..4000, and 2^32 - 1
- *   after    meter back t fnv: the frame of show_after for the Outro's pose at t
+ *   outrosunk fnv: scene_outro_sunk_q8 for t = 0..4000, and 2^32 - 1
+ *   after    meter back t fnv: the frame of show_after for the Outro's pose and footer box at t
  *   showconsts NAME=value for the glow, note and fade constants of show.h
  *   noteart  show_note_art, both glyphs, one byte per row
  *   glowsum  fnv: show_glow over the band, 4 rows and 2 columns around it included
@@ -101,7 +102,7 @@ static void print_scenes(show_fb_t fb)
 {
     /* Every constant of scene.h, by name, so the App's table is locked to it */
     printf("consts HOLE_MIN_MS=%u SPIRAL_MS=%u RELEASE_MS=%u"
-           " OUTRO_TURN_MS=%u OUTRO_SLEEP_MS=%u OUTRO_HOLE_MS=%u OUTRO_FULL_MS=%u OUTRO_MS=%u OUTRO_Z_DY=%d Z_PERIOD_MS=%u Z_FLIGHT_MS=%u Z_COUNT=%d"
+           " OUTRO_TURN_MS=%u OUTRO_SINK_MS=%u OUTRO_SLEEP_MS=%u OUTRO_HOLE_MS=%u OUTRO_FULL_MS=%u OUTRO_MS=%u OUTRO_Z_DY=%d Z_PERIOD_MS=%u Z_FLIGHT_MS=%u Z_COUNT=%d"
            " NOD_PERIOD_MS=%u NOD_DROOP_MS=%u NOD_UP=%d NOD_DOWN=%d"
            " IDLE_BPM=%u IDLE_METER=%u IDLE_ZOOM=%d RIG_NUM=%d RIG_DEN=%d IDLE_PERIOD_MS=%u"
            " STAGE_W=%d RING_R=%d RING_W=%d INK_R=%d RIM_W=%d RIM_EDGE=%d SPIRAL_HALF_TURNS=%d"
@@ -109,7 +110,7 @@ static void print_scenes(show_fb_t fb)
            " GLYPH_W=%d GLYPH_H=%d ZSLOT_X=%d ZSLOT_Y=%d ZSLOT_W=%d ZSLOT_H=%d"
            " Z_FROM_X=%d Z_FROM_Y=%d Z_VIA_X=%d Z_VIA_Y=%d\n",
            SCENE_HOLE_MIN_MS, SCENE_SPIRAL_MS, SCENE_RELEASE_MS,
-           SCENE_OUTRO_TURN_MS, SCENE_OUTRO_SLEEP_MS, SCENE_OUTRO_HOLE_MS, SCENE_OUTRO_FULL_MS, SCENE_OUTRO_MS,
+           SCENE_OUTRO_TURN_MS, SCENE_OUTRO_SINK_MS, SCENE_OUTRO_SLEEP_MS, SCENE_OUTRO_HOLE_MS, SCENE_OUTRO_FULL_MS, SCENE_OUTRO_MS,
            SCENE_OUTRO_Z_DY, SCENE_Z_PERIOD_MS, SCENE_Z_FLIGHT_MS,
            SCENE_Z_COUNT, SCENE_NOD_PERIOD_MS, SCENE_NOD_DROOP_MS, SCENE_NOD_UP, SCENE_NOD_DOWN,
            SCENE_IDLE_BPM, SCENE_IDLE_METER, SCENE_IDLE_ZOOM, SCENE_RIG_NUM, SCENE_RIG_DEN, SCENE_IDLE_PERIOD_MS,
@@ -164,19 +165,23 @@ static void print_scenes(show_fb_t fb)
             for (uint32_t b = 0; b < 70000; b += 997)
                 h = fnv_i32(h, scene_ring_q16(t, b, caps[c]));
     printf("ringsum %u\n", h);
-    /* The Outro: its ring at every ms, then the stage after the music, from the turn to the last
+    /* The Outro: its ring and its footer box at every ms, then the stage after the music, from the turn to the last
      * nap frame, for every Meter with dots and two without */
     h = FNV_BASIS;
     for (uint32_t t = 0; t <= 4000; ++t)
         h = fnv_i32(h, scene_outro_ring_q16(t));
     printf("outroring %u\n", fnv_i32(h, scene_outro_ring_q16(4294967295u)));
-    static const uint32_t at[] = {0, 299, 300, 800, 1300, 1700, 2199, 2200};
+    h = FNV_BASIS;
+    for (uint32_t t = 0; t <= 4000; ++t)
+        h = fnv_i32(h, scene_outro_sunk_q8(t));
+    printf("outrosunk %u\n", fnv_i32(h, scene_outro_sunk_q8(4294967295u)));
+    static const uint32_t at[] = {0, 299, 300, 600, 800, 1300, 1700, 2199, 2200};
     static const uint8_t meters[] = {0, 1, 2, 3, 4, 5, 6, 7};
     for (size_t m = 0; m < sizeof meters; ++m)
         for (size_t i = 0; i < sizeof at / sizeof at[0]; ++i) {
             const scene_pose_t p = scene_pose(SCENE_OUTRO, at[i]);
             const bool back = at[i] >= SCENE_OUTRO_TURN_MS;
-            show_after(fb, &p.rig, meters[m], back, false);
+            show_after(fb, &p.rig, meters[m], back, false, scene_outro_sunk_q8(at[i]));
             printf("after %u %d %u %u\n", meters[m], back, at[i], fnv1a(fb));
         }
 }
@@ -486,7 +491,7 @@ static void print_sign(const uint32_t *marks, show_fb_t fb)
         for (size_t i = 0; i < sizeof at / sizeof at[0]; ++i) {
             const scene_pose_t pose = scene_pose(SCENE_OUTRO, at[i]);
             const bool back = at[i] >= SCENE_OUTRO_TURN_MS;
-            show_after(fb, &pose.rig, m ? 4 : 0, back, true);
+            show_after(fb, &pose.rig, m ? 4 : 0, back, true, scene_outro_sunk_q8(at[i]));
             printf("signafter %u %d %u %u\n", m ? 4u : 0u, back, at[i], fnv1a(fb));
         }
 }

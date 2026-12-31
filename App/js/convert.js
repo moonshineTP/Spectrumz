@@ -3,13 +3,13 @@
  * @brief Convert: one Source file into the parts of one Spectrumz file (ADR 0002).
  *
  * Libraries first (ADR 0005): the Web Audio API decodes and resamples, and
- * web-audio-beat-detector (MIT) finds tempo and first beat, which tempo.js checks for bars
- * of 3, 5 or 7 beats and for bass notes between the beats. This file only glues them and lays
- * the Beat marks on a grid.
+ * web-audio-beat-detector (MIT) finds tempo and first beat, which tempo.js corrects for bars
+ * of 3, 5 or 7 beats, slow songs and waltzes. This file only glues them and lays the Beat marks
+ * on a grid.
  */
 
 import { SAMPLE_RATE } from './spz.js';
-import { correctTempo, findPhase } from './tempo.js';
+import { correctTempo, pickBeat } from './tempo.js';
 import { estimateMeter } from './meter.js';
 
 /** Pinned so a library update never changes a Beat map silently. */
@@ -81,8 +81,8 @@ export async function detectTempo(mono, guess) {
   const copy = new Float32Array(mono.length * 2); for (let i = 0; i < mono.length; i++) copy[2 * i] = copy[2 * i + 1] = mono[i] / peak;
   try {
     const r = await guess(asBuffer(copy, 2 * SAMPLE_RATE));
-    // Fix the tempo if the library timed bars instead of beats, then the first beat
-    return findPhase(correctTempo({ bpm: r.bpm, tempo: r.tempo ?? r.bpm, offset: r.offset }, mono, SAMPLE_RATE), mono, SAMPLE_RATE);
+    // Fix the tempo if the library timed bars instead of beats, then listen to the whole spectrum
+    return pickBeat(correctTempo({ bpm: r.bpm, tempo: r.tempo ?? r.bpm, offset: r.offset }, mono, SAMPLE_RATE), mono, SAMPLE_RATE);
   } catch (e) {
     // The library's own wording means it saw no regular peaks
     if (/detectable beats/.test(e.message)) throw new Error('không tìm thấy nhịp đều (bài cần trống hoặc bass rõ)');
